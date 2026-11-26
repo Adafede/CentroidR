@@ -1211,7 +1211,7 @@ restore_logger <- function() {
     orig_subset <- Spectra::peaksData(original[order_map[empty_indices]])
     processed@backend@peaksData[empty_indices] <- lapply(
       orig_subset,
-      function(pk) pk[pk[, "intensity"] > 0, , drop = FALSE]
+      function(pk) pk[which(pk[, "intensity"] > 0), , drop = FALSE]
     )
   }
   processed

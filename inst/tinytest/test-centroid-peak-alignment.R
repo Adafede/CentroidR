@@ -1,5 +1,5 @@
-## Regression tests for weighted m/z calculation, peak alignment, metadata
-## preservation, and dense trace splitting across package internals.
+## Weighted m/z, peak alignment, metadata preservation, and dense trace
+## splitting.
 
 library(tinytest)
 

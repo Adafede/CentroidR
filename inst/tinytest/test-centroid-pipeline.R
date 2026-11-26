@@ -69,12 +69,8 @@ expect_true(any(grepl(basename(xml), fixed, fixed = TRUE)))
 ## the assertions above have run.
 unlink(c(infile, outf, xml, file.path(dirname(outf), "centroiding.log")))
 
-## ---------------------------------------------------------------------------
-## The exported output really is passed through .fix_xml
-## ---------------------------------------------------------------------------
-## centroid_one_file() rewrites the exported mzML with .fix_xml(), replacing the
-## placeholder run id with the output file name. The existing test only checks
-## .fix_xml() in isolation, which cannot see whether the pipeline calls it.
+## centroid_one_file() passes its export through .fix_xml(): the run id is the
+## output file name and the index still addresses its elements.
 
 fix_infile <- write_test_mzml(
   sp,
@@ -142,9 +138,7 @@ unlink(c(
   file.path(dirname(fix_infile), "centroiding.log")
 ))
 
-## ---------------------------------------------------------------------------
 ## .fix_xml leaves no temporary file behind
-## ---------------------------------------------------------------------------
 
 fix_dir <- tempfile("fixxml_")
 dir.create(fix_dir)
@@ -160,7 +154,7 @@ expect_equal(
 )
 unlink(fix_dir, recursive = TRUE)
 
-## F-08: .fix_xml XML-escapes special characters in basename(file_path)
+## .fix_xml XML-escapes special characters in basename(file_path)
 expect_equal(
   .xml_escape_attr('a & "b" <c>\'.mzML'),
   "a &amp; &quot;b&quot; &lt;c&gt;&apos;.mzML"

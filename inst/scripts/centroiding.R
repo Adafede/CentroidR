@@ -184,33 +184,21 @@ parse_cli_args <- function(args = commandArgs(trailingOnly = TRUE)) {
   opt
 }
 
-centroid_one_file_cli <- function(file, opt) {
-  CentroidR::centroid_one_file(
-    file = file,
-    pattern = opt$pattern,
-    replacement = opt$replacement,
-    min_datapoints_ms1 = opt$`min-datapoints-ms1` %||% 5L,
-    min_datapoints_ms2 = opt$`min-datapoints-ms2` %||% 1L,
-    mz_tol_da_ms1 = opt$`mz-tol-da-ms1` %||% 0.0025,
-    mz_tol_da_ms2 = opt$`mz-tol-da-ms2` %||% 0.0025,
-    mz_tol_ppm_ms1 = opt$`mz-tol-ppm-ms1` %||% 5.0,
-    mz_tol_ppm_ms2 = opt$`mz-tol-ppm-ms2` %||% 5.0,
-    mz_fun_ms1 = match.fun(opt$`mz-fun-ms1` %||% "mean"),
-    mz_fun_ms2 = match.fun(opt$`mz-fun-ms2` %||% "mean"),
-    int_fun_ms1 = match.fun(opt$`int-fun-ms1` %||% "max"),
-    int_fun_ms2 = match.fun(opt$`int-fun-ms2` %||% "max"),
-    mz_weighted = opt$`mz-weighted` %||% TRUE,
-    time_domain = opt$`time-domain` %||% TRUE,
-    intensity_exponent = opt$`intensity-exponent` %||% 3,
-    centroid_method = opt$`centroid-method` %||% "weighted",
-    intensity_method = opt$`intensity-method` %||% "func",
-    deconvolve = opt$deconvolve %||% FALSE,
-    valley_ratio = opt$`valley-ratio` %||% 0.2,
-    valley_hws = opt$`valley-hws` %||% 2L,
-    baseline_subtract = opt$`baseline-subtract` %||% FALSE,
-    domain_scaling = opt$`domain-scaling` %||% "legacy",
-    mz_ref = opt$`mz-ref` %||% 100
+## Arguments for CentroidR::centroid_one_file(): only the options given on the
+## command line, so every default is taken from the function itself.
+cli_call_args <- function(file, opt) {
+  fun_keys <- c("mz-fun-ms1", "mz-fun-ms2", "int-fun-ms1", "int-fun-ms2")
+  opt <- opt[setdiff(names(opt), c("file", "directory", "help"))]
+  opt[intersect(names(opt), fun_keys)] <- lapply(
+    opt[intersect(names(opt), fun_keys)],
+    match.fun
   )
+  names(opt) <- gsub("-", "_", names(opt), fixed = TRUE)
+  c(list(file = file), opt)
+}
+
+centroid_one_file_cli <- function(file, opt) {
+  do.call(CentroidR::centroid_one_file, cli_call_args(file, opt))
 }
 
 run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {

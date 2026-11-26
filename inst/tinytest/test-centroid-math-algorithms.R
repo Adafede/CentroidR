@@ -504,7 +504,7 @@ expect_equal(
 expect_equal(.trapezoid_area(c(100, 100, 100), c(10, 40, 20)), 40)
 expect_equal(.trapezoid_area(c(100, 100, 100), c(0, 0, 0)), 0)
 
-## 8d. .deconvolve_subpeaks edge cases & fallback sigma estimators
+## 8d. .deconvolve_subpeaks edge cases
 ## Single segment (k_n < 2L) returns initial fit directly
 single_dec <- .deconvolve_subpeaks(
   list(seq_along(mz_pts)),
@@ -532,9 +532,8 @@ raw_fit_seg2 <- .fit_gaussian_peak(
 )
 expect_true(dec_short[[2]]$mz > raw_fit_seg2$mz)
 
-## Two-segment split where segment 1 has a single point (fits[[1]]$sigma == 0)
-## and its 3-point neighborhood contains a zero intensity, triggering the
-## range fallback sigmas[k] <- max(1e-6, 0.5 * diff(range(mz_raw[idx])))
+## Two-segment split where segment 1 has a single point (no valid fit, so no
+## tail) and its 3-point neighborhood contains a zero intensity
 mz_deg_seg <- c(100.000, 100.002, 100.004, 100.006, 100.008)
 int_deg_seg <- c(100, 0, 50, 200, 50)
 dec_deg <- .deconvolve_subpeaks(
@@ -863,4 +862,51 @@ expect_equal(
   pk_scale9[, "intensity"],
   pk_scale1[, "intensity"] * 1e-9,
   tolerance = 1e-4
+)
+
+## Gaussian fallback heights do not depend on the user intensity aggregator.
+## The second sub-peak has two non-zero points, so its log-quadratic fit is
+## invalid; its tail amplitude and reported apex must be its observed maximum
+## (3000), not intensityFun() of its points (sum = 5000).
+fb_mz <- seq(99.990, 100.020, by = 0.001)
+fb_int <- round(1e4 * exp(-0.5 * ((fb_mz - 100.000) / 0.002)^2), 3)
+fb_int[fb_mz > 100.0075] <- 0
+fb_int[c(24L, 25L)] <- c(3000, 2000)
+fb_max <- combine_1(
+  fb_mz,
+  fb_int,
+  tolerance = 0.01,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.2,
+  valley_hws = 2L
+)
+fb_sum <- combine_1(
+  fb_mz,
+  fb_int,
+  tolerance = 0.01,
+  intensity_fun = base::sum,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.2,
+  valley_hws = 2L
+)
+expect_equal(nrow(fb_max), 2L)
+expect_identical(fb_sum, fb_max)
+expect_equal(unname(fb_max[2L, "intensity"]), 3000)
+## The spike has no valid fit and therefore no tail model: the main Gaussian
+## (mu = 100, A = 1e4) is recovered exactly, as without the spike.
+expect_equal(unname(fb_max[1L, "mz"]), 100, tolerance = 1e-9)
+expect_equal(unname(fb_max[1L, "intensity"]), 1e4, tolerance = 1e-6)
+expect_equal(
+  unname(.peak_group_intensities(
+    list(1:2),
+    c(10, 10),
+    intensityFun = base::sum,
+    mz_raw = c(100, 100.001),
+    intensity_method = "gaussian_apex"
+  )),
+  10
 )

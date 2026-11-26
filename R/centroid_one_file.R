@@ -617,8 +617,7 @@ restore_logger <- function() {
   ints,
   exponent = 3,
   baseline_subtract = FALSE,
-  mzFun = base::mean,
-  intensityFun = base::max
+  mzFun = base::mean
 ) {
   n <- length(mz)
   if (n == 0L) {
@@ -635,7 +634,8 @@ restore_logger <- function() {
   ints_adj <- bs$ints
   base_applied <- bs$base_applied
   fallback_mz <- .weighted_centroid(mz, ints_adj, exponent, FALSE, mzFun)
-  fallback_apex <- intensityFun(ints)
+  ## Without a valid fit the observed maximum is the peak height estimate.
+  fallback_amp <- max(0, ints_adj)
 
   apex_i <- which.max(ints_adj)
   if (n >= 3L && length(apex_i) == 1L && ints_adj[apex_i] > 0) {
@@ -699,9 +699,9 @@ restore_logger <- function() {
   }
   list(
     mz = fallback_mz,
-    amp = intensityFun(ints_adj),
-    apex = fallback_apex,
-    sigma = if (n >= 2L) 0.5 * diff(range(mz)) else 0,
+    amp = fallback_amp,
+    apex = fallback_amp + base_applied,
+    sigma = 0,
     area = .trapezoid_area(mz, ints_adj, baseline_subtract = FALSE),
     valid = FALSE
   )
@@ -731,8 +731,7 @@ restore_logger <- function() {
   int_raw,
   exponent = 3,
   baseline_subtract = FALSE,
-  mzFun = base::mean,
-  intensityFun = base::max
+  mzFun = base::mean
 ) {
   k_n <- length(segs)
   fits <- lapply(segs, function(idx) {
@@ -741,8 +740,7 @@ restore_logger <- function() {
       int_raw[idx],
       exponent = exponent,
       baseline_subtract = baseline_subtract,
-      mzFun = mzFun,
-      intensityFun = intensityFun
+      mzFun = mzFun
     )
   })
   if (k_n < 2L) {
@@ -752,14 +750,12 @@ restore_logger <- function() {
     return(fits)
   }
   all_grp <- unlist(segs, use.names = FALSE)
-  fallback_sigma <- max(1e-6, 0.5 * diff(range(mz_raw[all_grp])) / k_n)
-  sigmas <- vapply(
-    fits,
-    function(f) if (f$sigma > 0) f$sigma else fallback_sigma,
-    numeric(1)
-  )
   mu0 <- vapply(fits, `[[`, numeric(1), "mz")
   amp0 <- vapply(fits, `[[`, numeric(1), "amp")
+  sigmas <- vapply(fits, `[[`, numeric(1), "sigma")
+  ## Only a valid log-quadratic fit defines a Gaussian tail; a sub-peak without
+  ## one has no width estimate and subtracts nothing from its neighbours.
+  has_tail <- vapply(fits, `[[`, logical(1), "valid")
   for (iter in 1:2) {
     for (k in seq_len(k_n)) {
       idx <- segs[[k]]
@@ -770,26 +766,22 @@ restore_logger <- function() {
       )))
       m_sub <- mz_raw[ext_idx]
       i_corr <- int_raw[ext_idx]
-      for (j in seq_len(k_n)) {
-        if (j != k && is.finite(sigmas[j]) && sigmas[j] > 0) {
-          tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
-          i_corr <- pmax(0, i_corr - tail_j)
-        }
+      for (j in setdiff(which(has_tail), k)) {
+        tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
+        i_corr <- pmax(0, i_corr - tail_j)
       }
       fit_k <- .fit_gaussian_peak(
         m_sub,
         i_corr,
         exponent = exponent,
         baseline_subtract = baseline_subtract,
-        mzFun = mzFun,
-        intensityFun = intensityFun
+        mzFun = mzFun
       )
       fit_k$ints_corr <- i_corr[match(idx, ext_idx)]
       mu0[k] <- fit_k$mz
       amp0[k] <- fit_k$amp
-      if (fit_k$valid && is.finite(fit_k$sigma) && fit_k$sigma > 0) {
-        sigmas[k] <- fit_k$sigma
-      }
+      sigmas[k] <- fit_k$sigma
+      has_tail[k] <- fit_k$valid
       fits[[k]] <- fit_k
     }
   }
@@ -930,8 +922,7 @@ restore_logger <- function() {
         mz = mz_raw[i],
         ints = int_raw[i],
         exponent = intensity_exponent,
-        baseline_subtract = baseline_subtract,
-        intensityFun = intensityFun
+        baseline_subtract = baseline_subtract
       )
       if (identical(intensity_method, "gaussian_area")) {
         fit$area
@@ -1043,8 +1034,7 @@ restore_logger <- function() {
         int_raw = int_raw,
         exponent = intensity_exponent,
         baseline_subtract = baseline_subtract,
-        mzFun = mzFun,
-        intensityFun = intensityFun
+        mzFun = mzFun
       ),
       recursive = FALSE
     )

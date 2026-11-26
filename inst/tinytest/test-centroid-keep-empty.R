@@ -457,3 +457,16 @@ expect_true(pol_run$ok)
 pol_res <- Spectra::Spectra(pol_run$outfile, backend = Spectra::MsBackendMzR())
 expect_identical(Spectra::polarity(pol_res), -1L)
 unlink(pol_run$dir, recursive = TRUE)
+
+## Restored spectra keep only finite positive intensities: a NaN intensity
+## (as written by some .wiff2 conversions) must not become an all-NA peak.
+orig_nan <- make_spectra(
+  list(c(100, 100.001, 100.002)),
+  list(c(NaN, 10, 0))
+)
+restored_nan <- Spectra::peaksData(.keep_empty(orig_nan, empty_spectra(1L)))[[
+  1L
+]]
+expect_equal(nrow(restored_nan), 1L)
+expect_equal(as.numeric(restored_nan[, "mz"]), 100.001)
+expect_false(anyNA(restored_nan))

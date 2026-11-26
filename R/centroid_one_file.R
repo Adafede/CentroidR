@@ -1119,8 +1119,44 @@ restore_logger <- function() {
   }
 }
 
+#' Add a byte shift to indexedmzML `<offset>` and `<indexListOffset>` values
+#'
+#' @param lines character. Lines of an indexedmzML file.
+#' @param shift numeric(1). Bytes to add to every offset.
+#' @return character. `lines` with shifted offsets.
+#' @noRd
+.shift_index_offsets <- function(lines, shift) {
+  for (re in c(
+    "^(\\s*<offset [^>]*>)([0-9]+)(</offset>.*)$",
+    "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+  )) {
+    i <- grep(re, lines, perl = TRUE, useBytes = TRUE)
+    lines[i] <- paste0(
+      sub(re, "\\1", lines[i], perl = TRUE, useBytes = TRUE),
+      sprintf(
+        "%.0f",
+        as.numeric(sub(re, "\\2", lines[i], perl = TRUE)) + shift
+      ),
+      sub(re, "\\3", lines[i], perl = TRUE, useBytes = TRUE)
+    )
+  }
+  lines
+}
+
+#' Stream-rewrite an mzML file written by mzR
+#'
+#' Replaces `value="nan"` with the `xs:double` literal `value="NaN"` (same byte
+#' length) and the `<run id="Experiment_1"` placeholder with `run_attr`. The
+#' run element precedes every indexed element, so every indexedmzML byte offset
+#' moves by the byte length difference of the run id; `.shift_index_offsets()`
+#' applies it. `<fileChecksum>` (SHA-1, indexedmzML 1.1.2) is not recomputed.
+#'
 #' @noRd
 .rewrite_xml_stream <- function(in_path, out_path, run_attr) {
+  run_placeholder <- '<run id="Experiment_1"'
+  run_shift <- nchar(run_attr, type = "bytes") -
+    nchar(run_placeholder, type = "bytes")
+  shift <- 0
   con_in <- file(in_path, open = "r")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(out_path, open = "w")
@@ -1137,13 +1173,20 @@ restore_logger <- function() {
       fixed = TRUE,
       useBytes = TRUE
     )
-    chunk <- gsub(
-      pattern = '<run id="Experiment_1"',
-      replacement = run_attr,
-      x = chunk,
-      fixed = TRUE,
-      useBytes = TRUE
-    )
+    run_line <- grepl(run_placeholder, chunk, fixed = TRUE, useBytes = TRUE)
+    if (any(run_line)) {
+      chunk <- gsub(
+        pattern = run_placeholder,
+        replacement = run_attr,
+        x = chunk,
+        fixed = TRUE,
+        useBytes = TRUE
+      )
+      shift <- shift + sum(run_line) * run_shift
+    }
+    if (shift != 0) {
+      chunk <- .shift_index_offsets(chunk, shift)
+    }
     writeLines(chunk, con_out, useBytes = TRUE)
   }
 }

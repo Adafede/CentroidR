@@ -3,72 +3,91 @@
 #' Processes an mzML file containing profile-mode mass spectra and writes
 #' centroided MS1 and MS2 spectra to a new mzML file.
 #'
-#' @param file character(1). Path to the input mzML file (`EDAM:format_3244`).
-#'   Must be a valid, accessible mzML format file.
-#' @param pattern character(1). Regular expression pattern to match in the
-#'   input file path, used for modifying the output file path.
-#' @param replacement character(1). Replacement string for altering the output
-#'   file path based on the `pattern`.
-#' @param min_datapoints_ms1 integer(1). Minimum datapoints to be considered
-#'   for MS1 data. Must be at least 1. Default: 5L.
-#' @param min_datapoints_ms2 integer(1). Minimum datapoints to be considered
-#'   for MS2 data. Must be at least 1. Default: 1L.
-#' @param mz_tol_da_ms1 numeric(1). m/z tolerance in Daltons for MS1 data.
-#'   Default: 0.0025.
-#' @param mz_tol_da_ms2 numeric(1). m/z tolerance in Daltons for MS2 data.
-#'   Default: 0.0025.
-#' @param mz_tol_ppm_ms1 numeric(1). m/z tolerance in parts per million (ppm)
-#'   for MS1. Default: 5.
-#' @param mz_tol_ppm_ms2 numeric(1). m/z tolerance in parts per million (ppm)
-#'   for MS2. Default: 5.
-#' @param mz_fun_ms1 function. Function to aggregate m/z values within each
-#'   peak group (MS1). Ignored if `mz_weighted = TRUE`. Default: base::mean.
-#' @param mz_fun_ms2 function. Function to aggregate m/z values within each
-#'   peak group (MS2). Ignored if `mz_weighted = TRUE`. Default: base::mean.
-#' @param int_fun_ms1 function. Function to aggregate peak intensities within
-#'   each peak group (MS1). Default: base::max.
-#' @param int_fun_ms2 function. Function to aggregate peak intensities within
-#'   each peak group (MS2). Default: base::max.
-#' @param mz_weighted logical(1). If `TRUE`, uses intensity-weighted mean for
-#'   m/z value aggregation. Default: TRUE.
-#' @param time_domain logical(1). If `TRUE`, uses square root for m/z weighting
-#'   (TRUE for TOF). Default: TRUE.
-#' @param intensity_exponent numeric(1). If `mz_weighted=TRUE`, the exponent of
-#'   the intensity for m/z weighting. Default: 3.
-#' @param centroid_method character(1). Mathematical estimator for peak m/z
-#'   when `mz_weighted = TRUE`: `"weighted"` (power-weighted mean, default),
-#'   `"gaussian"` (apex-centered weighted log-quadratic Guo-Caruana Gaussian
-#'   fit with automatic fallback to power-weighted mean on < 3 points or
-#'   non-concave profiles), or `"func"` (applies `mz_fun_ms1` / `mz_fun_ms2`
-#'   directly). When `mz_weighted = FALSE`, `mz_fun_ms*` is always used
-#'   regardless of `centroid_method`.
-#' @param intensity_method character(1). Mathematical estimator for peak
-#'   abundance: `"func"` (applies `int_fun_ms1` / `int_fun_ms2`, default),
-#'   `"gaussian_apex"` (interpolated continuous Gaussian apex height to
-#'   eliminate picket-fence sampling attenuation), `"gaussian_area"`
-#'   (analytical Gaussian integral \eqn{A \sigma \sqrt{2\pi}}), or
-#'   `"trapezoid"` (numerical trapezoidal integration over m/z).
-#' @param deconvolve logical(1). If `TRUE`, applies 2-pass Gauss-Seidel
-#'   Gaussian tail subtraction across split sub-peaks within overlapping
-#'   multiplet groups before estimating centroids and intensities. Default:
-#'   FALSE.
-#' @param valley_ratio numeric(1). Maximum ratio of valley intensity to the
-#'   topological basin barrier height (1D Morse-Smale persistence) at which a
-#'   group is split into separate peaks. Must be in `[0, 1]`. Default: 0.2.
-#' @param valley_hws integer(1). Half-window size for local maxima detection
-#'   during valley splitting. Must be at least 1. Default: 2L.
-#' @param baseline_subtract logical(1). If `TRUE`, subtracts the local edge
-#'   baseline floor of each peak group prior to valley splitting and centroid
-#'   estimation. Default: FALSE.
-#' @param domain_scaling character(1). Mass analyzer spacing scaling model used
-#'   when grouping adjacent profile points: `"legacy"` (honours `time_domain`
-#'   via `sqrt(mz)` transformation, default), `"linear"` (constant Da + ppm in
-#'   m/z space), `"tof"` (local Jacobian \eqn{\Delta m \propto m^{1/2}}),
-#'   `"orbitrap"` (local Jacobian \eqn{\Delta m \propto m^{3/2}}), or
-#'   `"fticr"` (local Jacobian \eqn{\Delta m \propto m^2}).
-#' @param mz_ref numeric(1). Reference m/z (in Daltons) at which `mz_tol_da_*`
-#'   is calibrated when `domain_scaling` is `"tof"`, `"orbitrap"`, or
-#'   `"fticr"`. Default: 100.
+#' @param file character(1). Path to a profile-mode mzML file
+#'   (`EDAM:format_3244`).
+#' @param pattern character(1). Regular expression replaced in `file` to form
+#'   the output path.
+#' @param replacement character(1). Replacement for `pattern`, as in `sub()`.
+#' @param min_datapoints_ms1 integer(1). Minimum number of points with
+#'   intensity > 0 a peak group needs to be reported (MS1). Must be at least 1.
+#'   Default: 5L.
+#' @param min_datapoints_ms2 integer(1). As `min_datapoints_ms1`, for MS2.
+#'   Default: 1L.
+#' @param mz_tol_da_ms1 numeric(1). Absolute m/z tolerance (m/z units, "Da")
+#'   between adjacent profile points of one peak group (MS1). See
+#'   `domain_scaling` for how it is applied. Default: 0.0025.
+#' @param mz_tol_da_ms2 numeric(1). As `mz_tol_da_ms1`, for MS2. Default:
+#'   0.0025.
+#' @param mz_tol_ppm_ms1 numeric(1). Relative m/z tolerance in parts per million
+#'   added to `mz_tol_da_ms1` (MS1). Default: 5.
+#' @param mz_tol_ppm_ms2 numeric(1). As `mz_tol_ppm_ms1`, for MS2. Default: 5.
+#' @param mz_fun_ms1 function. m/z of a peak group from its m/z values (MS1).
+#'   Used when `mz_weighted = FALSE` or `centroid_method = "func"`, and when all
+#'   intensity weights of a group are zero. Default: base::mean.
+#' @param mz_fun_ms2 function. As `mz_fun_ms1`, for MS2. Default: base::mean.
+#' @param int_fun_ms1 function. Intensity of a peak group from its intensities
+#'   (MS1), reported when `intensity_method = "func"`. For every method a group
+#'   is dropped when this value is not positive. Default: base::max.
+#' @param int_fun_ms2 function. As `int_fun_ms1`, for MS2. Default: base::max.
+#' @param mz_weighted logical(1). If `TRUE`, the m/z of a group is estimated
+#'   with `centroid_method`; if `FALSE`, with `mz_fun_ms*`. Default: TRUE.
+#' @param time_domain logical(1). Only for `domain_scaling = "legacy"`: if
+#'   `TRUE`, adjacent points are grouped on \eqn{\sqrt{m/z}} instead of m/z
+#'   (see Details). Ignored for the other `domain_scaling` values. Default:
+#'   TRUE.
+#' @param intensity_exponent numeric(1), \eqn{\ge 0}. Exponent \eqn{p} of the
+#'   intensity weights \eqn{w_i = I_i^p} of the power-weighted mean
+#'   (`centroid_method = "weighted"`) and of the log-quadratic fit
+#'   (`centroid_method = "gaussian"`; \eqn{p = 2} is the weighting of Guo
+#'   2011). Default: 3.
+#' @param centroid_method character(1). m/z estimator when `mz_weighted =
+#'   TRUE`: `"weighted"` (power-weighted mean \eqn{\sum w_i m_i / \sum w_i}),
+#'   `"gaussian"` (weighted least-squares fit of
+#'   \eqn{\ln I = c_0 + c_1 x + c_2 x^2} to the points with at least 5% of the
+#'   apex intensity, Caruana et al. 1986, Guo 2011; falls back to `"weighted"`
+#'   when fewer than 3 such points exist, \eqn{c_2 \ge 0}, or the vertex lies
+#'   outside the fitted points), or `"func"` (`mz_fun_ms*`). Default:
+#'   `"weighted"`.
+#' @param intensity_method character(1). Peak abundance estimator: `"func"`
+#'   (`int_fun_ms*`, default), `"gaussian_apex"` (fitted apex height
+#'   \eqn{A = \exp(c_0 - c_1^2 / 4 c_2)} plus subtracted baseline; observed
+#'   maximum without a valid fit), `"gaussian_area"` (\eqn{A \sigma
+#'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
+#'   or `"trapezoid"` (trapezoidal integral over m/z, intensity times m/z).
+#'   Groups of a single point, and spectra in which no two points are grouped,
+#'   report heights for every method.
+#' @param deconvolve logical(1). If `TRUE`, sub-peaks of a split group are
+#'   refitted after subtracting the Gaussian tails
+#'   \eqn{A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)} of the other sub-peaks
+#'   that have a valid fit (two Gauss-Seidel passes). Default: FALSE.
+#' @param valley_ratio numeric(1) in `[0, 1]`. A group is split at the valley
+#'   minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most
+#'   `valley_ratio`, where \eqn{v} is the valley intensity and \eqn{h_l},
+#'   \eqn{h_r} are the highest maxima on each side up to the next deeper valley
+#'   (topological persistence of the 1D Morse-Smale complex). Default: 0.2.
+#' @param valley_hws integer(1). Half-window size of the local maxima search
+#'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be at least
+#'   1. Default: 2L.
+#' @param baseline_subtract logical(1). If `TRUE`, the smaller of the two edge
+#'   intensities of a group (if positive and below the group maximum) is
+#'   subtracted before valley splitting and estimation. Default: FALSE.
+#' @param domain_scaling character(1). Grouping tolerance model. A new group
+#'   starts where adjacent profile points at \eqn{m < m'} satisfy
+#'   \eqn{m' - m \ge \delta(m)}:
+#'   `"linear"`: \eqn{\delta = t + 10^{-6} p\,m} (identical to
+#'   `MsCoreUtils::group()` on m/z);
+#'   `"tof"`, `"orbitrap"`, `"fticr"`: \eqn{\delta = t (m / m_{ref})^\alpha +
+#'   10^{-6} p\,m} with \eqn{\alpha = 1/2, 3/2, 2} (constant sampling interval
+#'   in flight time, \eqn{m \propto t^2}; in Orbitrap frequency,
+#'   \eqn{m \propto f^{-2}}; in cyclotron frequency, \eqn{m \propto f^{-1}});
+#'   `"legacy"` (default): `MsCoreUtils::group()` on \eqn{\sqrt{m}} with
+#'   absolute tolerance \eqn{t / \sqrt{m_{min}}} if `time_domain = TRUE`, else
+#'   `"linear"`. \eqn{t} is `mz_tol_da_ms*`, \eqn{p} is `mz_tol_ppm_ms*`,
+#'   \eqn{m_{ref}} is `mz_ref`, \eqn{m_{min}} is the lowest m/z of the
+#'   spectrum.
+#' @param mz_ref numeric(1), > 0. Reference m/z at which `mz_tol_da_*` applies
+#'   unscaled for `domain_scaling` `"tof"`, `"orbitrap"`, or `"fticr"`.
+#'   Default: 100.
 #'
 #' @return logical(1). `TRUE` if the file was centroided, or `TRUE` if it was
 #'   skipped because the output file already existed; `FALSE` if the input was
@@ -83,32 +102,38 @@
 #' flag, and all spectra retain their original chronological scan acquisition
 #' order in the exported `mzML`.
 #'
-#' Within a spectrum, profile points are first grouped by m/z tolerance using
-#' either the legacy `sqrt(mz)` transformation (`domain_scaling = "legacy"`) or
-#' an exact local Jacobian analyzer spacing law (`domain_scaling` in `"linear"`,
-#' `"tof"`, `"orbitrap"`, or `"fticr"`). Each group is then recursively split at
-#' deep valleys evaluated via 1D Morse-Smale topological basin prominence
-#' (`valley_ratio`, `valley_hws`, and optional `baseline_subtract`) so that
-#' closely spaced peaks are not merged even when small noise ripples sit inside
-#' a valley.
+#' Within a spectrum, adjacent profile points are grouped by the tolerance
+#' model of `domain_scaling`. Each group is then split recursively at valleys
+#' (`valley_ratio`, `valley_hws`, `baseline_subtract`), and each resulting peak
+#' is reduced to one m/z (`mz_weighted`, `centroid_method`) and one intensity
+#' (`intensity_method`), optionally after tail subtraction (`deconvolve`).
 #'
-#' Peak centroids are estimated via power-weighted mean (`centroid_method =
-#' "weighted"`), apex-centered weighted log-quadratic Guo-Caruana Gaussian
-#' fitting (`centroid_method = "gaussian"`), or custom aggregation (`"func"`),
-#' while peak abundances can be reported via `int_fun_ms*` (`intensity_method =
-#' "func"`), interpolated Gaussian apex (`"gaussian_apex"`), analytical Gaussian
-#' area (`"gaussian_area"`), or numerical trapezoidal integration
-#' (`"trapezoid"`). Setting `deconvolve = TRUE` performs 2-pass Gauss-Seidel
-#' Gaussian tail subtraction across split sub-peaks prior to centroid and
-#' intensity estimation.
+#' With the default `domain_scaling = "legacy"` and `time_domain = TRUE`, the
+#' tolerance is applied to \eqn{\sqrt{m}}. Since
+#' \eqn{d\sqrt{m} = dm / (2\sqrt{m})}, the effective m/z tolerance is
+#' \eqn{\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m}:
+#' twice the nominal values at \eqn{m_{min}}, and dependent on the lowest m/z
+#' of each spectrum. With the defaults (\eqn{t = 0.0025}, \eqn{p = 5}) this is
+#' 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in
+#' the same spectrum.
 #'
-#' A group is only reduced when it holds at least `min_datapoints_ms*` points of
-#' non-zero intensity; below that it is reported as zero intensity and filtered
-#' out. Spectra left without any peak by this step are restored from the input,
-#' so no spectrum is lost.
+#' A group is reduced only when it holds at least `min_datapoints_ms*` points
+#' of intensity > 0; otherwise it is dropped. Spectra left without any peak are
+#' restored from the input (points with intensity > 0), so no spectrum is lost;
+#' they are flagged `centroided = TRUE` like all MS1 and MS2 spectra.
 #'
-#' File path modifications are supported via `pattern` and `replacement`.
-#' `pattern` is a regular expression, as in `sub()`.
+#' The output path is `sub(pattern, replacement, file)`.
+#'
+#' The exported file is an indexedmzML whose `<run id>` is the output file name;
+#' its byte offsets are updated, its SHA-1 `<fileChecksum>` is not.
+#'
+#' @references
+#' Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm
+#' for the resolution of spectra. *Analytical Chemistry* 58(6), 1162-1167.
+#' \doi{10.1021/ac00297a041}
+#'
+#' Guo H. (2011). A simple algorithm for fitting a Gaussian function. *IEEE
+#' Signal Processing Magazine* 28(5), 134-137. \doi{10.1109/MSP.2011.941846}
 #'
 #' @section EDAM Ontology:
 #' - **Topics**: `http://edamontology.org/topic_3172` (Metabolomics),
@@ -137,14 +162,11 @@
 #' @author Johannes Rainer, Adriano Rutz
 #' @examples
 #' \dontrun{
-#' # Example usage (requires an mzML file):
-#' # centroid_one_file(
-#' #   file = "raw_data.mzML",
-#' #   pattern = "\\.mzML$",
-#' #   replacement = "_centroided.mzML",
-#' #   min_datapoints_ms1 = 5L,
-#' #   min_datapoints_ms2 = 1L
-#' # )
+#' centroid_one_file(
+#'   file = "raw_data.mzML",
+#'   pattern = "\\.mzML$",
+#'   replacement = "_centroided.mzML"
+#' )
 #' }
 centroid_one_file <- function(
   file,
@@ -744,7 +766,7 @@ restore_logger <- function() {
   amp0 <- vapply(fits, `[[`, numeric(1), "amp")
   sigmas <- vapply(fits, `[[`, numeric(1), "sigma")
   ## Only a valid log-quadratic fit defines a Gaussian tail; a sub-peak without
-  ## one has no width estimate and subtracts nothing from its neighbours.
+  ## one has no width estimate and subtracts nothing from its neighbors.
   has_tail <- vapply(fits, `[[`, logical(1), "valid")
   for (iter in 1:2) {
     for (k in seq_len(k_n)) {

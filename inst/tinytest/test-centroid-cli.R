@@ -178,3 +178,55 @@ expect_equal(
 )
 
 unlink(cli_dir, recursive = TRUE)
+
+## Defaults come from centroid_one_file() only: unset options are not passed,
+## and every "(default: x)" in the help text matches the function formals.
+call_args <- cli_env$cli_call_args(
+  "in.mzML",
+  list(
+    file = "in.mzML",
+    pattern = "a",
+    replacement = "b",
+    `valley-hws` = 3L,
+    `int-fun-ms1` = "sum"
+  )
+)
+expect_identical(
+  sort(names(call_args)),
+  sort(c("file", "pattern", "replacement", "valley_hws", "int_fun_ms1"))
+)
+expect_identical(call_args$int_fun_ms1, base::sum)
+expect_true(all(
+  names(call_args) %in% names(formals(CentroidR::centroid_one_file))
+))
+
+help_lines <- capture.output(cli_env$print_cli_help())
+help_text <- paste(help_lines, collapse = " ")
+help_defaults <- regmatches(
+  help_text,
+  gregexpr(
+    "--[a-z0-9-]+=[A-Z]+ (?:(?!--).)*?\\(default: [^)]+\\)",
+    help_text,
+    perl = TRUE
+  )
+)[[1L]]
+help_keys <- gsub("-", "_", sub("^--([a-z0-9-]+)=.*$", "\\1", help_defaults))
+help_vals <- sub("^.*\\(default: ([^)]+)\\)$", "\\1", help_defaults)
+formal_default <- function(key) {
+  v <- eval(formals(CentroidR::centroid_one_file)[[key]])
+  if (is.function(v)) {
+    deparse(formals(CentroidR::centroid_one_file)[[key]])
+  } else {
+    as.character(v[[1L]])
+  }
+}
+expect_equal(length(help_keys), 21L)
+expect_identical(
+  help_vals,
+  vapply(
+    help_keys,
+    function(k) sub("^base::", "", formal_default(k)),
+    character(1),
+    USE.NAMES = FALSE
+  )
+)

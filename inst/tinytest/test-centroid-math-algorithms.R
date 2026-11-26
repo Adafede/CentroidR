@@ -910,3 +910,25 @@ expect_equal(
   )),
   10
 )
+
+## Differential test: domain_scaling = "linear" (alpha = 0) is the same rule as
+## MsCoreUtils::group() on raw m/z (legacy, timeDomain = FALSE): a new group
+## starts when diff(mz) >= tolerance + ppm * mz_left / 1e6 (+ sqrt(eps)).
+lin_edge <- c(100, 100 + 0.0025 + sqrt(.Machine$double.eps) + 100 * 5 / 1e6)
+expect_identical(
+  as.integer(.group_mz_domain(lin_edge, 0.0025, 5, FALSE, "linear")),
+  as.integer(MsCoreUtils::group(lin_edge, tolerance = 0.0025, ppm = 5))
+)
+set.seed(20261126L)
+lin_parity <- vapply(
+  seq_len(500L),
+  function(i) {
+    mz <- runif(1L, 50, 2000) + cumsum(runif(60L, 0, 0.008))
+    identical(
+      as.integer(.group_mz_domain(mz, 0.0025, 5, FALSE, "linear")),
+      as.integer(.group_mz_domain(mz, 0.0025, 5, FALSE, "legacy"))
+    )
+  },
+  logical(1)
+)
+expect_true(all(lin_parity))

@@ -824,13 +824,16 @@ restore_logger <- function() {
     orbitrap = 1.5,
     fticr = 2.0
   )
-  dm <- diff(mz_raw)
-  m_mid <- 0.5 * (mz_raw[-n] + mz_raw[-1L])
+  ## Same rule as MsCoreUtils::group(), evaluated at the left point m of each
+  ## gap: a new group starts when
+  ## diff(mz) >= tolerance * (m / mz_ref)^alpha + sqrt(eps) + ppm * m / 1e6.
+  ## For alpha = 0 this reproduces MsCoreUtils::group() bit for bit.
+  m_left <- mz_raw[-n]
   tol_local <- tolerance *
-    (pmax(m_mid, 1e-9) / mz_ref)^alpha +
-    (ppm * 1e-6) * pmax(m_mid, 0) +
-    sqrt(.Machine$double.eps)
-  cumsum(c(1L, as.integer(dm > tol_local)))
+    (m_left / mz_ref)^alpha +
+    sqrt(.Machine$double.eps) +
+    m_left * ppm / 1e6
+  cumsum(c(1L, diff(mz_raw) >= tol_local))
 }
 
 #' @noRd

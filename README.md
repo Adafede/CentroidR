@@ -160,7 +160,7 @@ docker run --rm adafede/centroidr Rscript centroiding.R --help
   MS3+ or missing-level scans are preserved unmodified in original chronological
   order.
 - **Parallelism**: Processing within a single file runs serially
-  (`BiocParallel::SerialParam()`) in batches of up to 5000 spectra; parallelize
+  (`BiocParallel::SerialParam()`) in batches of up to 4096 spectra; parallelize
   across files at the caller level if needed.
 - **Output handling**: Output paths that resolve to the input file itself are
   refused (`FALSE`) to prevent in-place overwrite, while already-existing output

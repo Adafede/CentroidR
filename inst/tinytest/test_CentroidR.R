@@ -1,8 +1,6 @@
 library(tinytest)
 
 .split_peak_group <- getFromNamespace(".split_peak_group", "CentroidR")
-.peak_group_indices <- getFromNamespace(".peak_group_indices", "CentroidR")
-.peak_group_names <- getFromNamespace(".peak_group_names", "CentroidR")
 .peak_group_mzs <- getFromNamespace(".peak_group_mzs", "CentroidR")
 .peak_group_intensities <- getFromNamespace(
   ".peak_group_intensities",
@@ -25,13 +23,6 @@ expect_equal(
   .split_peak_group(1:9, c(1, 3, 1, 3, 1, 0, 1, 3, 1)),
   list(1:6, 7:9)
 )
-
-grps <- c(1, 1, 2, 2, 2)
-expect_equal(
-  .peak_group_indices(grps),
-  structure(list(1:2, 3:5), names = c("1", "2"))
-)
-expect_equal(.peak_group_names(.peak_group_indices(grps)), c("1", "2"))
 
 peak_groups <- list(1:2, 3:4)
 mz_raw <- c(100, 110, 200, 220)
@@ -63,7 +54,7 @@ expect_equal(
 )
 
 expect_equal(
-  .peak_group_intensities(peak_groups, int_raw, base::max),
+  .peak_group_intensities(peak_groups, int_raw, base::max, mz_raw),
   c(3, 7)
 )
 

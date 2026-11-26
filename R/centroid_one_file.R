@@ -506,13 +506,7 @@ restore_logger <- function() {
   if (length(idx) < 3L) {
     return(list(idx))
   }
-  ints <- int_raw[idx]
-  if (baseline_subtract) {
-    base_floor <- min(ints[1L], ints[length(ints)])
-    if (is.finite(base_floor) && base_floor > 0) {
-      ints <- pmax(0, ints - base_floor)
-    }
-  }
+  ints <- .subtract_baseline(int_raw[idx], baseline_subtract)$ints
   maxima <- which(MsCoreUtils::localMaxima(ints, hws = hws))
   if (length(maxima) < 2L) {
     return(list(idx))

@@ -219,3 +219,22 @@ expect_equal(length(unlist(all_segs)), length(unique(unlist(all_segs))))
 deep_segs <- .split_peak_group(seq_along(deep), deep, valley_ratio = 0.9)
 expect_equal(sort(unlist(deep_segs)), seq_along(deep))
 expect_equal(length(unlist(deep_segs)), length(unique(unlist(deep_segs))))
+
+## Splitting uses the same edge-baseline rule as centroid and area estimation
+## (.subtract_baseline): a floor that is not below the group maximum is not
+## subtracted, so a doublet whose edges are its apices is not erased.
+spl_edges <- c(10, 1, 10)
+expect_equal(
+  .split_peak_group(
+    1:3,
+    spl_edges,
+    valley_ratio = 0.2,
+    hws = 1L,
+    baseline_subtract = TRUE
+  ),
+  .split_peak_group(1:3, spl_edges, valley_ratio = 0.2, hws = 1L)
+)
+expect_equal(
+  .split_peak_group(1:3, spl_edges, valley_ratio = 0.2, hws = 1L),
+  list(1:2, 3L)
+)

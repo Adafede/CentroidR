@@ -427,15 +427,11 @@ centroid_one_file <- function(
 #' The appender is global, so `restore_logger()` puts the console appender back
 #' once the run is over and the log file has been fully written.
 #'
-#' @param dir character(1). Directory for saving the log file. Defaults to the
-#'   output directory.
+#' @param dir character(1). Directory for saving the log file.
 #' @param filename character(1). Log file name. Default: "centroiding.log".
 #' @return NULL
 #' @noRd
-setup_logger <- function(
-  dir = Sys.getenv("HOME"),
-  filename = "centroiding.log"
-) {
+setup_logger <- function(dir, filename = "centroiding.log") {
   .centroidr_log$threshold <- 600L
   .centroidr_log$appender <- .log_appender(file.path(dir, filename))
   invisible(NULL)
@@ -831,16 +827,6 @@ restore_logger <- function() {
 }
 
 #' @noRd
-.peak_group_indices <- function(grps) {
-  split(seq_along(grps), grps)
-}
-
-#' @noRd
-.peak_group_names <- function(peak_groups) {
-  as.character(seq_along(peak_groups))
-}
-
-#' @noRd
 .peak_group_mzs <- function(
   peak_groups,
   mz_raw,
@@ -889,12 +875,12 @@ restore_logger <- function() {
   peak_groups,
   int_raw,
   intensityFun,
-  mz_raw = NULL,
+  mz_raw,
   intensity_method = "func",
   intensity_exponent = 3,
   baseline_subtract = FALSE
 ) {
-  if (identical(intensity_method, "func") || is.null(mz_raw)) {
+  if (identical(intensity_method, "func")) {
     return(vapply(
       peak_groups,
       function(i) intensityFun(int_raw[i]),
@@ -981,7 +967,7 @@ restore_logger <- function() {
   if (anyDuplicated(grps) == 0L) {
     return(x)
   }
-  grp_idx <- .peak_group_indices(grps)
+  grp_idx <- split(seq_along(grps), grps)
   split_by_grp <- lapply(
     grp_idx,
     .split_peak_group,
@@ -991,7 +977,7 @@ restore_logger <- function() {
     baseline_subtract = baseline_subtract
   )
   peak_groups <- unlist(split_by_grp, recursive = FALSE, use.names = FALSE)
-  peak_names <- .peak_group_names(peak_groups)
+  peak_names <- as.character(seq_along(peak_groups))
 
   is_split <- if (deconvolve) {
     rep(lengths(split_by_grp) > 1L, lengths(split_by_grp))
@@ -1292,7 +1278,7 @@ restore_logger <- function() {
   if (length(other_idx) > 0L) {
     res <- Spectra::concatenateSpectra(res, spectra[other_idx])
   }
-  if (length(full_order) == length(res) && is.unsorted(full_order)) {
+  if (is.unsorted(full_order)) {
     res <- res[order(full_order)]
   }
   res

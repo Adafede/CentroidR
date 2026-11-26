@@ -61,9 +61,7 @@ combine_1 <- function(
   )
 }
 
-## ---------------------------------------------------------------------------
 ## 1. 1D Morse-Smale topological prominence & baseline subtraction
-## ---------------------------------------------------------------------------
 
 ## Two major peaks (intensity 1000 at indices 3 and 13) separated by a deep
 ## valley (intensity 10 at indices 6 and 10) with a small noise ripple
@@ -140,9 +138,7 @@ expect_equal(
   2L
 )
 
-## ---------------------------------------------------------------------------
 ## 2. Weighted Log-Quadratic (Guo-Caruana) Gaussian Centroid & Apex Estimator
-## ---------------------------------------------------------------------------
 
 ## Exact recovery of continuous Gaussian center and apex across shifted sampling
 ## phases and asymmetric window truncation (eliminating pixel-locking and
@@ -184,9 +180,7 @@ fit_convex <- .fit_gaussian_peak(
 expect_false(fit_convex$valid)
 expect_equal(fit_convex$mz, 100.001)
 
-## ---------------------------------------------------------------------------
 ## 3. Trapezoidal Area Integration
-## ---------------------------------------------------------------------------
 
 mz_trap <- c(100.000, 100.002, 100.004)
 int_trap <- c(10, 50, 20)
@@ -200,9 +194,7 @@ expect_equal(
   expected_area_bg
 )
 
-## ---------------------------------------------------------------------------
 ## 4. Overlapping Multiplet Gaussian Tail Deconvolution
-## ---------------------------------------------------------------------------
 
 m1 <- 500.000000
 m2 <- 500.017500
@@ -230,9 +222,7 @@ err_deconv_m2 <- abs(pk_deconv[2, "mz"] - m2)
 expect_true(err_deconv_m2 < err_hard_m2 * 0.1)
 expect_true(abs(pk_deconv[2, "intensity"] - a2) / a2 < 0.005)
 
-## ---------------------------------------------------------------------------
 ## 5. Exact Mass-Analyzer Local Jacobian Domain Grouping
-## ---------------------------------------------------------------------------
 
 ## A 7.5 ppm doublet at m/z 800 (0.006 Da apart) under ppm = 5, tolerance = 0:
 ## Legacy timeDomain = TRUE falsely merges it (due to 2x ppm distortion in sqrt space),
@@ -302,9 +292,7 @@ for (spec in list(
   )
 }
 
-## ---------------------------------------------------------------------------
 ## 6. Chronological Scan Order Preservation in .process_spectra
-## ---------------------------------------------------------------------------
 
 interleaved_sp <- make_test_spectra(
   c(1L, 2L, 1L, 2L, 1L),
@@ -335,9 +323,7 @@ proc_sp <- run_process_spectra(
 expect_equal(Spectra::rtime(proc_sp), c(1.0, 1.2, 2.0, 2.4, 3.0))
 expect_equal(Spectra::msLevel(proc_sp), c(1L, 2L, 1L, 2L, 1L))
 
-## ---------------------------------------------------------------------------
-## 7. End-to-End centroid_one_file() with Advanced Mathematical Options
-## ---------------------------------------------------------------------------
+## 7. End-to-end centroid_one_file() with estimator options
 
 e2e_run <- centroid_temp_spectra(
   make_test_spectra(1L, list(mz_pts), list(int_pts)),
@@ -365,9 +351,7 @@ expect_true(abs(e2e_peaks[1, "intensity"] - true_amp) / true_amp < 1e-4)
 
 unlink(e2e_run$dir, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## 8. Edge Cases, Branch Coverage, and Mutation-Killing Boundary Tests
-## ---------------------------------------------------------------------------
 
 ## 8a. .split_peak_group boundary & mutation tests
 ## 3-point group with 2 endpoint maxima and an interior valley splits when length(idx) == 3L
@@ -689,11 +673,9 @@ for (tc in bad_param_cases) {
   )
 }
 
-## ---------------------------------------------------------------------------
-## 9. Regression tests for F-01, F-02, F-03 (baseline area, weights, deconvolve)
-## ---------------------------------------------------------------------------
+## 9. Baseline area, intensity weights, deconvolution routing
 
-## F-01: Baseline-subtracted Gaussian area excludes constant baseline offset
+## Baseline-subtracted Gaussian area excludes constant baseline offset
 fit_nobg_bs <- .fit_gaussian_peak(
   mz_pts,
   int_pts,
@@ -722,7 +704,7 @@ expect_equal(
   tolerance = 1e-3
 )
 
-## F-01: Deconvolving overlapping peaks with baseline_subtract uses net amplitude
+## Deconvolving overlapping peaks with baseline_subtract uses net amplitude
 segs_dbl <- .split_peak_group(
   seq_along(int_dbl),
   int_dbl,
@@ -749,7 +731,7 @@ expect_equal(
   tolerance = 0.05
 )
 
-## F-02: Negative intensity_exponent rejected; negative intensities & 0 exponent safe
+## Negative intensity_exponent rejected; negative intensities & 0 exponent safe
 expect_error(
   CentroidR::centroid_one_file(
     "x.mzML",
@@ -789,7 +771,7 @@ expect_equal(
   100.001
 )
 
-## F-03: deconvolve = TRUE must not alter unsplit singlets or ignore methods
+## deconvolve = TRUE must not alter unsplit singlets or ignore methods
 mz_mix <- c(mz_dbl, 600.000, 600.001, 600.002)
 int_mix <- c(int_dbl, 20, 100, 20)
 res_nodec <- combine_1(

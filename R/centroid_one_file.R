@@ -194,7 +194,6 @@ centroid_one_file <- function(
   domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
   mz_ref = 100
 ) {
-  # Input validation for critical arguments
   stopifnot(
     .is_scalar_chr(file),
     nzchar(file),
@@ -232,7 +231,6 @@ centroid_one_file <- function(
   domain_scaling <- match.arg(domain_scaling)
   valley_hws <- as.integer(valley_hws)
 
-  # Construct output file path
   outf <- sub(
     pattern = pattern,
     replacement = replacement,
@@ -240,7 +238,6 @@ centroid_one_file <- function(
   )
   outd <- dirname(outf)
 
-  # Input validation for file existence
   if (!file.exists(file)) {
     .log_error(paste0("Input file does not exist: ", file))
     return(FALSE)
@@ -261,7 +258,6 @@ centroid_one_file <- function(
     .log_info(paste0("Skipping. Output file already exists: ", outf))
     return(TRUE)
   }
-  # Ensure output directory exists
   if (!dir.exists(outd)) {
     dir.create(path = outd, recursive = TRUE)
   }
@@ -274,7 +270,6 @@ centroid_one_file <- function(
   on.exit(restore_logger(), add = TRUE)
   .log_info(paste0("Processing mzML file: ", file))
 
-  # Logging parameter settings
   # deparse() returns one element per source line, so a function argument can
   # come back as a multi element character vector. The log entry has to be a
   # single line, so collapse it here rather than let the logger deal with a
@@ -321,7 +316,7 @@ centroid_one_file <- function(
           BPPARAM = BiocParallel::SerialParam()
         ) |>
         Spectra::dropNaSpectraVariables()
-      # Ensure required columns exist for downstream export
+      ## MsBackendMzR export requires these spectra variables.
       req_cols <- list(
         polarity = 0L,
         basePeakIntensity = NA_real_,
@@ -384,12 +379,7 @@ centroid_one_file <- function(
 
 #' @noRd
 .is_pos_int <- function(x) {
-  ## A threshold counts data points, so it has to be at least one. Zero and
-  ## negative values used to be accepted and silently centroided groups that
-  ## held no data at all, which is never what a minimum is meant to express.
-  ## It also has to be a whole number of points: a threshold of 1.5 cannot be
-  ## reached, and the argument is documented as integer(1). NA and Inf fail
-  ## the comparisons/modulus as well (Inf %% 1 is NaN).
+  ## A count of data points: whole and >= 1. NA and Inf fail (Inf %% 1 is NaN).
   is.numeric(x) && length(x) == 1L && isTRUE(x >= 1 && x %% 1 == 0)
 }
 

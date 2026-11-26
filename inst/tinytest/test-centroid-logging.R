@@ -42,9 +42,7 @@ setup_logger <- getFromNamespace("setup_logger", "CentroidR")
 .log_trace <- getFromNamespace(".log_trace", "CentroidR")
 .centroidr_log <- getFromNamespace(".centroidr_log", "CentroidR")
 
-## ---------------------------------------------------------------------------
 ## setup_logger writes to the requested directory and file name
-## ---------------------------------------------------------------------------
 
 log_dir <- tempfile("logdir_")
 dir.create(log_dir)
@@ -86,9 +84,7 @@ expect_true(logged(alt_log, "marker in custom log"))
 
 unlink(c(log_dir, trace_dir, alt_dir), recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## A full run records the parameters it actually used
-## ---------------------------------------------------------------------------
 
 ## Each run gets its own directory. setup_logger() installs an appending file
 ## appender, so runs sharing one directory would append to the same
@@ -160,9 +156,7 @@ expect_true(logged(run$log, "m/z function (MS2)"))
 expect_true(logged(run$log, "Intensity function (MS1)"))
 expect_true(logged(run$log, "Intensity function (MS2)"))
 
-## ---------------------------------------------------------------------------
 ## The log reflects non-default parameters
-## ---------------------------------------------------------------------------
 
 custom <- run_and_read_log(
   "logcustom",
@@ -184,9 +178,7 @@ expect_true(logged(custom$log, "Intensity exponent : 5"))
 ## The parameter block reflects this run rather than the defaults.
 expect_false(logged(custom$log, "min datapoints MS1 : 5"))
 
-## ---------------------------------------------------------------------------
 ## The run narrates its stages and its completion
-## ---------------------------------------------------------------------------
 ## These are logged at TRACE, so their presence also shows the threshold is high
 ## enough for the whole run to be recorded.
 
@@ -218,9 +210,7 @@ invisible(run_process_spectra_batches(
 expect_true(logged(read_log(two_dir), "Concatenating all processed batches"))
 unlink(two_dir, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## The two branches that return before an output directory exists
-## ---------------------------------------------------------------------------
 ## These abort before setup_logger() can create a log file, so the messages are
 ## checked through a capturing appender instead.
 
@@ -236,9 +226,7 @@ capture_log <- function(expr) {
   list(value = value, log = sink$lines)
 }
 
-## ---------------------------------------------------------------------------
 ## An existing output file is reported and skipped, without redoing the work
-## ---------------------------------------------------------------------------
 
 centroidr_reset_logging()
 skip_dir <- tempfile("logskip_")
@@ -263,9 +251,7 @@ unlink(skip_dir, recursive = TRUE)
 skip_dir2 <- tempfile("logmissing_")
 dir.create(skip_dir2)
 
-## ---------------------------------------------------------------------------
 ## A missing input file is reported and returns FALSE
-## ---------------------------------------------------------------------------
 
 centroidr_reset_logging()
 missing <- capture_log(CentroidR::centroid_one_file(
@@ -279,9 +265,7 @@ expect_true(logged(missing$log, "Input file does not exist"))
 expect_true(logged(missing$log, "does_not_exist.mzML"))
 unlink(skip_dir2, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## The logger does not outlive the run
-## ---------------------------------------------------------------------------
 ## setup_logger() installs a process-wide appender. centroid_one_file() has to
 ## hand the logger back when it returns, otherwise a finished run keeps
 ## capturing messages that unrelated code logs afterwards, and keeps pointing at
@@ -322,8 +306,7 @@ expect_false(
 )
 
 ## And once the log's directory is gone, logging must degrade to the console
-## with a single warning instead of failing, which is what used to abort the
-## rest of the session. setup_logger() is called directly here: going through
+## with a single warning instead of failing. setup_logger() is called directly here: going through
 ## centroid_one_file() would hand the logger back at the end, so the file
 ## appender would never see the deleted directory.
 gone_dir <- tempfile("loggone_")

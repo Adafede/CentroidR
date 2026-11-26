@@ -40,9 +40,10 @@
 # usethis namespace: end
 NULL
 
-#' .onLoad: Package load hook
+#' Load mzR with CentroidR
 #'
-#' Ensures required external dependencies are registered on load.
+#' `Spectra::MsBackendMzR()` reads and writes mzML through mzR, which CentroidR
+#' imports but does not call otherwise.
 #' @noRd
 .onLoad <- function(libname, pkgname) {
   mzR::pwiz.version()

@@ -125,8 +125,8 @@
 #'
 #' The output path is `sub(pattern, replacement, file)`.
 #'
-#' The exported file is an indexedmzML whose `<run id>` is the output file name;
-#' its byte offsets are updated, its SHA-1 `<fileChecksum>` is not.
+#' The exported file is an indexedmzML whose `<run id>` is the output file name,
+#' with byte offsets and SHA-1 `<fileChecksum>` recomputed after the rename.
 #'
 #' @references
 #' Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm
@@ -1135,14 +1135,19 @@ restore_logger <- function() {
 #' length) and the `<run id="Experiment_1"` placeholder with `run_attr`. The
 #' run element precedes every indexed element, so every indexedmzML byte offset
 #' moves by the byte length difference of the run id; `.shift_index_offsets()`
-#' applies it. `<fileChecksum>` (SHA-1, indexedmzML 1.1.2) is not recomputed.
+#' applies it.
 #'
+#' @return numeric(1), invisibly. Byte length of the output up to the end of
+#'   the `<fileChecksum>` open tag, or `NA` if the file has none.
 #' @noRd
 .rewrite_xml_stream <- function(in_path, out_path, run_attr) {
   run_placeholder <- '<run id="Experiment_1"'
   run_shift <- nchar(run_attr, type = "bytes") -
     nchar(run_placeholder, type = "bytes")
   shift <- 0
+  bytes_out <- 0
+  checksum_end <- NA_real_
+  checksum_tag <- "<fileChecksum>"
   con_in <- file(in_path, open = "r")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(out_path, open = "w")
@@ -1173,8 +1178,44 @@ restore_logger <- function() {
     if (shift != 0) {
       chunk <- .shift_index_offsets(chunk, shift)
     }
+    tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
+    line_bytes <- nchar(chunk, type = "bytes") + 1
+    if (length(tag_line) > 0L) {
+      i <- tag_line[[1L]]
+      checksum_end <- bytes_out +
+        sum(line_bytes[seq_len(i - 1L)]) +
+        regexpr(checksum_tag, chunk[[i]], fixed = TRUE, useBytes = TRUE) +
+        nchar(checksum_tag, type = "bytes") -
+        1
+    }
+    bytes_out <- bytes_out + sum(line_bytes)
     writeLines(chunk, con_out, useBytes = TRUE)
   }
+  invisible(checksum_end)
+}
+
+#' Write the indexedmzML SHA-1 file checksum
+#'
+#' indexedmzML 1.1.2: `<fileChecksum>` holds the SHA-1 of the file from its
+#' first byte to the end of the `<fileChecksum>` open tag. The 40 hex digits
+#' that follow the tag are overwritten in place.
+#'
+#' @param path character(1). indexedmzML file.
+#' @param checksum_end numeric(1). Byte length up to the end of the open tag.
+#' @return NULL, invisibly.
+#' @noRd
+.write_file_checksum <- function(path, checksum_end) {
+  sha1 <- digest::digest(
+    path,
+    algo = "sha1",
+    file = TRUE,
+    length = checksum_end
+  )
+  con <- file(path, open = "r+b")
+  on.exit(close(con), add = TRUE)
+  seek(con, where = checksum_end, rw = "write")
+  writeBin(charToRaw(sha1), con)
+  invisible(NULL)
 }
 
 #' @noRd
@@ -1182,7 +1223,10 @@ restore_logger <- function() {
   temp_file <- tempfile(tmpdir = dirname(file_path))
   on.exit(unlink(temp_file), add = TRUE)
   run_attr <- sprintf('<run id="%s"', .xml_escape_attr(basename(file_path)))
-  .rewrite_xml_stream(file_path, temp_file, run_attr)
+  checksum_end <- .rewrite_xml_stream(file_path, temp_file, run_attr)
+  if (!is.na(checksum_end)) {
+    .write_file_checksum(temp_file, checksum_end)
+  }
   .replace_file(temp_file, file_path)
 }
 

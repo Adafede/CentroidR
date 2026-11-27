@@ -18,13 +18,13 @@ multiplet tail deconvolution, and analyzer-specific m/z domain scaling.
 \item \strong{Topics}:
 \itemize{
 \item \code{EDAM:topic_3172} — Metabolomics (\verb{http://edamontology.org/topic_3172})
-\item \code{EDAM:topic_0153} — Lipids / Lipidomics (\verb{http://edamontology.org/topic_0153})
+\item \code{EDAM:topic_0153} — Lipidomics (\verb{http://edamontology.org/topic_0153})
 \item \code{EDAM:topic_0154} — Small molecules (\verb{http://edamontology.org/topic_0154})
 \item \code{EDAM:topic_3370} — Analytical chemistry (\verb{http://edamontology.org/topic_3370})
 }
 \item \strong{Operations}:
 \itemize{
-\item \code{EDAM:operation_3215} — Peak detection / Peak picking / Centroiding (\verb{http://edamontology.org/operation_3215})
+\item \code{EDAM:operation_3215} — Peak detection (\verb{http://edamontology.org/operation_3215})
 \item \code{EDAM:operation_3214} — Spectral analysis (\verb{http://edamontology.org/operation_3214})
 \item \code{EDAM:operation_3695} — Data filtering (\verb{http://edamontology.org/operation_3695})
 }

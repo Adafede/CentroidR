@@ -190,13 +190,12 @@ with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
 
 \itemize{
 \item \strong{Topics}: \verb{http://edamontology.org/topic_3172} (Metabolomics),
-\verb{http://edamontology.org/topic_0153} (Lipids),
+\verb{http://edamontology.org/topic_0153} (Lipidomics),
 \verb{http://edamontology.org/topic_0154} (Small molecules),
 \verb{http://edamontology.org/topic_3370} (Analytical chemistry)
-\item \strong{Operations}: \verb{http://edamontology.org/operation_3215} (Peak detection /
-Peak picking / Centroiding), \verb{http://edamontology.org/operation_3214}
-(Spectral analysis), \verb{http://edamontology.org/operation_3695}
-(Data filtering)
+\item \strong{Operations}: \verb{http://edamontology.org/operation_3215} (Peak detection),
+\verb{http://edamontology.org/operation_3214} (Spectral analysis),
+\verb{http://edamontology.org/operation_3695} (Data filtering)
 \item \strong{Input/Output Data}: \verb{http://edamontology.org/data_0943} (Mass spectrum),
 \verb{http://edamontology.org/data_2536} (Mass spectrometry data)
 \item \strong{Input/Output Format}: \verb{http://edamontology.org/format_3244} (mzML)

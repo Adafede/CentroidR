@@ -138,13 +138,12 @@
 #'
 #' @section EDAM Ontology:
 #' - **Topics**: `http://edamontology.org/topic_3172` (Metabolomics),
-#'   `http://edamontology.org/topic_0153` (Lipids),
+#'   `http://edamontology.org/topic_0153` (Lipidomics),
 #'   `http://edamontology.org/topic_0154` (Small molecules),
 #'   `http://edamontology.org/topic_3370` (Analytical chemistry)
-#' - **Operations**: `http://edamontology.org/operation_3215` (Peak detection /
-#'   Peak picking / Centroiding), `http://edamontology.org/operation_3214`
-#'   (Spectral analysis), `http://edamontology.org/operation_3695`
-#'   (Data filtering)
+#' - **Operations**: `http://edamontology.org/operation_3215` (Peak detection),
+#'   `http://edamontology.org/operation_3214` (Spectral analysis),
+#'   `http://edamontology.org/operation_3695` (Data filtering)
 #' - **Input/Output Data**: `http://edamontology.org/data_0943` (Mass spectrum),
 #'   `http://edamontology.org/data_2536` (Mass spectrometry data)
 #' - **Input/Output Format**: `http://edamontology.org/format_3244` (mzML)

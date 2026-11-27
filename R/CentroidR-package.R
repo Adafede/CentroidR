@@ -9,11 +9,11 @@
 #' @section EDAM Ontology Annotations:
 #' - **Topics**:
 #'   - `EDAM:topic_3172` — Metabolomics (`http://edamontology.org/topic_3172`)
-#'   - `EDAM:topic_0153` — Lipids / Lipidomics (`http://edamontology.org/topic_0153`)
+#'   - `EDAM:topic_0153` — Lipidomics (`http://edamontology.org/topic_0153`)
 #'   - `EDAM:topic_0154` — Small molecules (`http://edamontology.org/topic_0154`)
 #'   - `EDAM:topic_3370` — Analytical chemistry (`http://edamontology.org/topic_3370`)
 #' - **Operations**:
-#'   - `EDAM:operation_3215` — Peak detection / Peak picking / Centroiding (`http://edamontology.org/operation_3215`)
+#'   - `EDAM:operation_3215` — Peak detection (`http://edamontology.org/operation_3215`)
 #'   - `EDAM:operation_3214` — Spectral analysis (`http://edamontology.org/operation_3214`)
 #'   - `EDAM:operation_3695` — Data filtering (`http://edamontology.org/operation_3695`)
 #' - **Data**:

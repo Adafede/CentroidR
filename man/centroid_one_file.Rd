@@ -81,13 +81,12 @@ TRUE.}
 
 \item{intensity_exponent}{numeric(1), \eqn{\ge 0}. Exponent \eqn{p} of the
 intensity weights \eqn{w_i = I_i^p} of the power-weighted mean
-(\code{centroid_method = "weighted"}) and of the log-quadratic fit
-(\code{centroid_method = "gaussian"}; \eqn{p = 2} is the weighting of Guo
-2011). Default: 3.}
+(\code{centroid_method = "weighted"}, and its fallback in \code{"gaussian"}).
+Default: 3.}
 
 \item{centroid_method}{character(1). m/z estimator when \code{mz_weighted = TRUE}: \code{"weighted"} (power-weighted mean \eqn{\sum w_i m_i / \sum w_i}),
-\code{"gaussian"} (weighted least-squares fit of
-\eqn{\ln I = c_0 + c_1 x + c_2 x^2} to the points with at least 5\% of the
+\code{"gaussian"} (least-squares fit of \eqn{\ln I = c_0 + c_1 x + c_2 x^2}
+with weights \eqn{I^2} to the points with at least 5\% of the
 apex intensity, Caruana et al. 1986, Guo 2011; falls back to \code{"weighted"}
 when fewer than 3 such points exist, \eqn{c_2 \ge 0}, or the vertex lies
 outside the fitted points), or \code{"func"} (\verb{mz_fun_ms*}). Default:

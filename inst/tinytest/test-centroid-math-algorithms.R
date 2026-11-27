@@ -914,3 +914,34 @@ lin_parity <- vapply(
   logical(1)
 )
 expect_true(all(lin_parity))
+
+## The log-quadratic fit uses Guo's (2011) weights y^2, independent of
+## intensity_exponent. Oracle: stats::lm() of ln(y) on x, x^2 with weights y^2
+## over the same core points (>= 5% of apex), vertex -b / 2c, sigma
+## sqrt(-1 / 2c), amplitude exp(a - b^2 / 4c).
+guo_mz <- seq(300.000, 300.020, by = 0.002)
+guo_int <- 5e4 *
+  exp(-0.5 * ((guo_mz - 300.0093) / 0.0035)^2) *
+  c(1.04, 0.97, 1.02, 0.99, 1.03, 0.96, 1.01, 0.98, 1.05, 0.97, 1.02)
+guo_core <- guo_int >= 0.05 * max(guo_int)
+guo_x <- guo_mz[guo_core] - 300.010
+guo_lm <- stats::lm(
+  log(guo_int[guo_core]) ~ guo_x + I(guo_x^2),
+  weights = guo_int[guo_core]^2
+)
+guo_c <- unname(stats::coef(guo_lm))
+for (p in c(0, 1, 3, 6)) {
+  guo_fit <- .fit_gaussian_peak(guo_mz, guo_int, exponent = p)
+  expect_true(guo_fit$valid)
+  expect_equal(
+    guo_fit$mz,
+    300.010 - guo_c[2L] / (2 * guo_c[3L]),
+    tolerance = 1e-12
+  )
+  expect_equal(guo_fit$sigma, sqrt(-1 / (2 * guo_c[3L])), tolerance = 1e-8)
+  expect_equal(
+    guo_fit$amp,
+    exp(guo_c[1L] - guo_c[2L]^2 / (4 * guo_c[3L])),
+    tolerance = 1e-8
+  )
+}

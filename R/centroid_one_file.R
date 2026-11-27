@@ -119,8 +119,9 @@
 #'
 #' A group is reduced only when it holds at least `min_datapoints_ms*` points
 #' of intensity > 0; otherwise it is dropped. Spectra left without any peak are
-#' restored from the input (points with intensity > 0), so no spectrum is lost;
-#' they are flagged `centroided = TRUE` like all MS1 and MS2 spectra.
+#' restored from the input (points with intensity > 0), so no spectrum is lost,
+#' and keep their input `centroided` flag; all other MS1 and MS2 spectra are
+#' flagged `centroided = TRUE`.
 #'
 #' The output path is `sub(pattern, replacement, file)`.
 #'
@@ -1185,30 +1186,43 @@ restore_logger <- function() {
   .replace_file(temp_file, file_path)
 }
 
+#' Restore spectra emptied by centroiding and set the centroided flag
+#'
+#' Spectra without any peak after centroiding get their input points with
+#' intensity > 0 back and keep their input `centroided` flag (they are still
+#' profile data); all other spectra are flagged `centroided = TRUE`.
+#'
+#' @param original Spectra. Input spectra.
+#' @param processed Spectra. Centroided spectra.
+#' @param order_map integer. Index in `original` of each `processed` spectrum.
+#' @return Spectra. `processed` with restored peaks and flags.
 #' @noRd
 .keep_empty <- function(original, processed, order_map = seq_along(processed)) {
   processed_peaks <- Spectra::peaksData(processed)
+  if (length(order_map) != length(processed_peaks)) {
+    stop(
+      "order_map must have one entry per processed spectrum, got ",
+      length(order_map),
+      " and ",
+      length(processed_peaks),
+      "."
+    )
+  }
   is_empty <- lengths(processed_peaks) == 0L
+  centroided <- rep(TRUE, length(processed_peaks))
   if (any(is_empty)) {
     .log_trace(
       paste0("Restoring ", sum(is_empty), " empty spectra to original")
     )
-    if (length(order_map) != length(processed_peaks)) {
-      stop(
-        "order_map must have one entry per processed spectrum, got ",
-        length(order_map),
-        " and ",
-        length(processed_peaks),
-        "."
-      )
-    }
     empty_indices <- which(is_empty)
-    orig_subset <- Spectra::peaksData(original[order_map[empty_indices]])
+    orig_subset <- original[order_map[empty_indices]]
     processed@backend@peaksData[empty_indices] <- lapply(
-      orig_subset,
+      Spectra::peaksData(orig_subset),
       function(pk) pk[which(pk[, "intensity"] > 0), , drop = FALSE]
     )
+    centroided[empty_indices] <- Spectra::centroided(orig_subset)
   }
+  processed@backend@spectraData$centroided <- centroided
   processed
 }
 
@@ -1382,10 +1396,6 @@ restore_logger <- function() {
         domain_scaling = domain_scaling,
         mz_ref = mz_ref
       )
-      ms_lvl <- Spectra::msLevel(result)
-      cur_cent <- Spectra::centroided(result)
-      cur_cent[!is.na(ms_lvl) & ms_lvl %in% c(1L, 2L)] <- TRUE
-      result@backend@spectraData$centroided <- cur_cent
       temp_file <- tempfile(
         pattern = "centroid_",
         fileext = ".mzML",

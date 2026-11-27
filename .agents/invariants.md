@@ -66,12 +66,13 @@ Do not violate these invariants when modifying `CentroidR`.
   `on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)`. Single-batch
   (`n_batches == 1L`) exports write once directly to a sibling temp file of
   `outf` rather than re-reading and re-exporting.
-- **XML escaping and streaming**: `.fix_xml()` escapes `&`, `<`, `>`, `"`, `'`
-  via `.xml_escape_attr()` when inserting `basename(file_path)` into
-  `<run id="...">`, shifts every indexedmzML `<offset>` and `<indexListOffset>`
-  by the byte-length change of the run id, streams in `65536`-line chunks
-  rather than `readLines()` all at once, and swaps the file via
-  `.replace_file()` checking `file.rename()`.
+- **Run id, index, and streaming**: `.fix_xml()` converts
+  `basename(file_path)` to an NCName with `.run_id()` for `<run id="...">`,
+  shifts every indexedmzML `<offset>` and `<indexListOffset>` by the
+  byte-length change of the run id, rewrites the SHA-1 `<fileChecksum>` with
+  `.write_file_checksum()`, streams in `65536`-line chunks rather than
+  `readLines()` all at once, and swaps the file via `.replace_file()` checking
+  `file.rename()`.
 
 ## Logging and Package Hooks
 

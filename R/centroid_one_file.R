@@ -125,7 +125,8 @@
 #'
 #' The output path is `sub(pattern, replacement, file)`.
 #'
-#' The exported file is an indexedmzML whose `<run id>` is the output file name,
+#' The exported file is an indexedmzML whose `<run id>` is the output file name
+#' (characters not allowed in an XML NCName replaced by `_`),
 #' with byte offsets and SHA-1 `<fileChecksum>` recomputed after the rename.
 #'
 #' @references
@@ -1089,13 +1090,18 @@ restore_logger <- function() {
   }
 }
 
+#' mzML `run/@id` from a file name
+#'
+#' `run/@id` is `xs:ID`, i.e. an XML NCName. Characters outside
+#' `[A-Za-z0-9._-]` become `_`, and `_` is prepended unless the name starts
+#' with a letter or `_`. The result needs no XML escaping.
+#'
+#' @param x character(1). File name.
+#' @return character(1). NCName.
 #' @noRd
-.xml_escape_attr <- function(x) {
-  x <- gsub("&", "&amp;", x, fixed = TRUE)
-  x <- gsub("<", "&lt;", x, fixed = TRUE)
-  x <- gsub(">", "&gt;", x, fixed = TRUE)
-  x <- gsub('"', "&quot;", x, fixed = TRUE)
-  gsub("'", "&apos;", x, fixed = TRUE)
+.run_id <- function(x) {
+  x <- gsub("[^A-Za-z0-9._-]", "_", x, perl = TRUE)
+  if (grepl("^[A-Za-z_]", x)) x else paste0("_", x)
 }
 
 #' @noRd
@@ -1222,7 +1228,7 @@ restore_logger <- function() {
 .fix_xml <- function(file_path) {
   temp_file <- tempfile(tmpdir = dirname(file_path))
   on.exit(unlink(temp_file), add = TRUE)
-  run_attr <- sprintf('<run id="%s"', .xml_escape_attr(basename(file_path)))
+  run_attr <- sprintf('<run id="%s"', .run_id(basename(file_path)))
   checksum_end <- .rewrite_xml_stream(file_path, temp_file, run_attr)
   if (!is.na(checksum_end)) {
     .write_file_checksum(temp_file, checksum_end)

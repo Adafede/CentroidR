@@ -183,7 +183,8 @@ flagged \code{centroided = TRUE}.
 
 The output path is \code{sub(pattern, replacement, file)}.
 
-The exported file is an indexedmzML whose \verb{<run id>} is the output file name,
+The exported file is an indexedmzML whose \verb{<run id>} is the output file name
+(characters not allowed in an XML NCName replaced by \verb{_}),
 with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
 }
 \section{EDAM Ontology}{

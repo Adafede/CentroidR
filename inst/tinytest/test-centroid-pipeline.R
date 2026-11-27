@@ -1,7 +1,7 @@
 library(tinytest)
 
 .fix_xml <- getFromNamespace(".fix_xml", "CentroidR")
-.xml_escape_attr <- getFromNamespace(".xml_escape_attr", "CentroidR")
+.run_id <- getFromNamespace(".run_id", "CentroidR")
 
 source(
   if (file.exists("helper-logging.R")) {
@@ -163,20 +163,22 @@ expect_equal(
 )
 unlink(fix_dir, recursive = TRUE)
 
-## .fix_xml XML-escapes special characters in basename(file_path)
-expect_equal(
-  .xml_escape_attr('a & "b" <c>\'.mzML'),
-  "a &amp; &quot;b&quot; &lt;c&gt;&apos;.mzML"
-)
+## run/@id is xs:ID, an NCName: letters, digits, ".", "-", "_", starting with
+## a letter or "_". Other characters become "_"; a leading digit, ".", or "-"
+## gets a "_" prefix. Valid names are unchanged.
+expect_identical(.run_id("sample_01.mzML"), "sample_01.mzML")
+expect_identical(.run_id('a & "b" <c>\'.mzML'), "a____b___c__.mzML")
+expect_identical(.run_id("1 run.mzML"), "_1_run.mzML")
+expect_identical(.run_id("-x.mzML"), "_-x.mzML")
+expect_true(grepl(
+  "^[A-Za-z_][A-Za-z0-9._-]*$",
+  .run_id("\u00e9t\u00e9 1.mzML")
+))
 esc_dir <- tempfile("fixxml_esc_")
 dir.create(esc_dir)
 esc_tf <- write_mock_xml(file.path(esc_dir, "a & b's.mzML"))
 .fix_xml(esc_tf)
 esc_lines <- readLines(esc_tf, warn = FALSE)
-expect_true(any(grepl(
-  '<run id="a &amp; b&apos;s.mzML"',
-  esc_lines,
-  fixed = TRUE
-)))
+expect_true(any(grepl('<run id="a___b_s.mzML"', esc_lines, fixed = TRUE)))
 expect_true(any(grepl('value="NaN"', esc_lines, fixed = TRUE)))
 unlink(esc_dir, recursive = TRUE)

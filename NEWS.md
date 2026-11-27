@@ -2,6 +2,16 @@
 
 ## CentroidR 0.0.0.9005
 
+- The indexedmzML SHA-1 `<fileChecksum>` is recomputed after the `<run id>`
+  rewrite. Adds `digest` to Imports.
+- `<run id>` is written as a valid XML NCName: characters outside
+  `[A-Za-z0-9._-]` become `_`, and `_` is prepended when the file name does not
+  start with a letter or `_`.
+- The log-quadratic Gaussian fit (`centroid_method = "gaussian"`) is weighted by
+  $y^2$ as in Guo (2011) instead of $y^p$ with `intensity_exponent`;
+  `intensity_exponent` only affects the power-weighted mean.
+- Spectra restored because no peak passed `min_datapoints_*` keep their input
+  `centroided` flag instead of being flagged as centroided.
 - Fix indexedmzML byte offsets after the `<run id>` rewrite; every index entry
   pointed as many bytes away from its element as the output file name differs in
   length from `Experiment_1`.

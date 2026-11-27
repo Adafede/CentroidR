@@ -183,8 +183,8 @@ flagged \code{centroided = TRUE}.
 
 The output path is \code{sub(pattern, replacement, file)}.
 
-The exported file is an indexedmzML whose \verb{<run id>} is the output file name;
-its byte offsets are updated, its SHA-1 \verb{<fileChecksum>} is not.
+The exported file is an indexedmzML whose \verb{<run id>} is the output file name,
+with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
 }
 \section{EDAM Ontology}{
 

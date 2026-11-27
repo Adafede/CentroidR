@@ -100,7 +100,8 @@ expect_equal(
 )
 
 ## indexedmzML 1.1.2: every <offset> is the byte position of the element it
-## names and <indexListOffset> is the byte position of <indexList>. The run id
+## names, <indexListOffset> is the byte position of <indexList>, and
+## <fileChecksum> is the SHA-1 of the bytes up to the end of its open tag. The run id
 ## rewrite changes the byte length of the header, so the index must follow.
 check_mzml_index <- function(path) {
   bytes <- readBin(path, "raw", file.size(path))
@@ -126,7 +127,15 @@ check_mzml_index <- function(path) {
       function(o) at(o, "<spectrum ") || at(o, "<chromatogram "),
       logical(1)
     )),
-    index_list = length(list_off) == 1L && at(list_off, "<indexList ")
+    index_list = length(list_off) == 1L && at(list_off, "<indexList "),
+    checksum = {
+      tag <- charToRaw("<fileChecksum>")
+      end <- grepRaw(tag, bytes, fixed = TRUE) + length(tag) - 1L
+      identical(
+        rawToChar(bytes[end + seq_len(40L)]),
+        digest::digest(path, algo = "sha1", file = TRUE, length = end)
+      )
+    }
   )
 }
 expect_true(all(check_mzml_index(fix_infile)))

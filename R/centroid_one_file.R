@@ -672,6 +672,9 @@ restore_logger <- function() {
         m01 <- s1 * s4 - s2 * s3
         m02 <- s1 * s3 - s2^2
         det_a <- s0 * m00 - s1 * m01 + s2 * m02
+        ## x is scaled to [-1, 1] and w to (0, 1] with w >= 0.05^2 on the core,
+        ## so det(A) of the 3x3 normal matrix is far above 1e-12 for distinct
+        ## m/z; the threshold only rejects coincident m/z values.
         if (is.finite(det_a) && abs(det_a) > 1e-12) {
           k1 <- t1 * s4 - t2 * s3
           k2 <- s1 * t2 - s2 * t1

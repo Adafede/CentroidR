@@ -945,3 +945,11 @@ for (p in c(0, 1, 3, 6)) {
     tolerance = 1e-8
   )
 }
+
+## Coincident m/z values make the normal matrix singular: the fit falls back
+## to the weighted mean instead of returning a vertex.
+fit_coincident <- .fit_gaussian_peak(
+  c(100, 100, 100.002, 100.002),
+  c(50, 100, 90, 40)
+)
+expect_false(fit_coincident$valid)

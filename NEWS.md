@@ -3,8 +3,8 @@
 ## CentroidR 0.0.0.9005
 
 - Fix indexedmzML byte offsets after the `<run id>` rewrite; every index entry
-  pointed as many bytes away from its element as the output file name differs
-  in length from `Experiment_1`.
+  pointed as many bytes away from its element as the output file name differs in
+  length from `Experiment_1`.
 - `deconvolve = TRUE` subtracts Gaussian tails only from sub-peaks with a valid
   log-quadratic fit. Sub-peaks without one used `int_fun_ms*` (for example
   `sum`) as amplitude and half their m/z range as width, which shifted the m/z
@@ -17,9 +17,9 @@
   equals `"legacy"` with `time_domain = FALSE`.
 - Valley splitting uses the same edge-baseline rule as the estimators under
   `baseline_subtract = TRUE`.
-- Document the effective tolerance of the default
-  `domain_scaling = "legacy"` with `time_domain = TRUE`, which is about twice
-  the nominal Da and ppm values and depends on the lowest m/z of each spectrum.
+- Document the effective tolerance of the default `domain_scaling = "legacy"`
+  with `time_domain = TRUE`, which is about twice the nominal Da and ppm values
+  and depends on the lowest m/z of each spectrum.
 - Replace immediate-neighbor valley scoring in `.split_peak_group()` with a 1D
   Morse-Smale topological prominence (watershed basin) saddle ratio so small
   noise ripples inside a valley no longer prevent splitting two well-separated

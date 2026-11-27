@@ -27,10 +27,10 @@ Do not violate these invariants when modifying `CentroidR`.
   never produce `NaN`.
 - **1D Morse-Smale prominence splitting**: `.split_peak_group()` applies
   `.subtract_baseline()`, finds local maxima with half-window `hws`, and splits
-  at the valley minimizing `valley / min(left_barrier, right_barrier)` when
-  that ratio is `<= valley_ratio`. The `min_datapoints` gate (points with
-  `ints > 0`) lives in the gated `intensityFun` built by
-  `.process_spectra_batches()`, not in the splitter.
+  at the valley minimizing `valley / min(left_barrier, right_barrier)` when that
+  ratio is `<= valley_ratio`. The `min_datapoints` gate (points with `ints > 0`)
+  lives in the gated `intensityFun` built by `.process_spectra_batches()`, not
+  in the splitter.
 - **Tails only from valid fits**: `.deconvolve_subpeaks()` subtracts a
   sub-peak's Gaussian tail only while its `.fit_gaussian_peak()` result has
   `valid = TRUE`. Invalid fits report `sigma = 0`, `amp = max(0, ints_adj)`.
@@ -66,13 +66,12 @@ Do not violate these invariants when modifying `CentroidR`.
   `on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)`. Single-batch
   (`n_batches == 1L`) exports write once directly to a sibling temp file of
   `outf` rather than re-reading and re-exporting.
-- **Run id, index, and streaming**: `.fix_xml()` converts
-  `basename(file_path)` to an NCName with `.run_id()` for `<run id="...">`,
-  shifts every indexedmzML `<offset>` and `<indexListOffset>` by the
-  byte-length change of the run id, rewrites the SHA-1 `<fileChecksum>` with
-  `.write_file_checksum()`, streams in `65536`-line chunks rather than
-  `readLines()` all at once, and swaps the file via `.replace_file()` checking
-  `file.rename()`.
+- **Run id, index, and streaming**: `.fix_xml()` converts `basename(file_path)`
+  to an NCName with `.run_id()` for `<run id="...">`, shifts every indexedmzML
+  `<offset>` and `<indexListOffset>` by the byte-length change of the run id,
+  rewrites the SHA-1 `<fileChecksum>` with `.write_file_checksum()`, streams in
+  `65536`-line chunks rather than `readLines()` all at once, and swaps the file
+  via `.replace_file()` checking `file.rename()`.
 
 ## Logging and Package Hooks
 

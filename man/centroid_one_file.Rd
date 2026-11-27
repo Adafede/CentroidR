@@ -177,8 +177,9 @@ the same spectrum.
 
 A group is reduced only when it holds at least \verb{min_datapoints_ms*} points
 of intensity > 0; otherwise it is dropped. Spectra left without any peak are
-restored from the input (points with intensity > 0), so no spectrum is lost;
-they are flagged \code{centroided = TRUE} like all MS1 and MS2 spectra.
+restored from the input (points with intensity > 0), so no spectrum is lost,
+and keep their input \code{centroided} flag; all other MS1 and MS2 spectra are
+flagged \code{centroided = TRUE}.
 
 The output path is \code{sub(pattern, replacement, file)}.
 

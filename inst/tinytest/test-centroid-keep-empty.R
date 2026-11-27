@@ -447,3 +447,22 @@ restored_nan <- Spectra::peaksData(.keep_empty(orig_nan, empty_spectra(1L)))[[
 expect_equal(nrow(restored_nan), 1L)
 expect_equal(as.numeric(restored_nan[, "mz"]), 100.001)
 expect_false(anyNA(restored_nan))
+
+## A spectrum restored from the input is still profile data and keeps its
+## original centroided flag; reduced spectra are flagged centroided.
+flag_orig <- make_test_spectra(
+  c(1L, 1L),
+  list(c(100, 100.001), c(200, 200.001)),
+  list(c(1, 10), c(5, 20)),
+  centroided = c(FALSE, FALSE)
+)
+flag_proc <- make_test_spectra(
+  c(1L, 1L),
+  list(numeric(0), 200.0005),
+  list(numeric(0), 20),
+  centroided = c(FALSE, FALSE)
+)
+expect_identical(
+  Spectra::centroided(.keep_empty(flag_orig, flag_proc)),
+  c(FALSE, TRUE)
+)

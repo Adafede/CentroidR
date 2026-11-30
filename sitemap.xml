@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://adafede.github.io/CentroidR/index.html</loc>
-    <lastmod>2026-11-30T18:33:57.495Z</lastmod>
-  </url>
-  <url>
-    <loc>https://adafede.github.io/CentroidR/NEWS.html</loc>
-    <lastmod>2026-11-30T18:33:57.465Z</lastmod>
-  </url>
-  <url>
     <loc>https://adafede.github.io/CentroidR/man/centroid_one_file.html</loc>
-    <lastmod>2026-11-30T18:33:57.678Z</lastmod>
+    <lastmod>2026-11-30T19:19:37.783Z</lastmod>
   </url>
   <url>
-    <loc>https://adafede.github.io/CentroidR/LICENSE.html</loc>
-    <lastmod>2026-11-30T18:33:57.477Z</lastmod>
+    <loc>https://adafede.github.io/CentroidR/index.html</loc>
+    <lastmod>2026-11-30T19:19:37.671Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/CentroidR/CITATION.html</loc>
-    <lastmod>2026-11-30T18:33:57.533Z</lastmod>
+    <lastmod>2026-11-30T19:19:37.696Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/CentroidR/LICENSE.html</loc>
+    <lastmod>2026-11-30T19:19:37.660Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/CentroidR/NEWS.html</loc>
+    <lastmod>2026-11-30T19:19:37.652Z</lastmod>
   </url>
 </urlset>

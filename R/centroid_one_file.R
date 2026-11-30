@@ -1137,13 +1137,30 @@ restore_logger <- function() {
   lines
 }
 
+#' Detect the line ending of a text file (`"\r\n"` or `"\n"`)
+#' @noRd
+.detect_eol <- function(path) {
+  con <- file(path, open = "rb")
+  on.exit(close(con), add = TRUE)
+  buf <- readBin(con, what = "raw", n = 4096L)
+  lf <- which(buf == as.raw(0x0a))
+  if (
+    length(lf) > 0L && lf[[1L]] > 1L && buf[[lf[[1L]] - 1L]] == as.raw(0x0d)
+  ) {
+    "\r\n"
+  } else {
+    "\n"
+  }
+}
+
 #' Stream-rewrite an mzML file written by mzR
 #'
 #' Replaces `value="nan"` with the `xs:double` literal `value="NaN"` (same byte
 #' length) and the `<run id="Experiment_1"` placeholder with `run_attr`. The
 #' run element precedes every indexed element, so every indexedmzML byte offset
 #' moves by the byte length difference of the run id; `.shift_index_offsets()`
-#' applies it.
+#' applies it. Streams in binary mode preserving the input line endings so byte
+#' offsets and `<fileChecksum>` remain exact on both LF and CRLF files.
 #'
 #' @return numeric(1), invisibly. Byte length of the output up to the end of
 #'   the `<fileChecksum>` open tag, or `NA` if the file has none.
@@ -1152,13 +1169,15 @@ restore_logger <- function() {
   run_placeholder <- '<run id="Experiment_1"'
   run_shift <- nchar(run_attr, type = "bytes") -
     nchar(run_placeholder, type = "bytes")
+  eol <- .detect_eol(in_path)
+  eol_bytes <- nchar(eol, type = "bytes")
   shift <- 0
   bytes_out <- 0
   checksum_end <- NA_real_
   checksum_tag <- "<fileChecksum>"
-  con_in <- file(in_path, open = "r")
+  con_in <- file(in_path, open = "rb")
   on.exit(close(con_in), add = TRUE)
-  con_out <- file(out_path, open = "w")
+  con_out <- file(out_path, open = "wb")
   on.exit(close(con_out), add = TRUE)
   repeat {
     chunk <- readLines(con_in, n = 65536L, warn = FALSE)
@@ -1187,17 +1206,22 @@ restore_logger <- function() {
       chunk <- .shift_index_offsets(chunk, shift)
     }
     tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
-    line_bytes <- nchar(chunk, type = "bytes") + 1
+    line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
     if (length(tag_line) > 0L) {
       i <- tag_line[[1L]]
       checksum_end <- bytes_out +
         sum(line_bytes[seq_len(i - 1L)]) +
-        regexpr(checksum_tag, chunk[[i]], fixed = TRUE, useBytes = TRUE) +
+        as.numeric(regexpr(
+          checksum_tag,
+          chunk[[i]],
+          fixed = TRUE,
+          useBytes = TRUE
+        )) +
         nchar(checksum_tag, type = "bytes") -
         1
     }
     bytes_out <- bytes_out + sum(line_bytes)
-    writeLines(chunk, con_out, useBytes = TRUE)
+    writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
   }
   invisible(checksum_end)
 }

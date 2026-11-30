@@ -1,5 +1,6 @@
 library(tinytest)
 
+.detect_eol <- getFromNamespace(".detect_eol", "CentroidR")
 .fix_xml <- getFromNamespace(".fix_xml", "CentroidR")
 .run_id <- getFromNamespace(".run_id", "CentroidR")
 
@@ -140,10 +141,90 @@ check_mzml_index <- function(path) {
 }
 expect_true(all(check_mzml_index(fix_infile)))
 expect_true(all(check_mzml_index(fix_outfile)))
+expect_identical(.detect_eol(fix_outfile), .detect_eol(fix_infile))
+
+## .detect_eol() distinguishes LF, CRLF, and newline-free files in binary mode.
+eol_lf <- tempfile(fileext = ".txt")
+con_lf <- file(eol_lf, open = "wb")
+writeBin(charToRaw("line1\nline2\n"), con_lf)
+close(con_lf)
+expect_identical(.detect_eol(eol_lf), "\n")
+
+eol_crlf <- tempfile(fileext = ".txt")
+con_crlf <- file(eol_crlf, open = "wb")
+writeBin(charToRaw("line1\r\nline2\r\n"), con_crlf)
+close(con_crlf)
+expect_identical(.detect_eol(eol_crlf), "\r\n")
+
+eol_none <- tempfile(fileext = ".txt")
+con_none <- file(eol_none, open = "wb")
+writeBin(charToRaw("single_line"), con_none)
+close(con_none)
+expect_identical(.detect_eol(eol_none), "\n")
+
+## .fix_xml() preserves CRLF line endings and keeps byte offsets and SHA-1
+## <fileChecksum> exact on CRLF indexedmzML files (e.g. Windows text exports).
+crlf_mzml <- tempfile(pattern = "crlf_", fileext = ".mzML")
+in_lines <- readLines(fix_infile, warn = FALSE)
+crlf_eol <- "\r\n"
+line_starts <- c(0, cumsum(nchar(in_lines, type = "bytes") + 2))
+spec_lines <- grep("<spectrum ", in_lines, fixed = TRUE)
+off_lines <- grep("<offset ", in_lines, fixed = TRUE)
+for (k in seq_along(off_lines)) {
+  col <- as.numeric(regexpr(
+    "<spectrum ",
+    in_lines[[spec_lines[[k]]]],
+    fixed = TRUE,
+    useBytes = TRUE
+  )) -
+    1
+  in_lines[[off_lines[[k]]]] <- sub(
+    ">[0-9]+</offset>",
+    paste0(
+      ">",
+      sprintf("%.0f", line_starts[[spec_lines[[k]]]] + col),
+      "</offset>"
+    ),
+    in_lines[[off_lines[[k]]]]
+  )
+}
+il_line <- grep("<indexList ", in_lines, fixed = TRUE)[[1L]]
+il_col <- as.numeric(regexpr(
+  "<indexList ",
+  in_lines[[il_line]],
+  fixed = TRUE,
+  useBytes = TRUE
+)) -
+  1
+ilo_line <- grep("<indexListOffset>", in_lines, fixed = TRUE)[[1L]]
+in_lines[[ilo_line]] <- sub(
+  "<indexListOffset>[0-9]+</indexListOffset>",
+  paste0(
+    "<indexListOffset>",
+    sprintf("%.0f", line_starts[[il_line]] + il_col),
+    "</indexListOffset>"
+  ),
+  in_lines[[ilo_line]]
+)
+con_crlf_mzml <- file(crlf_mzml, open = "wb")
+writeLines(in_lines, con_crlf_mzml, sep = crlf_eol, useBytes = TRUE)
+close(con_crlf_mzml)
+
+.fix_xml(crlf_mzml)
+expect_identical(.detect_eol(crlf_mzml), "\r\n")
+expect_true(all(check_mzml_index(crlf_mzml)))
+expect_equal(
+  length(Spectra::Spectra(crlf_mzml, backend = Spectra::MsBackendMzR())),
+  3L
+)
 
 unlink(c(
   fix_infile,
   fix_outfile,
+  eol_lf,
+  eol_crlf,
+  eol_none,
+  crlf_mzml,
   file.path(dirname(fix_infile), "centroiding.log")
 ))
 

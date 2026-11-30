@@ -61,9 +61,7 @@ combine_1 <- function(
   )
 }
 
-## ---------------------------------------------------------------------------
 ## 1. 1D Morse-Smale topological prominence & baseline subtraction
-## ---------------------------------------------------------------------------
 
 ## Two major peaks (intensity 1000 at indices 3 and 13) separated by a deep
 ## valley (intensity 10 at indices 6 and 10) with a small noise ripple
@@ -140,9 +138,7 @@ expect_equal(
   2L
 )
 
-## ---------------------------------------------------------------------------
 ## 2. Weighted Log-Quadratic (Guo-Caruana) Gaussian Centroid & Apex Estimator
-## ---------------------------------------------------------------------------
 
 ## Exact recovery of continuous Gaussian center and apex across shifted sampling
 ## phases and asymmetric window truncation (eliminating pixel-locking and
@@ -184,9 +180,7 @@ fit_convex <- .fit_gaussian_peak(
 expect_false(fit_convex$valid)
 expect_equal(fit_convex$mz, 100.001)
 
-## ---------------------------------------------------------------------------
 ## 3. Trapezoidal Area Integration
-## ---------------------------------------------------------------------------
 
 mz_trap <- c(100.000, 100.002, 100.004)
 int_trap <- c(10, 50, 20)
@@ -200,9 +194,7 @@ expect_equal(
   expected_area_bg
 )
 
-## ---------------------------------------------------------------------------
 ## 4. Overlapping Multiplet Gaussian Tail Deconvolution
-## ---------------------------------------------------------------------------
 
 m1 <- 500.000000
 m2 <- 500.017500
@@ -230,9 +222,7 @@ err_deconv_m2 <- abs(pk_deconv[2, "mz"] - m2)
 expect_true(err_deconv_m2 < err_hard_m2 * 0.1)
 expect_true(abs(pk_deconv[2, "intensity"] - a2) / a2 < 0.005)
 
-## ---------------------------------------------------------------------------
 ## 5. Exact Mass-Analyzer Local Jacobian Domain Grouping
-## ---------------------------------------------------------------------------
 
 ## A 7.5 ppm doublet at m/z 800 (0.006 Da apart) under ppm = 5, tolerance = 0:
 ## Legacy timeDomain = TRUE falsely merges it (due to 2x ppm distortion in sqrt space),
@@ -302,9 +292,7 @@ for (spec in list(
   )
 }
 
-## ---------------------------------------------------------------------------
 ## 6. Chronological Scan Order Preservation in .process_spectra
-## ---------------------------------------------------------------------------
 
 interleaved_sp <- make_test_spectra(
   c(1L, 2L, 1L, 2L, 1L),
@@ -335,9 +323,7 @@ proc_sp <- run_process_spectra(
 expect_equal(Spectra::rtime(proc_sp), c(1.0, 1.2, 2.0, 2.4, 3.0))
 expect_equal(Spectra::msLevel(proc_sp), c(1L, 2L, 1L, 2L, 1L))
 
-## ---------------------------------------------------------------------------
-## 7. End-to-End centroid_one_file() with Advanced Mathematical Options
-## ---------------------------------------------------------------------------
+## 7. End-to-end centroid_one_file() with estimator options
 
 e2e_run <- centroid_temp_spectra(
   make_test_spectra(1L, list(mz_pts), list(int_pts)),
@@ -365,9 +351,7 @@ expect_true(abs(e2e_peaks[1, "intensity"] - true_amp) / true_amp < 1e-4)
 
 unlink(e2e_run$dir, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## 8. Edge Cases, Branch Coverage, and Mutation-Killing Boundary Tests
-## ---------------------------------------------------------------------------
 
 ## 8a. .split_peak_group boundary & mutation tests
 ## 3-point group with 2 endpoint maxima and an interior valley splits when length(idx) == 3L
@@ -504,7 +488,7 @@ expect_equal(
 expect_equal(.trapezoid_area(c(100, 100, 100), c(10, 40, 20)), 40)
 expect_equal(.trapezoid_area(c(100, 100, 100), c(0, 0, 0)), 0)
 
-## 8d. .deconvolve_subpeaks edge cases & fallback sigma estimators
+## 8d. .deconvolve_subpeaks edge cases
 ## Single segment (k_n < 2L) returns initial fit directly
 single_dec <- .deconvolve_subpeaks(
   list(seq_along(mz_pts)),
@@ -532,9 +516,8 @@ raw_fit_seg2 <- .fit_gaussian_peak(
 )
 expect_true(dec_short[[2]]$mz > raw_fit_seg2$mz)
 
-## Two-segment split where segment 1 has a single point (fits[[1]]$sigma == 0)
-## and its 3-point neighborhood contains a zero intensity, triggering the
-## range fallback sigmas[k] <- max(1e-6, 0.5 * diff(range(mz_raw[idx])))
+## Two-segment split where segment 1 has a single point (no valid fit, so no
+## tail) and its 3-point neighborhood contains a zero intensity
 mz_deg_seg <- c(100.000, 100.002, 100.004, 100.006, 100.008)
 int_deg_seg <- c(100, 0, 50, 200, 50)
 dec_deg <- .deconvolve_subpeaks(
@@ -690,11 +673,9 @@ for (tc in bad_param_cases) {
   )
 }
 
-## ---------------------------------------------------------------------------
-## 9. Regression tests for F-01, F-02, F-03 (baseline area, weights, deconvolve)
-## ---------------------------------------------------------------------------
+## 9. Baseline area, intensity weights, deconvolution routing
 
-## F-01: Baseline-subtracted Gaussian area excludes constant baseline offset
+## Baseline-subtracted Gaussian area excludes constant baseline offset
 fit_nobg_bs <- .fit_gaussian_peak(
   mz_pts,
   int_pts,
@@ -723,7 +704,7 @@ expect_equal(
   tolerance = 1e-3
 )
 
-## F-01: Deconvolving overlapping peaks with baseline_subtract uses net amplitude
+## Deconvolving overlapping peaks with baseline_subtract uses net amplitude
 segs_dbl <- .split_peak_group(
   seq_along(int_dbl),
   int_dbl,
@@ -750,7 +731,7 @@ expect_equal(
   tolerance = 0.05
 )
 
-## F-02: Negative intensity_exponent rejected; negative intensities & 0 exponent safe
+## Negative intensity_exponent rejected; negative intensities & 0 exponent safe
 expect_error(
   CentroidR::centroid_one_file(
     "x.mzML",
@@ -790,7 +771,7 @@ expect_equal(
   100.001
 )
 
-## F-03: deconvolve = TRUE must not alter unsplit singlets or ignore methods
+## deconvolve = TRUE must not alter unsplit singlets or ignore methods
 mz_mix <- c(mz_dbl, 600.000, 600.001, 600.002)
 int_mix <- c(int_dbl, 20, 100, 20)
 res_nodec <- combine_1(
@@ -864,3 +845,111 @@ expect_equal(
   pk_scale1[, "intensity"] * 1e-9,
   tolerance = 1e-4
 )
+
+## Gaussian fallback heights do not depend on the user intensity aggregator.
+## The second sub-peak has two non-zero points, so its log-quadratic fit is
+## invalid; its tail amplitude and reported apex must be its observed maximum
+## (3000), not intensityFun() of its points (sum = 5000).
+fb_mz <- seq(99.990, 100.020, by = 0.001)
+fb_int <- round(1e4 * exp(-0.5 * ((fb_mz - 100.000) / 0.002)^2), 3)
+fb_int[fb_mz > 100.0075] <- 0
+fb_int[c(24L, 25L)] <- c(3000, 2000)
+fb_max <- combine_1(
+  fb_mz,
+  fb_int,
+  tolerance = 0.01,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.2,
+  valley_hws = 2L
+)
+fb_sum <- combine_1(
+  fb_mz,
+  fb_int,
+  tolerance = 0.01,
+  intensity_fun = base::sum,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.2,
+  valley_hws = 2L
+)
+expect_equal(nrow(fb_max), 2L)
+expect_identical(fb_sum, fb_max)
+expect_equal(unname(fb_max[2L, "intensity"]), 3000)
+## The spike has no valid fit and therefore no tail model: the main Gaussian
+## (mu = 100, A = 1e4) is recovered exactly, as without the spike.
+expect_equal(unname(fb_max[1L, "mz"]), 100, tolerance = 1e-9)
+expect_equal(unname(fb_max[1L, "intensity"]), 1e4, tolerance = 1e-6)
+expect_equal(
+  unname(.peak_group_intensities(
+    list(1:2),
+    c(10, 10),
+    intensityFun = base::sum,
+    mz_raw = c(100, 100.001),
+    intensity_method = "gaussian_apex"
+  )),
+  10
+)
+
+## Differential test: domain_scaling = "linear" (alpha = 0) is the same rule as
+## MsCoreUtils::group() on raw m/z (legacy, timeDomain = FALSE): a new group
+## starts when diff(mz) >= tolerance + ppm * mz_left / 1e6 (+ sqrt(eps)).
+lin_edge <- c(100, 100 + 0.0025 + sqrt(.Machine$double.eps) + 100 * 5 / 1e6)
+expect_identical(
+  as.integer(.group_mz_domain(lin_edge, 0.0025, 5, FALSE, "linear")),
+  as.integer(MsCoreUtils::group(lin_edge, tolerance = 0.0025, ppm = 5))
+)
+set.seed(20261126L)
+lin_parity <- vapply(
+  seq_len(500L),
+  function(i) {
+    mz <- runif(1L, 50, 2000) + cumsum(runif(60L, 0, 0.008))
+    identical(
+      as.integer(.group_mz_domain(mz, 0.0025, 5, FALSE, "linear")),
+      as.integer(.group_mz_domain(mz, 0.0025, 5, FALSE, "legacy"))
+    )
+  },
+  logical(1)
+)
+expect_true(all(lin_parity))
+
+## The log-quadratic fit uses Guo's (2011) weights y^2, independent of
+## intensity_exponent. Oracle: stats::lm() of ln(y) on x, x^2 with weights y^2
+## over the same core points (>= 5% of apex), vertex -b / 2c, sigma
+## sqrt(-1 / 2c), amplitude exp(a - b^2 / 4c).
+guo_mz <- seq(300.000, 300.020, by = 0.002)
+guo_int <- 5e4 *
+  exp(-0.5 * ((guo_mz - 300.0093) / 0.0035)^2) *
+  c(1.04, 0.97, 1.02, 0.99, 1.03, 0.96, 1.01, 0.98, 1.05, 0.97, 1.02)
+guo_core <- guo_int >= 0.05 * max(guo_int)
+guo_x <- guo_mz[guo_core] - 300.010
+guo_lm <- stats::lm(
+  log(guo_int[guo_core]) ~ guo_x + I(guo_x^2),
+  weights = guo_int[guo_core]^2
+)
+guo_c <- unname(stats::coef(guo_lm))
+for (p in c(0, 1, 3, 6)) {
+  guo_fit <- .fit_gaussian_peak(guo_mz, guo_int, exponent = p)
+  expect_true(guo_fit$valid)
+  expect_equal(
+    guo_fit$mz,
+    300.010 - guo_c[2L] / (2 * guo_c[3L]),
+    tolerance = 1e-12
+  )
+  expect_equal(guo_fit$sigma, sqrt(-1 / (2 * guo_c[3L])), tolerance = 1e-8)
+  expect_equal(
+    guo_fit$amp,
+    exp(guo_c[1L] - guo_c[2L]^2 / (4 * guo_c[3L])),
+    tolerance = 1e-8
+  )
+}
+
+## Coincident m/z values make the normal matrix singular: the fit falls back
+## to the weighted mean instead of returning a vertex.
+fit_coincident <- .fit_gaussian_peak(
+  c(100, 100, 100.002, 100.002),
+  c(50, 100, 90, 40)
+)
+expect_false(fit_coincident$valid)

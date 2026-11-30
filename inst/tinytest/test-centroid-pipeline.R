@@ -1,7 +1,7 @@
 library(tinytest)
 
 .fix_xml <- getFromNamespace(".fix_xml", "CentroidR")
-.xml_escape_attr <- getFromNamespace(".xml_escape_attr", "CentroidR")
+.run_id <- getFromNamespace(".run_id", "CentroidR")
 
 source(
   if (file.exists("helper-logging.R")) {
@@ -69,12 +69,8 @@ expect_true(any(grepl(basename(xml), fixed, fixed = TRUE)))
 ## the assertions above have run.
 unlink(c(infile, outf, xml, file.path(dirname(outf), "centroiding.log")))
 
-## ---------------------------------------------------------------------------
-## The exported output really is passed through .fix_xml
-## ---------------------------------------------------------------------------
-## centroid_one_file() rewrites the exported mzML with .fix_xml(), replacing the
-## placeholder run id with the output file name. The existing test only checks
-## .fix_xml() in isolation, which cannot see whether the pipeline calls it.
+## centroid_one_file() passes its export through .fix_xml(): the run id is the
+## output file name and the index still addresses its elements.
 
 fix_infile <- write_test_mzml(
   sp,
@@ -103,15 +99,55 @@ expect_equal(
   3L
 )
 
+## indexedmzML 1.1.2: every <offset> is the byte position of the element it
+## names, <indexListOffset> is the byte position of <indexList>, and
+## <fileChecksum> is the SHA-1 of the bytes up to the end of its open tag. The run id
+## rewrite changes the byte length of the header, so the index must follow.
+check_mzml_index <- function(path) {
+  bytes <- readBin(path, "raw", file.size(path))
+  at <- function(pos, tag) {
+    n <- nchar(tag, type = "bytes")
+    rawToChar(bytes[pos + seq_len(n)]) == tag
+  }
+  lines <- readLines(path, warn = FALSE)
+  offs <- as.numeric(sub(
+    ".*>([0-9]+)</offset>.*",
+    "\\1",
+    grepv("<offset ", lines, fixed = TRUE)
+  ))
+  list_off <- as.numeric(sub(
+    ".*<indexListOffset>([0-9]+)</indexListOffset>.*",
+    "\\1",
+    grepv("<indexListOffset>", lines, fixed = TRUE)
+  ))
+  c(
+    n_offsets = length(offs) > 0L,
+    offsets = all(vapply(
+      offs,
+      function(o) at(o, "<spectrum ") || at(o, "<chromatogram "),
+      logical(1)
+    )),
+    index_list = length(list_off) == 1L && at(list_off, "<indexList "),
+    checksum = {
+      tag <- charToRaw("<fileChecksum>")
+      end <- grepRaw(tag, bytes, fixed = TRUE) + length(tag) - 1L
+      identical(
+        rawToChar(bytes[end + seq_len(40L)]),
+        digest::digest(path, algo = "sha1", file = TRUE, length = end)
+      )
+    }
+  )
+}
+expect_true(all(check_mzml_index(fix_infile)))
+expect_true(all(check_mzml_index(fix_outfile)))
+
 unlink(c(
   fix_infile,
   fix_outfile,
   file.path(dirname(fix_infile), "centroiding.log")
 ))
 
-## ---------------------------------------------------------------------------
 ## .fix_xml leaves no temporary file behind
-## ---------------------------------------------------------------------------
 
 fix_dir <- tempfile("fixxml_")
 dir.create(fix_dir)
@@ -127,20 +163,22 @@ expect_equal(
 )
 unlink(fix_dir, recursive = TRUE)
 
-## F-08: .fix_xml XML-escapes special characters in basename(file_path)
-expect_equal(
-  .xml_escape_attr('a & "b" <c>\'.mzML'),
-  "a &amp; &quot;b&quot; &lt;c&gt;&apos;.mzML"
-)
+## run/@id is xs:ID, an NCName: letters, digits, ".", "-", "_", starting with
+## a letter or "_". Other characters become "_"; a leading digit, ".", or "-"
+## gets a "_" prefix. Valid names are unchanged.
+expect_identical(.run_id("sample_01.mzML"), "sample_01.mzML")
+expect_identical(.run_id('a & "b" <c>\'.mzML'), "a____b___c__.mzML")
+expect_identical(.run_id("1 run.mzML"), "_1_run.mzML")
+expect_identical(.run_id("-x.mzML"), "_-x.mzML")
+expect_true(grepl(
+  "^[A-Za-z_][A-Za-z0-9._-]*$",
+  .run_id("\u00e9t\u00e9 1.mzML")
+))
 esc_dir <- tempfile("fixxml_esc_")
 dir.create(esc_dir)
 esc_tf <- write_mock_xml(file.path(esc_dir, "a & b's.mzML"))
 .fix_xml(esc_tf)
 esc_lines <- readLines(esc_tf, warn = FALSE)
-expect_true(any(grepl(
-  '<run id="a &amp; b&apos;s.mzML"',
-  esc_lines,
-  fixed = TRUE
-)))
+expect_true(any(grepl('<run id="a___b_s.mzML"', esc_lines, fixed = TRUE)))
 expect_true(any(grepl('value="NaN"', esc_lines, fixed = TRUE)))
 unlink(esc_dir, recursive = TRUE)

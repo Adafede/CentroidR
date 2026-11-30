@@ -160,7 +160,7 @@ docker run --rm adafede/centroidr Rscript centroiding.R --help
   MS3+ or missing-level scans are preserved unmodified in original chronological
   order.
 - **Parallelism**: Processing within a single file runs serially
-  (`BiocParallel::SerialParam()`) in batches of up to 5000 spectra; parallelize
+  (`BiocParallel::SerialParam()`) in batches of up to 4096 spectra; parallelize
   across files at the caller level if needed.
 - **Output handling**: Output paths that resolve to the input file itself are
   refused (`FALSE`) to prevent in-place overwrite, while already-existing output
@@ -181,6 +181,7 @@ Spectrometry Data*. R package version 0.0.0.9005.
   | BiocParallel | 1.46.0     | Wang et al. (2026)                                                                                                 |
   | BiocVersion  | 3.23.1     | Morgan (2025)                                                                                                      |
   | CentroidR    | 0.0.0.9005 | Rutz and Rainer (2026)                                                                                             |
+  | digest       | 0.6.39     | Eddelbuettel (2025)                                                                                                |
   | knitr        | 1.52       | Xie (2014); Xie (2015); Xie (2026)                                                                                 |
   | MsCoreUtils  | 1.24.0     | Rainer et al. (2022a)                                                                                              |
   | mzR          | 2.45.3     | Pedrioli et al. (2004); Keller et al. (2005); Kessner et al. (2008); Martens et al. (2010); Chambers et al. (2012) |
@@ -203,6 +204,14 @@ Allaire, JJ, Yihui Xie, Christophe Dervieux, et al. 2026.
 Chambers, Matthew C., Maclean, et al. 2012. “<span class="nocase">A
 cross-platform toolkit for mass spectrometry and proteomics</span>.”
 *Nat Biotech* 30 (10): 918–20. <https://doi.org/10.1038/nbt.2377>.
+
+</div>
+
+<div id="ref-digest" class="csl-entry">
+
+Eddelbuettel, Dirk. 2025. *<span class="nocase">digest</span>: Create
+Compact Hash Digests of r Objects*.
+<https://doi.org/10.32614/CRAN.package.digest>.
 
 </div>
 

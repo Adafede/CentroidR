@@ -16,6 +16,7 @@ Codecov
 Da
 Daltons
 Dervieux
+Eddelbuettel
 Friedrich
 Grolemund
 Guo
@@ -36,6 +37,7 @@ Metabolomics
 Mol
 MsCoreUtils
 MzML
+NCName
 Ning
 Nitesh
 ORCID
@@ -48,9 +50,12 @@ ProteoWizard
 Proteomics
 Riederer
 Ruedi
+SHA
 Salzer
 Sciex
+Searle
 Seidel
+Shupack
 Smale
 Spectrometry
 Stodden
@@ -74,6 +79,7 @@ et
 favour
 honoured
 honours
+indexedmzML
 knitr
 multiplet
 mzML

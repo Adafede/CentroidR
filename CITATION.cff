@@ -109,6 +109,19 @@ references:
   doi: 10.18129/B9.bioc.BiocParallel
   version: '>= 1.44.0'
 - type: software
+  title: 'digest: Create Compact Hash Digests of R Objects'
+  notes: Imports
+  url: https://eddelbuettel.github.io/digest/
+  repository: https://CRAN.R-project.org/package=digest
+  authors:
+  - family-names: Eddelbuettel
+    given-names: Dirk
+    email: edd@debian.org
+    orcid: https://orcid.org/0000-0001-6419-907X
+  year: '2025'
+  doi: 10.32614/CRAN.package.digest
+  version: '>= 0.6.37'
+- type: software
   title: 'MsCoreUtils: Core Utils for Mass Spectrometry Data'
   notes: Imports
   url: https://github.com/RforMassSpectrometry/MsCoreUtils

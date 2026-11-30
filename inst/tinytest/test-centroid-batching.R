@@ -60,9 +60,7 @@ run_batches <- function(spectra, batch_size, tag) {
   )
 }
 
-## ---------------------------------------------------------------------------
 ## Every spectrum survives the batching, exactly once
-## ---------------------------------------------------------------------------
 
 ## 5 spectra with batch_size 2 gives chunk boundaries after spectra 2 and 4,
 ## with a final short chunk holding spectrum 5.
@@ -110,9 +108,7 @@ for (i in seq_len(3)) {
   )
 }
 
-## ---------------------------------------------------------------------------
 ## Bookkeeping around the temporary chunk directory
-## ---------------------------------------------------------------------------
 
 ## Processed spectra are flagged as centroided so downstream consumers can tell.
 expect_true(all(res$centroided))
@@ -136,16 +132,14 @@ invisible(run_process_spectra_batches(
 expect_equal(
   length(capture.output(.log_trace("should be suppressed"))),
   0L,
-  info = "F-07: direct call should restore logger threshold on exit"
+  info = "direct call should restore logger threshold on exit"
 )
 expect_true(file.exists(file.path(outd, "out.mzML")))
 expect_true(file.exists(user_sentinel))
 expect_equal(length(list.files(outd, pattern = "^tmp_")), 0L)
 unlink(outd, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## MS levels are kept apart across chunk boundaries
-## ---------------------------------------------------------------------------
 
 ## Interleaved MS1/MS2 input, chunked so the boundaries fall between different
 ## MS levels. Both levels must be centroided and none lost.
@@ -188,13 +182,9 @@ expect_true(abs(peaks_at(mixres, 3)[1, "mz"] - 200.0005) < 1e-5)
 expect_true(abs(peaks_at(mixres, 3.5)[1, "mz"] - 300.0005) < 1e-5)
 expect_true(abs(peaks_at(mixres, 4)[1, "mz"] - 700.0005) < 1e-5)
 
-## ---------------------------------------------------------------------------
 ## An input with no spectra is refused with a readable reason
-## ---------------------------------------------------------------------------
-## There is nothing to batch, and seq(1L, 0L, by = ...) is not a valid call, so
-## the run used to fail with an unrelated "wrong sign in 'by' argument". The
-## message is asserted so the failure stays legible rather than turning back into
-## an arithmetic complaint from seq().
+## There is nothing to batch, and seq(1L, 0L, by = ...) would fail with an
+## unrelated "wrong sign in 'by' argument"; the message is asserted.
 
 empty_outd <- tempfile("batch_empty_")
 dir.create(empty_outd)
@@ -210,9 +200,7 @@ expect_error(
 )
 unlink(empty_outd, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## A failed atomic rename of the exported file is reported as an error
-## ---------------------------------------------------------------------------
 
 rename_outd <- tempfile("batch_rename_")
 dir.create(rename_outd)

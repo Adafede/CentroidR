@@ -25,11 +25,17 @@ Do not violate these invariants when modifying `CentroidR`.
   `is.numeric(intensity_exponent)`, length 1, `!is.na()`, and `>= 0`.
   `.intensity_weights()` uses `pmax(0, ints)^exponent` so negative intensities
   never produce `NaN`.
-- **1D Morse-Smale prominence splitting**: `.split_peak_group()` filters points
-  against `min_datapoints` using non-zero intensities (`ints > 0`), finds local
-  maxima with half-window `hws`, and accepts a split only when the minimum
-  valley relative to flanking basin barriers satisfies
-  `valley / barrier <= valley_ratio`.
+- **1D Morse-Smale prominence splitting**: `.split_peak_group()` applies
+  `.subtract_baseline()`, finds local maxima with half-window `hws`, and splits
+  at the valley minimizing `valley / min(left_barrier, right_barrier)` when that
+  ratio is `<= valley_ratio`. The `min_datapoints` gate (points with `ints > 0`)
+  lives in the gated `intensityFun` built by `.process_spectra_batches()`, not
+  in the splitter.
+- **Tails only from valid fits**: `.deconvolve_subpeaks()` subtracts a
+  sub-peak's Gaussian tail only while its `.fit_gaussian_peak()` result has
+  `valid = TRUE`. Invalid fits report `sigma = 0`, `amp = max(0, ints_adj)`.
+- **Grouping parity**: `.group_mz_domain(domain_scaling = "linear")` must equal
+  `MsCoreUtils::group()` on raw m/z (left point, `>=`, same summation order).
 - **Valid `min_datapoints_*` and `valley_hws`**: Both must be integerish scalars
   `>= 1L` (fractions such as `1.5` must raise an error, never truncate
   silently).
@@ -60,10 +66,12 @@ Do not violate these invariants when modifying `CentroidR`.
   `on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)`. Single-batch
   (`n_batches == 1L`) exports write once directly to a sibling temp file of
   `outf` rather than re-reading and re-exporting.
-- **XML escaping and streaming**: `.fix_xml()` escapes `&`, `<`, `>`, `"`, `'`
-  via `.xml_escape_attr()` when inserting `basename(file_path)` into
-  `<run id="...">`, streams in `65536`-line chunks rather than `readLines()` all
-  at once, and swaps the file via `.replace_file()` checking `file.rename()`.
+- **Run id, index, and streaming**: `.fix_xml()` converts `basename(file_path)`
+  to an NCName with `.run_id()` for `<run id="...">`, shifts every indexedmzML
+  `<offset>` and `<indexListOffset>` by the byte-length change of the run id,
+  rewrites the SHA-1 `<fileChecksum>` with `.write_file_checksum()`, streams in
+  `65536`-line chunks rather than `readLines()` all at once, and swaps the file
+  via `.replace_file()` checking `file.rename()`.
 
 ## Logging and Package Hooks
 

@@ -32,9 +32,7 @@ centroid <- function(mzs, intensities, tag, ...) {
   ))
 }
 
-## ---------------------------------------------------------------------------
 ## Below the threshold the group is not centroided and the original points return
-## ---------------------------------------------------------------------------
 ## Spectrum 1 holds a 3-point peak group, spectrum 2 a 5-point one. Both pairs
 ## are 0.0005 Da apart, well inside any default tolerance, so the only thing
 ## that separates them is the min_datapoints threshold.

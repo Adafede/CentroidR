@@ -3,72 +3,90 @@
 #' Processes an mzML file containing profile-mode mass spectra and writes
 #' centroided MS1 and MS2 spectra to a new mzML file.
 #'
-#' @param file character(1). Path to the input mzML file (`EDAM:format_3244`).
-#'   Must be a valid, accessible mzML format file.
-#' @param pattern character(1). Regular expression pattern to match in the
-#'   input file path, used for modifying the output file path.
-#' @param replacement character(1). Replacement string for altering the output
-#'   file path based on the `pattern`.
-#' @param min_datapoints_ms1 integer(1). Minimum datapoints to be considered
-#'   for MS1 data. Must be at least 1. Default: 5L.
-#' @param min_datapoints_ms2 integer(1). Minimum datapoints to be considered
-#'   for MS2 data. Must be at least 1. Default: 1L.
-#' @param mz_tol_da_ms1 numeric(1). m/z tolerance in Daltons for MS1 data.
-#'   Default: 0.0025.
-#' @param mz_tol_da_ms2 numeric(1). m/z tolerance in Daltons for MS2 data.
-#'   Default: 0.0025.
-#' @param mz_tol_ppm_ms1 numeric(1). m/z tolerance in parts per million (ppm)
-#'   for MS1. Default: 5.
-#' @param mz_tol_ppm_ms2 numeric(1). m/z tolerance in parts per million (ppm)
-#'   for MS2. Default: 5.
-#' @param mz_fun_ms1 function. Function to aggregate m/z values within each
-#'   peak group (MS1). Ignored if `mz_weighted = TRUE`. Default: base::mean.
-#' @param mz_fun_ms2 function. Function to aggregate m/z values within each
-#'   peak group (MS2). Ignored if `mz_weighted = TRUE`. Default: base::mean.
-#' @param int_fun_ms1 function. Function to aggregate peak intensities within
-#'   each peak group (MS1). Default: base::max.
-#' @param int_fun_ms2 function. Function to aggregate peak intensities within
-#'   each peak group (MS2). Default: base::max.
-#' @param mz_weighted logical(1). If `TRUE`, uses intensity-weighted mean for
-#'   m/z value aggregation. Default: TRUE.
-#' @param time_domain logical(1). If `TRUE`, uses square root for m/z weighting
-#'   (TRUE for TOF). Default: TRUE.
-#' @param intensity_exponent numeric(1). If `mz_weighted=TRUE`, the exponent of
-#'   the intensity for m/z weighting. Default: 3.
-#' @param centroid_method character(1). Mathematical estimator for peak m/z
-#'   when `mz_weighted = TRUE`: `"weighted"` (power-weighted mean, default),
-#'   `"gaussian"` (apex-centered weighted log-quadratic Guo-Caruana Gaussian
-#'   fit with automatic fallback to power-weighted mean on < 3 points or
-#'   non-concave profiles), or `"func"` (applies `mz_fun_ms1` / `mz_fun_ms2`
-#'   directly). When `mz_weighted = FALSE`, `mz_fun_ms*` is always used
-#'   regardless of `centroid_method`.
-#' @param intensity_method character(1). Mathematical estimator for peak
-#'   abundance: `"func"` (applies `int_fun_ms1` / `int_fun_ms2`, default),
-#'   `"gaussian_apex"` (interpolated continuous Gaussian apex height to
-#'   eliminate picket-fence sampling attenuation), `"gaussian_area"`
-#'   (analytical Gaussian integral \eqn{A \sigma \sqrt{2\pi}}), or
-#'   `"trapezoid"` (numerical trapezoidal integration over m/z).
-#' @param deconvolve logical(1). If `TRUE`, applies 2-pass Gauss-Seidel
-#'   Gaussian tail subtraction across split sub-peaks within overlapping
-#'   multiplet groups before estimating centroids and intensities. Default:
-#'   FALSE.
-#' @param valley_ratio numeric(1). Maximum ratio of valley intensity to the
-#'   topological basin barrier height (1D Morse-Smale persistence) at which a
-#'   group is split into separate peaks. Must be in `[0, 1]`. Default: 0.2.
-#' @param valley_hws integer(1). Half-window size for local maxima detection
-#'   during valley splitting. Must be at least 1. Default: 2L.
-#' @param baseline_subtract logical(1). If `TRUE`, subtracts the local edge
-#'   baseline floor of each peak group prior to valley splitting and centroid
-#'   estimation. Default: FALSE.
-#' @param domain_scaling character(1). Mass analyzer spacing scaling model used
-#'   when grouping adjacent profile points: `"legacy"` (honours `time_domain`
-#'   via `sqrt(mz)` transformation, default), `"linear"` (constant Da + ppm in
-#'   m/z space), `"tof"` (local Jacobian \eqn{\Delta m \propto m^{1/2}}),
-#'   `"orbitrap"` (local Jacobian \eqn{\Delta m \propto m^{3/2}}), or
-#'   `"fticr"` (local Jacobian \eqn{\Delta m \propto m^2}).
-#' @param mz_ref numeric(1). Reference m/z (in Daltons) at which `mz_tol_da_*`
-#'   is calibrated when `domain_scaling` is `"tof"`, `"orbitrap"`, or
-#'   `"fticr"`. Default: 100.
+#' @param file character(1). Path to a profile-mode mzML file
+#'   (`EDAM:format_3244`).
+#' @param pattern character(1). Regular expression replaced in `file` to form
+#'   the output path.
+#' @param replacement character(1). Replacement for `pattern`, as in `sub()`.
+#' @param min_datapoints_ms1 integer(1). Minimum number of points with
+#'   intensity > 0 a peak group needs to be reported (MS1). Must be at least 1.
+#'   Default: 5L.
+#' @param min_datapoints_ms2 integer(1). As `min_datapoints_ms1`, for MS2.
+#'   Default: 1L.
+#' @param mz_tol_da_ms1 numeric(1). Absolute m/z tolerance (m/z units, "Da")
+#'   between adjacent profile points of one peak group (MS1). See
+#'   `domain_scaling` for how it is applied. Default: 0.0025.
+#' @param mz_tol_da_ms2 numeric(1). As `mz_tol_da_ms1`, for MS2. Default:
+#'   0.0025.
+#' @param mz_tol_ppm_ms1 numeric(1). Relative m/z tolerance in parts per million
+#'   added to `mz_tol_da_ms1` (MS1). Default: 5.
+#' @param mz_tol_ppm_ms2 numeric(1). As `mz_tol_ppm_ms1`, for MS2. Default: 5.
+#' @param mz_fun_ms1 function. m/z of a peak group from its m/z values (MS1).
+#'   Used when `mz_weighted = FALSE` or `centroid_method = "func"`, and when all
+#'   intensity weights of a group are zero. Default: base::mean.
+#' @param mz_fun_ms2 function. As `mz_fun_ms1`, for MS2. Default: base::mean.
+#' @param int_fun_ms1 function. Intensity of a peak group from its intensities
+#'   (MS1), reported when `intensity_method = "func"`. For every method a group
+#'   is dropped when this value is not positive. Default: base::max.
+#' @param int_fun_ms2 function. As `int_fun_ms1`, for MS2. Default: base::max.
+#' @param mz_weighted logical(1). If `TRUE`, the m/z of a group is estimated
+#'   with `centroid_method`; if `FALSE`, with `mz_fun_ms*`. Default: TRUE.
+#' @param time_domain logical(1). Only for `domain_scaling = "legacy"`: if
+#'   `TRUE`, adjacent points are grouped on \eqn{\sqrt{m/z}} instead of m/z
+#'   (see Details). Ignored for the other `domain_scaling` values. Default:
+#'   TRUE.
+#' @param intensity_exponent numeric(1), \eqn{\ge 0}. Exponent \eqn{p} of the
+#'   intensity weights \eqn{w_i = I_i^p} of the power-weighted mean
+#'   (`centroid_method = "weighted"`, and its fallback in `"gaussian"`).
+#'   Default: 3.
+#' @param centroid_method character(1). m/z estimator when `mz_weighted =
+#'   TRUE`: `"weighted"` (power-weighted mean \eqn{\sum w_i m_i / \sum w_i}),
+#'   `"gaussian"` (least-squares fit of \eqn{\ln I = c_0 + c_1 x + c_2 x^2}
+#'   with weights \eqn{I^2} to the points with at least 5% of the
+#'   apex intensity, Caruana et al. 1986, Guo 2011; falls back to `"weighted"`
+#'   when fewer than 3 such points exist, \eqn{c_2 \ge 0}, or the vertex lies
+#'   outside the fitted points), or `"func"` (`mz_fun_ms*`). Default:
+#'   `"weighted"`.
+#' @param intensity_method character(1). Peak abundance estimator: `"func"`
+#'   (`int_fun_ms*`, default), `"gaussian_apex"` (fitted apex height
+#'   \eqn{A = \exp(c_0 - c_1^2 / 4 c_2)} plus subtracted baseline; observed
+#'   maximum without a valid fit), `"gaussian_area"` (\eqn{A \sigma
+#'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
+#'   or `"trapezoid"` (trapezoidal integral over m/z, intensity times m/z).
+#'   Groups of a single point, and spectra in which no two points are grouped,
+#'   report heights for every method.
+#' @param deconvolve logical(1). If `TRUE`, sub-peaks of a split group are
+#'   refitted after subtracting the Gaussian tails
+#'   \eqn{A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)} of the other sub-peaks
+#'   that have a valid fit (two Gauss-Seidel passes). Default: FALSE.
+#' @param valley_ratio numeric(1) in `[0, 1]`. A group is split at the valley
+#'   minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most
+#'   `valley_ratio`, where \eqn{v} is the valley intensity and \eqn{h_l},
+#'   \eqn{h_r} are the highest maxima on each side up to the next deeper valley
+#'   (topological persistence of the 1D Morse-Smale complex). Default: 0.2.
+#' @param valley_hws integer(1). Half-window size of the local maxima search
+#'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be at least
+#'   1. Default: 2L.
+#' @param baseline_subtract logical(1). If `TRUE`, the smaller of the two edge
+#'   intensities of a group (if positive and below the group maximum) is
+#'   subtracted before valley splitting and estimation. Default: FALSE.
+#' @param domain_scaling character(1). Grouping tolerance model. A new group
+#'   starts where adjacent profile points at \eqn{m < m'} satisfy
+#'   \eqn{m' - m \ge \delta(m)}:
+#'   `"linear"`: \eqn{\delta = t + 10^{-6} p\,m} (identical to
+#'   `MsCoreUtils::group()` on m/z);
+#'   `"tof"`, `"orbitrap"`, `"fticr"`: \eqn{\delta = t (m / m_{ref})^\alpha +
+#'   10^{-6} p\,m} with \eqn{\alpha = 1/2, 3/2, 2} (constant sampling interval
+#'   in flight time, \eqn{m \propto t^2}; in Orbitrap frequency,
+#'   \eqn{m \propto f^{-2}}; in cyclotron frequency, \eqn{m \propto f^{-1}});
+#'   `"legacy"` (default): `MsCoreUtils::group()` on \eqn{\sqrt{m}} with
+#'   absolute tolerance \eqn{t / \sqrt{m_{min}}} if `time_domain = TRUE`, else
+#'   `"linear"`. \eqn{t} is `mz_tol_da_ms*`, \eqn{p} is `mz_tol_ppm_ms*`,
+#'   \eqn{m_{ref}} is `mz_ref`, \eqn{m_{min}} is the lowest m/z of the
+#'   spectrum.
+#' @param mz_ref numeric(1), > 0. Reference m/z at which `mz_tol_da_*` applies
+#'   unscaled for `domain_scaling` `"tof"`, `"orbitrap"`, or `"fticr"`.
+#'   Default: 100.
 #'
 #' @return logical(1). `TRUE` if the file was centroided, or `TRUE` if it was
 #'   skipped because the output file already existed; `FALSE` if the input was
@@ -83,42 +101,49 @@
 #' flag, and all spectra retain their original chronological scan acquisition
 #' order in the exported `mzML`.
 #'
-#' Within a spectrum, profile points are first grouped by m/z tolerance using
-#' either the legacy `sqrt(mz)` transformation (`domain_scaling = "legacy"`) or
-#' an exact local Jacobian analyzer spacing law (`domain_scaling` in `"linear"`,
-#' `"tof"`, `"orbitrap"`, or `"fticr"`). Each group is then recursively split at
-#' deep valleys evaluated via 1D Morse-Smale topological basin prominence
-#' (`valley_ratio`, `valley_hws`, and optional `baseline_subtract`) so that
-#' closely spaced peaks are not merged even when small noise ripples sit inside
-#' a valley.
+#' Within a spectrum, adjacent profile points are grouped by the tolerance
+#' model of `domain_scaling`. Each group is then split recursively at valleys
+#' (`valley_ratio`, `valley_hws`, `baseline_subtract`), and each resulting peak
+#' is reduced to one m/z (`mz_weighted`, `centroid_method`) and one intensity
+#' (`intensity_method`), optionally after tail subtraction (`deconvolve`).
 #'
-#' Peak centroids are estimated via power-weighted mean (`centroid_method =
-#' "weighted"`), apex-centered weighted log-quadratic Guo-Caruana Gaussian
-#' fitting (`centroid_method = "gaussian"`), or custom aggregation (`"func"`),
-#' while peak abundances can be reported via `int_fun_ms*` (`intensity_method =
-#' "func"`), interpolated Gaussian apex (`"gaussian_apex"`), analytical Gaussian
-#' area (`"gaussian_area"`), or numerical trapezoidal integration
-#' (`"trapezoid"`). Setting `deconvolve = TRUE` performs 2-pass Gauss-Seidel
-#' Gaussian tail subtraction across split sub-peaks prior to centroid and
-#' intensity estimation.
+#' With the default `domain_scaling = "legacy"` and `time_domain = TRUE`, the
+#' tolerance is applied to \eqn{\sqrt{m}}. Since
+#' \eqn{d\sqrt{m} = dm / (2\sqrt{m})}, the effective m/z tolerance is
+#' \eqn{\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m}:
+#' twice the nominal values at \eqn{m_{min}}, and dependent on the lowest m/z
+#' of each spectrum. With the defaults (\eqn{t = 0.0025}, \eqn{p = 5}) this is
+#' 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in
+#' the same spectrum.
 #'
-#' A group is only reduced when it holds at least `min_datapoints_ms*` points of
-#' non-zero intensity; below that it is reported as zero intensity and filtered
-#' out. Spectra left without any peak by this step are restored from the input,
-#' so no spectrum is lost.
+#' A group is reduced only when it holds at least `min_datapoints_ms*` points
+#' of intensity > 0; otherwise it is dropped. Spectra left without any peak are
+#' restored from the input (points with intensity > 0), so no spectrum is lost,
+#' and keep their input `centroided` flag; all other MS1 and MS2 spectra are
+#' flagged `centroided = TRUE`.
 #'
-#' File path modifications are supported via `pattern` and `replacement`.
-#' `pattern` is a regular expression, as in `sub()`.
+#' The output path is `sub(pattern, replacement, file)`.
+#'
+#' The exported file is an indexedmzML whose `<run id>` is the output file name
+#' (characters not allowed in an XML NCName replaced by `_`),
+#' with byte offsets and SHA-1 `<fileChecksum>` recomputed after the rename.
+#'
+#' @references
+#' Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm
+#' for the resolution of spectra. *Analytical Chemistry* 58(6), 1162-1167.
+#' \doi{10.1021/ac00297a041}
+#'
+#' Guo H. (2011). A simple algorithm for fitting a Gaussian function. *IEEE
+#' Signal Processing Magazine* 28(5), 134-137. \doi{10.1109/MSP.2011.941846}
 #'
 #' @section EDAM Ontology:
 #' - **Topics**: `http://edamontology.org/topic_3172` (Metabolomics),
-#'   `http://edamontology.org/topic_0153` (Lipids),
+#'   `http://edamontology.org/topic_0153` (Lipidomics),
 #'   `http://edamontology.org/topic_0154` (Small molecules),
 #'   `http://edamontology.org/topic_3370` (Analytical chemistry)
-#' - **Operations**: `http://edamontology.org/operation_3215` (Peak detection /
-#'   Peak picking / Centroiding), `http://edamontology.org/operation_3214`
-#'   (Spectral analysis), `http://edamontology.org/operation_3695`
-#'   (Data filtering)
+#' - **Operations**: `http://edamontology.org/operation_3215` (Peak detection),
+#'   `http://edamontology.org/operation_3214` (Spectral analysis),
+#'   `http://edamontology.org/operation_3695` (Data filtering)
 #' - **Input/Output Data**: `http://edamontology.org/data_0943` (Mass spectrum),
 #'   `http://edamontology.org/data_2536` (Mass spectrometry data)
 #' - **Input/Output Format**: `http://edamontology.org/format_3244` (mzML)
@@ -137,14 +162,11 @@
 #' @author Johannes Rainer, Adriano Rutz
 #' @examples
 #' \dontrun{
-#' # Example usage (requires an mzML file):
-#' # centroid_one_file(
-#' #   file = "raw_data.mzML",
-#' #   pattern = "\\.mzML$",
-#' #   replacement = "_centroided.mzML",
-#' #   min_datapoints_ms1 = 5L,
-#' #   min_datapoints_ms2 = 1L
-#' # )
+#' centroid_one_file(
+#'   file = "raw_data.mzML",
+#'   pattern = "\\.mzML$",
+#'   replacement = "_centroided.mzML"
+#' )
 #' }
 centroid_one_file <- function(
   file,
@@ -172,7 +194,6 @@ centroid_one_file <- function(
   domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
   mz_ref = 100
 ) {
-  # Input validation for critical arguments
   stopifnot(
     .is_scalar_chr(file),
     nzchar(file),
@@ -210,7 +231,6 @@ centroid_one_file <- function(
   domain_scaling <- match.arg(domain_scaling)
   valley_hws <- as.integer(valley_hws)
 
-  # Construct output file path
   outf <- sub(
     pattern = pattern,
     replacement = replacement,
@@ -218,7 +238,6 @@ centroid_one_file <- function(
   )
   outd <- dirname(outf)
 
-  # Input validation for file existence
   if (!file.exists(file)) {
     .log_error(paste0("Input file does not exist: ", file))
     return(FALSE)
@@ -239,7 +258,6 @@ centroid_one_file <- function(
     .log_info(paste0("Skipping. Output file already exists: ", outf))
     return(TRUE)
   }
-  # Ensure output directory exists
   if (!dir.exists(outd)) {
     dir.create(path = outd, recursive = TRUE)
   }
@@ -252,7 +270,6 @@ centroid_one_file <- function(
   on.exit(restore_logger(), add = TRUE)
   .log_info(paste0("Processing mzML file: ", file))
 
-  # Logging parameter settings
   # deparse() returns one element per source line, so a function argument can
   # come back as a multi element character vector. The log entry has to be a
   # single line, so collapse it here rather than let the logger deal with a
@@ -299,7 +316,7 @@ centroid_one_file <- function(
           BPPARAM = BiocParallel::SerialParam()
         ) |>
         Spectra::dropNaSpectraVariables()
-      # Ensure required columns exist for downstream export
+      ## MsBackendMzR export requires these spectra variables.
       req_cols <- list(
         polarity = 0L,
         basePeakIntensity = NA_real_,
@@ -362,12 +379,7 @@ centroid_one_file <- function(
 
 #' @noRd
 .is_pos_int <- function(x) {
-  ## A threshold counts data points, so it has to be at least one. Zero and
-  ## negative values used to be accepted and silently centroided groups that
-  ## held no data at all, which is never what a minimum is meant to express.
-  ## It also has to be a whole number of points: a threshold of 1.5 cannot be
-  ## reached, and the argument is documented as integer(1). NA and Inf fail
-  ## the comparisons/modulus as well (Inf %% 1 is NaN).
+  ## A count of data points: whole and >= 1. NA and Inf fail (Inf %% 1 is NaN).
   is.numeric(x) && length(x) == 1L && isTRUE(x >= 1 && x %% 1 == 0)
 }
 
@@ -427,15 +439,11 @@ centroid_one_file <- function(
 #' The appender is global, so `restore_logger()` puts the console appender back
 #' once the run is over and the log file has been fully written.
 #'
-#' @param dir character(1). Directory for saving the log file. Defaults to the
-#'   output directory.
+#' @param dir character(1). Directory for saving the log file.
 #' @param filename character(1). Log file name. Default: "centroiding.log".
 #' @return NULL
 #' @noRd
-setup_logger <- function(
-  dir = Sys.getenv("HOME"),
-  filename = "centroiding.log"
-) {
+setup_logger <- function(dir, filename = "centroiding.log") {
   .centroidr_log$threshold <- 600L
   .centroidr_log$appender <- .log_appender(file.path(dir, filename))
   invisible(NULL)
@@ -506,13 +514,7 @@ restore_logger <- function() {
   if (length(idx) < 3L) {
     return(list(idx))
   }
-  ints <- int_raw[idx]
-  if (baseline_subtract) {
-    base_floor <- min(ints[1L], ints[length(ints)])
-    if (is.finite(base_floor) && base_floor > 0) {
-      ints <- pmax(0, ints - base_floor)
-    }
-  }
+  ints <- .subtract_baseline(int_raw[idx], baseline_subtract)$ints
   maxima <- which(MsCoreUtils::localMaxima(ints, hws = hws))
   if (length(maxima) < 2L) {
     return(list(idx))
@@ -617,8 +619,7 @@ restore_logger <- function() {
   ints,
   exponent = 3,
   baseline_subtract = FALSE,
-  mzFun = base::mean,
-  intensityFun = base::max
+  mzFun = base::mean
 ) {
   n <- length(mz)
   if (n == 0L) {
@@ -635,7 +636,8 @@ restore_logger <- function() {
   ints_adj <- bs$ints
   base_applied <- bs$base_applied
   fallback_mz <- .weighted_centroid(mz, ints_adj, exponent, FALSE, mzFun)
-  fallback_apex <- intensityFun(ints)
+  ## Without a valid fit the observed maximum is the peak height estimate.
+  fallback_amp <- max(0, ints_adj)
 
   apex_i <- which.max(ints_adj)
   if (n >= 3L && length(apex_i) == 1L && ints_adj[apex_i] > 0) {
@@ -655,7 +657,8 @@ restore_logger <- function() {
       if (is.finite(h) && h > 0) {
         x <- raw_x / h
         y <- log(i_c)
-        w <- .intensity_weights(i_c / max(i_c), exponent)
+        ## Guo (2011): weights y^2 compensate the noise amplification of log(y).
+        w <- (i_c / max(i_c))^2
         s0 <- sum(w)
         s1 <- sum(w * x)
         s2 <- sum(w * x^2)
@@ -669,6 +672,9 @@ restore_logger <- function() {
         m01 <- s1 * s4 - s2 * s3
         m02 <- s1 * s3 - s2^2
         det_a <- s0 * m00 - s1 * m01 + s2 * m02
+        ## x is scaled to [-1, 1] and w to (0, 1] with w >= 0.05^2 on the core,
+        ## so det(A) of the 3x3 normal matrix is far above 1e-12 for distinct
+        ## m/z; the threshold only rejects coincident m/z values.
         if (is.finite(det_a) && abs(det_a) > 1e-12) {
           k1 <- t1 * s4 - t2 * s3
           k2 <- s1 * t2 - s2 * t1
@@ -699,9 +705,9 @@ restore_logger <- function() {
   }
   list(
     mz = fallback_mz,
-    amp = intensityFun(ints_adj),
-    apex = fallback_apex,
-    sigma = if (n >= 2L) 0.5 * diff(range(mz)) else 0,
+    amp = fallback_amp,
+    apex = fallback_amp + base_applied,
+    sigma = 0,
     area = .trapezoid_area(mz, ints_adj, baseline_subtract = FALSE),
     valid = FALSE
   )
@@ -731,8 +737,7 @@ restore_logger <- function() {
   int_raw,
   exponent = 3,
   baseline_subtract = FALSE,
-  mzFun = base::mean,
-  intensityFun = base::max
+  mzFun = base::mean
 ) {
   k_n <- length(segs)
   fits <- lapply(segs, function(idx) {
@@ -741,8 +746,7 @@ restore_logger <- function() {
       int_raw[idx],
       exponent = exponent,
       baseline_subtract = baseline_subtract,
-      mzFun = mzFun,
-      intensityFun = intensityFun
+      mzFun = mzFun
     )
   })
   if (k_n < 2L) {
@@ -752,14 +756,12 @@ restore_logger <- function() {
     return(fits)
   }
   all_grp <- unlist(segs, use.names = FALSE)
-  fallback_sigma <- max(1e-6, 0.5 * diff(range(mz_raw[all_grp])) / k_n)
-  sigmas <- vapply(
-    fits,
-    function(f) if (f$sigma > 0) f$sigma else fallback_sigma,
-    numeric(1)
-  )
   mu0 <- vapply(fits, `[[`, numeric(1), "mz")
   amp0 <- vapply(fits, `[[`, numeric(1), "amp")
+  sigmas <- vapply(fits, `[[`, numeric(1), "sigma")
+  ## Only a valid log-quadratic fit defines a Gaussian tail; a sub-peak without
+  ## one has no width estimate and subtracts nothing from its neighbors.
+  has_tail <- vapply(fits, `[[`, logical(1), "valid")
   for (iter in 1:2) {
     for (k in seq_len(k_n)) {
       idx <- segs[[k]]
@@ -770,26 +772,22 @@ restore_logger <- function() {
       )))
       m_sub <- mz_raw[ext_idx]
       i_corr <- int_raw[ext_idx]
-      for (j in seq_len(k_n)) {
-        if (j != k && is.finite(sigmas[j]) && sigmas[j] > 0) {
-          tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
-          i_corr <- pmax(0, i_corr - tail_j)
-        }
+      for (j in setdiff(which(has_tail), k)) {
+        tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
+        i_corr <- pmax(0, i_corr - tail_j)
       }
       fit_k <- .fit_gaussian_peak(
         m_sub,
         i_corr,
         exponent = exponent,
         baseline_subtract = baseline_subtract,
-        mzFun = mzFun,
-        intensityFun = intensityFun
+        mzFun = mzFun
       )
       fit_k$ints_corr <- i_corr[match(idx, ext_idx)]
       mu0[k] <- fit_k$mz
       amp0[k] <- fit_k$amp
-      if (fit_k$valid && is.finite(fit_k$sigma) && fit_k$sigma > 0) {
-        sigmas[k] <- fit_k$sigma
-      }
+      sigmas[k] <- fit_k$sigma
+      has_tail[k] <- fit_k$valid
       fits[[k]] <- fit_k
     }
   }
@@ -832,23 +830,16 @@ restore_logger <- function() {
     orbitrap = 1.5,
     fticr = 2.0
   )
-  dm <- diff(mz_raw)
-  m_mid <- 0.5 * (mz_raw[-n] + mz_raw[-1L])
+  ## Same rule as MsCoreUtils::group(), evaluated at the left point m of each
+  ## gap: a new group starts when
+  ## diff(mz) >= tolerance * (m / mz_ref)^alpha + sqrt(eps) + ppm * m / 1e6.
+  ## For alpha = 0 this reproduces MsCoreUtils::group() bit for bit.
+  m_left <- mz_raw[-n]
   tol_local <- tolerance *
-    (pmax(m_mid, 1e-9) / mz_ref)^alpha +
-    (ppm * 1e-6) * pmax(m_mid, 0) +
-    sqrt(.Machine$double.eps)
-  cumsum(c(1L, as.integer(dm > tol_local)))
-}
-
-#' @noRd
-.peak_group_indices <- function(grps) {
-  split(seq_along(grps), grps)
-}
-
-#' @noRd
-.peak_group_names <- function(peak_groups) {
-  as.character(seq_along(peak_groups))
+    (m_left / mz_ref)^alpha +
+    sqrt(.Machine$double.eps) +
+    m_left * ppm / 1e6
+  cumsum(c(1L, diff(mz_raw) >= tol_local))
 }
 
 #' @noRd
@@ -900,12 +891,12 @@ restore_logger <- function() {
   peak_groups,
   int_raw,
   intensityFun,
-  mz_raw = NULL,
+  mz_raw,
   intensity_method = "func",
   intensity_exponent = 3,
   baseline_subtract = FALSE
 ) {
-  if (identical(intensity_method, "func") || is.null(mz_raw)) {
+  if (identical(intensity_method, "func")) {
     return(vapply(
       peak_groups,
       function(i) intensityFun(int_raw[i]),
@@ -930,8 +921,7 @@ restore_logger <- function() {
         mz = mz_raw[i],
         ints = int_raw[i],
         exponent = intensity_exponent,
-        baseline_subtract = baseline_subtract,
-        intensityFun = intensityFun
+        baseline_subtract = baseline_subtract
       )
       if (identical(intensity_method, "gaussian_area")) {
         fit$area
@@ -993,7 +983,7 @@ restore_logger <- function() {
   if (anyDuplicated(grps) == 0L) {
     return(x)
   }
-  grp_idx <- .peak_group_indices(grps)
+  grp_idx <- split(seq_along(grps), grps)
   split_by_grp <- lapply(
     grp_idx,
     .split_peak_group,
@@ -1003,7 +993,7 @@ restore_logger <- function() {
     baseline_subtract = baseline_subtract
   )
   peak_groups <- unlist(split_by_grp, recursive = FALSE, use.names = FALSE)
-  peak_names <- .peak_group_names(peak_groups)
+  peak_names <- as.character(seq_along(peak_groups))
 
   is_split <- if (deconvolve) {
     rep(lengths(split_by_grp) > 1L, lengths(split_by_grp))
@@ -1043,8 +1033,7 @@ restore_logger <- function() {
         int_raw = int_raw,
         exponent = intensity_exponent,
         baseline_subtract = baseline_subtract,
-        mzFun = mzFun,
-        intensityFun = intensityFun
+        mzFun = mzFun
       ),
       recursive = FALSE
     )
@@ -1103,13 +1092,18 @@ restore_logger <- function() {
   }
 }
 
+#' mzML `run/@id` from a file name
+#'
+#' `run/@id` is `xs:ID`, i.e. an XML NCName. Characters outside
+#' `[A-Za-z0-9._-]` become `_`, and `_` is prepended unless the name starts
+#' with a letter or `_`. The result needs no XML escaping.
+#'
+#' @param x character(1). File name.
+#' @return character(1). NCName.
 #' @noRd
-.xml_escape_attr <- function(x) {
-  x <- gsub("&", "&amp;", x, fixed = TRUE)
-  x <- gsub("<", "&lt;", x, fixed = TRUE)
-  x <- gsub(">", "&gt;", x, fixed = TRUE)
-  x <- gsub('"', "&quot;", x, fixed = TRUE)
-  gsub("'", "&apos;", x, fixed = TRUE)
+.run_id <- function(x) {
+  x <- gsub("[^A-Za-z0-9._-]", "_", x, perl = TRUE)
+  if (grepl("^[A-Za-z_]", x)) x else paste0("_", x)
 }
 
 #' @noRd
@@ -1119,8 +1113,49 @@ restore_logger <- function() {
   }
 }
 
+#' Add a byte shift to indexedmzML `<offset>` and `<indexListOffset>` values
+#'
+#' @param lines character. Lines of an indexedmzML file.
+#' @param shift numeric(1). Bytes to add to every offset.
+#' @return character. `lines` with shifted offsets.
+#' @noRd
+.shift_index_offsets <- function(lines, shift) {
+  for (re in c(
+    "^(\\s*<offset [^>]*>)([0-9]+)(</offset>.*)$",
+    "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+  )) {
+    i <- grep(re, lines, perl = TRUE, useBytes = TRUE)
+    lines[i] <- paste0(
+      sub(re, "\\1", lines[i], perl = TRUE, useBytes = TRUE),
+      sprintf(
+        "%.0f",
+        as.numeric(sub(re, "\\2", lines[i], perl = TRUE)) + shift
+      ),
+      sub(re, "\\3", lines[i], perl = TRUE, useBytes = TRUE)
+    )
+  }
+  lines
+}
+
+#' Stream-rewrite an mzML file written by mzR
+#'
+#' Replaces `value="nan"` with the `xs:double` literal `value="NaN"` (same byte
+#' length) and the `<run id="Experiment_1"` placeholder with `run_attr`. The
+#' run element precedes every indexed element, so every indexedmzML byte offset
+#' moves by the byte length difference of the run id; `.shift_index_offsets()`
+#' applies it.
+#'
+#' @return numeric(1), invisibly. Byte length of the output up to the end of
+#'   the `<fileChecksum>` open tag, or `NA` if the file has none.
 #' @noRd
 .rewrite_xml_stream <- function(in_path, out_path, run_attr) {
+  run_placeholder <- '<run id="Experiment_1"'
+  run_shift <- nchar(run_attr, type = "bytes") -
+    nchar(run_placeholder, type = "bytes")
+  shift <- 0
+  bytes_out <- 0
+  checksum_end <- NA_real_
+  checksum_tag <- "<fileChecksum>"
   con_in <- file(in_path, open = "r")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(out_path, open = "w")
@@ -1137,50 +1172,109 @@ restore_logger <- function() {
       fixed = TRUE,
       useBytes = TRUE
     )
-    chunk <- gsub(
-      pattern = '<run id="Experiment_1"',
-      replacement = run_attr,
-      x = chunk,
-      fixed = TRUE,
-      useBytes = TRUE
-    )
+    run_line <- grepl(run_placeholder, chunk, fixed = TRUE, useBytes = TRUE)
+    if (any(run_line)) {
+      chunk <- gsub(
+        pattern = run_placeholder,
+        replacement = run_attr,
+        x = chunk,
+        fixed = TRUE,
+        useBytes = TRUE
+      )
+      shift <- shift + sum(run_line) * run_shift
+    }
+    if (shift != 0) {
+      chunk <- .shift_index_offsets(chunk, shift)
+    }
+    tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
+    line_bytes <- nchar(chunk, type = "bytes") + 1
+    if (length(tag_line) > 0L) {
+      i <- tag_line[[1L]]
+      checksum_end <- bytes_out +
+        sum(line_bytes[seq_len(i - 1L)]) +
+        regexpr(checksum_tag, chunk[[i]], fixed = TRUE, useBytes = TRUE) +
+        nchar(checksum_tag, type = "bytes") -
+        1
+    }
+    bytes_out <- bytes_out + sum(line_bytes)
     writeLines(chunk, con_out, useBytes = TRUE)
   }
+  invisible(checksum_end)
+}
+
+#' Write the indexedmzML SHA-1 file checksum
+#'
+#' indexedmzML 1.1.2: `<fileChecksum>` holds the SHA-1 of the file from its
+#' first byte to the end of the `<fileChecksum>` open tag. The 40 hex digits
+#' that follow the tag are overwritten in place.
+#'
+#' @param path character(1). indexedmzML file.
+#' @param checksum_end numeric(1). Byte length up to the end of the open tag.
+#' @return NULL, invisibly.
+#' @noRd
+.write_file_checksum <- function(path, checksum_end) {
+  sha1 <- digest::digest(
+    path,
+    algo = "sha1",
+    file = TRUE,
+    length = checksum_end
+  )
+  con <- file(path, open = "r+b")
+  on.exit(close(con), add = TRUE)
+  seek(con, where = checksum_end, rw = "write")
+  writeBin(charToRaw(sha1), con)
+  invisible(NULL)
 }
 
 #' @noRd
 .fix_xml <- function(file_path) {
   temp_file <- tempfile(tmpdir = dirname(file_path))
   on.exit(unlink(temp_file), add = TRUE)
-  run_attr <- sprintf('<run id="%s"', .xml_escape_attr(basename(file_path)))
-  .rewrite_xml_stream(file_path, temp_file, run_attr)
+  run_attr <- sprintf('<run id="%s"', .run_id(basename(file_path)))
+  checksum_end <- .rewrite_xml_stream(file_path, temp_file, run_attr)
+  if (!is.na(checksum_end)) {
+    .write_file_checksum(temp_file, checksum_end)
+  }
   .replace_file(temp_file, file_path)
 }
 
+#' Restore spectra emptied by centroiding and set the centroided flag
+#'
+#' Spectra without any peak after centroiding get their input points with
+#' intensity > 0 back and keep their input `centroided` flag (they are still
+#' profile data); all other spectra are flagged `centroided = TRUE`.
+#'
+#' @param original Spectra. Input spectra.
+#' @param processed Spectra. Centroided spectra.
+#' @param order_map integer. Index in `original` of each `processed` spectrum.
+#' @return Spectra. `processed` with restored peaks and flags.
 #' @noRd
 .keep_empty <- function(original, processed, order_map = seq_along(processed)) {
   processed_peaks <- Spectra::peaksData(processed)
+  if (length(order_map) != length(processed_peaks)) {
+    stop(
+      "order_map must have one entry per processed spectrum, got ",
+      length(order_map),
+      " and ",
+      length(processed_peaks),
+      "."
+    )
+  }
   is_empty <- lengths(processed_peaks) == 0L
+  centroided <- rep(TRUE, length(processed_peaks))
   if (any(is_empty)) {
     .log_trace(
       paste0("Restoring ", sum(is_empty), " empty spectra to original")
     )
-    if (length(order_map) != length(processed_peaks)) {
-      stop(
-        "order_map must have one entry per processed spectrum, got ",
-        length(order_map),
-        " and ",
-        length(processed_peaks),
-        "."
-      )
-    }
     empty_indices <- which(is_empty)
-    orig_subset <- Spectra::peaksData(original[order_map[empty_indices]])
+    orig_subset <- original[order_map[empty_indices]]
     processed@backend@peaksData[empty_indices] <- lapply(
-      orig_subset,
-      function(pk) pk[pk[, "intensity"] > 0, , drop = FALSE]
+      Spectra::peaksData(orig_subset),
+      function(pk) pk[which(pk[, "intensity"] > 0), , drop = FALSE]
     )
+    centroided[empty_indices] <- Spectra::centroided(orig_subset)
   }
+  processed@backend@spectraData$centroided <- centroided
   processed
 }
 
@@ -1262,7 +1356,7 @@ restore_logger <- function() {
   if (length(other_idx) > 0L) {
     res <- Spectra::concatenateSpectra(res, spectra[other_idx])
   }
-  if (length(full_order) == length(res) && is.unsorted(full_order)) {
+  if (is.unsorted(full_order)) {
     res <- res[order(full_order)]
   }
   res
@@ -1354,10 +1448,6 @@ restore_logger <- function() {
         domain_scaling = domain_scaling,
         mz_ref = mz_ref
       )
-      ms_lvl <- Spectra::msLevel(result)
-      cur_cent <- Spectra::centroided(result)
-      cur_cent[!is.na(ms_lvl) & ms_lvl %in% c(1L, 2L)] <- TRUE
-      result@backend@spectraData$centroided <- cur_cent
       temp_file <- tempfile(
         pattern = "centroid_",
         fileext = ".mzML",

@@ -19,9 +19,7 @@ source(
 
 .peak_group_metadata <- getFromNamespace(".peak_group_metadata", "CentroidR")
 
-## ---------------------------------------------------------------------------
 ## Constant columns keep their values
-## ---------------------------------------------------------------------------
 
 meta <- data.frame(
   charge = c(1L, 1L, 2L, 2L),
@@ -36,9 +34,7 @@ expect_equal(colnames(out[[1]]), c("charge", "adduct"))
 expect_equal(out[[1]][, "adduct"], "H+")
 expect_equal(out[[2]][, "adduct"], "K+")
 
-## ---------------------------------------------------------------------------
 ## Varying columns become missing, and the missing value is logical NA
-## ---------------------------------------------------------------------------
 ## The placeholder must be a plain logical NA so that combining it with the
 ## typed columns of other groups yields a logical column rather than coercing
 ## the whole metadata block to integer, double or character.
@@ -66,9 +62,7 @@ expect_true(is.logical(vary_out[[2]][, "charge"]))
 expect_equal(typeof(vary_out[[1]][, "adduct"]), "logical")
 expect_equal(typeof(vary_out[[2]][, "charge"]), "logical")
 
-## ---------------------------------------------------------------------------
 ## The aggregation operates per group, so mixed groups keep their own columns
-## ---------------------------------------------------------------------------
 
 mixed <- data.frame(
   charge = c(1L, 1L, 2L, 3L),
@@ -86,9 +80,7 @@ expect_true(is.na(mixed_out[[2]][, "charge"]))
 expect_equal(mixed_out[[2]][, "adduct"], "K+")
 expect_true(is.logical(mixed_out[[2]][, "charge"]))
 
-## ---------------------------------------------------------------------------
 ## Other column types
-## ---------------------------------------------------------------------------
 
 ## Numeric columns that are constant are kept.
 num <- data.frame(rt = c(1.5, 1.5, 2.5, 2.5), score = c(10, 20, 30, 40))
@@ -112,9 +104,7 @@ expect_true(is.na(lgl_var_out[[1]][, "isolated"]))
 expect_true(is.na(lgl_var_out[[2]][, "isolated"]))
 expect_true(is.logical(lgl_var_out[[1]][, "isolated"]))
 
-## ---------------------------------------------------------------------------
 ## Group count and ordering
-## ---------------------------------------------------------------------------
 
 ## One entry is returned per peak group, in order.
 many <- .peak_group_metadata(list(1:2, 3:4, 3:4), meta)

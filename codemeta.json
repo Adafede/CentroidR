@@ -77,6 +77,19 @@
     },
     "3": {
       "@type": "SoftwareApplication",
+      "identifier": "digest",
+      "name": "digest",
+      "version": ">= 0.6.37",
+      "provider": {
+        "@id": "https://cran.r-project.org",
+        "@type": "Organization",
+        "name": "Comprehensive R Archive Network (CRAN)",
+        "url": "https://cran.r-project.org"
+      },
+      "sameAs": "https://CRAN.R-project.org/package=digest"
+    },
+    "4": {
+      "@type": "SoftwareApplication",
       "identifier": "MsCoreUtils",
       "name": "MsCoreUtils",
       "version": ">= 1.22.1",
@@ -88,7 +101,7 @@
       },
       "sameAs": "https://bioconductor.org/packages/release/bioc/html/MsCoreUtils.html"
     },
-    "4": {
+    "5": {
       "@type": "SoftwareApplication",
       "identifier": "mzR",
       "name": "mzR",
@@ -101,7 +114,7 @@
       },
       "sameAs": "https://bioconductor.org/packages/release/bioc/html/mzR.html"
     },
-    "5": {
+    "6": {
       "@type": "SoftwareApplication",
       "identifier": "Spectra",
       "name": "Spectra",
@@ -131,7 +144,7 @@
     "http://edamontology.org/format_3244"
   ],
   "keywords": ["centroiding", "spectra", "mass-spectrometry", "metabolomics", "lipidomics", "mzML", "EDAM:topic_3172", "EDAM:topic_0153", "EDAM:topic_0154", "EDAM:topic_3370", "EDAM:operation_3215", "EDAM:operation_3214", "EDAM:operation_3695", "EDAM:data_0943", "EDAM:data_2536", "EDAM:format_3244", "centroid", "mass-spectra", "r"],
-  "fileSize": "350.122KB",
+  "fileSize": "408.959KB",
   "citation": [
     {
       "@type": "SoftwareSourceCode",

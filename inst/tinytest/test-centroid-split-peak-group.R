@@ -24,9 +24,7 @@ peak_centroid <- function(int_raw, idx, exponent = 3) {
   stats::weighted.mean(idx, int_raw[idx]^exponent)
 }
 
-## ---------------------------------------------------------------------------
 ## Guards on degenerate input
-## ---------------------------------------------------------------------------
 
 ## Fewer than three points cannot contain two maxima, so nothing is split.
 expect_equal(.split_peak_group(1:2, c(10, 20)), list(1:2))
@@ -59,9 +57,7 @@ expect_equal(
   list(1:5)
 )
 
-## ---------------------------------------------------------------------------
 ## A clear valley splits a group in two
-## ---------------------------------------------------------------------------
 
 two_peaks <- c(1, 5, 20, 60, 100, 60, 20, 5, 1, 5, 20, 60, 100, 60, 20, 5, 1)
 segs <- .split_peak_group(seq_along(two_peaks), two_peaks)
@@ -98,10 +94,8 @@ expect_equal(
   2L
 )
 
-## ---------------------------------------------------------------------------
 ## Valley selection: only qualifying valleys are considered, and the deepest
 ## qualifying one wins
-## ---------------------------------------------------------------------------
 
 ## Local maxima sit at positions 2, 6 and 9.
 ##   pair 2-6 : valley at 5, floor 2, ratio 0.00 -> qualifies (<= 0.2)
@@ -131,9 +125,7 @@ expect_equal(length(mixed_tight), 2L)
 expect_equal(mixed_tight[[1]], 1:5)
 expect_equal(mixed_tight[[2]], 6:10)
 
-## ---------------------------------------------------------------------------
 ## valley_ratio boundary
-## ---------------------------------------------------------------------------
 
 ## Two symmetric peaks of 100 separated by a valley of exactly 20, i.e. a valley
 ## ratio of exactly 0.2 which equals the default valley_ratio.
@@ -178,9 +170,7 @@ expect_equal(
 expect_true(abs(peak_centroid(deep, 1:5) - 3) < 0.5)
 expect_equal(peak_centroid(deep, 6:9), 7)
 
-## ---------------------------------------------------------------------------
 ## hws controls how wide a local maximum must be
-## ---------------------------------------------------------------------------
 
 expect_equal(
   .split_peak_group(seq_along(two_peaks), two_peaks, hws = 1L),
@@ -191,9 +181,7 @@ expect_equal(
   2L
 )
 
-## ---------------------------------------------------------------------------
 ## A valley floor of zero must not be divided by
-## ---------------------------------------------------------------------------
 
 ## Local maxima at indices 4 and 7 (value 1 and 0) with a valley of -20 between
 ## them, so the weaker of the two flanking maxima is exactly zero. The peak
@@ -208,9 +196,7 @@ zero_segs <- .split_peak_group(seq_along(zero_floor), zero_floor)
 expect_equal(length(zero_segs), 1L)
 expect_equal(zero_segs[[1]], 1:8)
 
-## ---------------------------------------------------------------------------
 ## The returned segments always partition the input indices exactly once
-## ---------------------------------------------------------------------------
 
 all_segs <- .split_peak_group(seq_along(two_peaks), two_peaks)
 expect_equal(sort(unlist(all_segs)), seq_along(two_peaks))
@@ -219,3 +205,22 @@ expect_equal(length(unlist(all_segs)), length(unique(unlist(all_segs))))
 deep_segs <- .split_peak_group(seq_along(deep), deep, valley_ratio = 0.9)
 expect_equal(sort(unlist(deep_segs)), seq_along(deep))
 expect_equal(length(unlist(deep_segs)), length(unique(unlist(deep_segs))))
+
+## Splitting uses the same edge-baseline rule as centroid and area estimation
+## (.subtract_baseline): a floor that is not below the group maximum is not
+## subtracted, so a doublet whose edges are its apices is not erased.
+spl_edges <- c(10, 1, 10)
+expect_equal(
+  .split_peak_group(
+    1:3,
+    spl_edges,
+    valley_ratio = 0.2,
+    hws = 1L,
+    baseline_subtract = TRUE
+  ),
+  .split_peak_group(1:3, spl_edges, valley_ratio = 0.2, hws = 1L)
+)
+expect_equal(
+  .split_peak_group(1:3, spl_edges, valley_ratio = 0.2, hws = 1L),
+  list(1:2, 3L)
+)

@@ -6,11 +6,9 @@
 ## hands the logger back when it returns, but a direct call to the internal
 ## function has no such restore, so the appender can outlive its directory.
 ##
-## The log appender itself no longer fails the session when that happens: it
-## degrades to the console and warns once. This helper resets the logger anyway,
-## so a test starts from the console appender at INFO rather than inheriting
-## whatever an earlier file left behind, which keeps the tests independent of
-## ordering and keeps them quiet.
+## The file appender then degrades to the console and warns once. This helper
+## resets the logger so each test starts from the console appender at INFO,
+## independent of test order.
 
 centroidr_reset_logging <- function() {
   getFromNamespace("restore_logger", "CentroidR")()

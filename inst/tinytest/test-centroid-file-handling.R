@@ -28,9 +28,7 @@ mk_input <- function(dir, name = "profile_in", n = 1) {
   )
 }
 
-## ---------------------------------------------------------------------------
 ## The output directory is created when it does not exist
-## ---------------------------------------------------------------------------
 
 dir1 <- tempfile("outdir_")
 dir.create(dir1)
@@ -65,9 +63,7 @@ centroidr_reset_logging()
 expect_true(file.exists(file.path(dir2, "centroided_in.mzML")))
 unlink(dir2, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## An unreadable input is reported as failure and writes no output
-## ---------------------------------------------------------------------------
 
 dir3 <- tempfile("baddir_")
 dir.create(dir3)
@@ -114,9 +110,7 @@ expect_false(file.exists(file.path(dir3, "centroided_absent.mzML")))
 
 unlink(dir3, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## Argument validation
-## ---------------------------------------------------------------------------
 ## The scientific parameters are checked up front, so a wrong type is an error
 ## rather than a run that silently uses a default.
 
@@ -178,8 +172,7 @@ for (bad_tol in list(-0.001, NA_real_, NaN, Inf, -Inf)) {
 }
 
 ## A threshold counts data points, so it has to be a whole number of at least
-## one. Zero and negatives used to be accepted and silently centroided peak
-## groups that held no data at all, NA silently failed the comparison, and a
+## one. Zero and negatives would centroid groups holding no data, and a
 ## fractional threshold such as 1.5 can never be reached.
 for (bad in list(0L, 0, -1L, -0.5, NA, 1.5, 2.5, Inf)) {
   for (k in c("min_datapoints_ms1", "min_datapoints_ms2")) {
@@ -216,9 +209,7 @@ unlink(edge_dir, recursive = TRUE)
 
 unlink(c(valid, sub("profile_", "centroided_", valid, fixed = TRUE)))
 
-## ---------------------------------------------------------------------------
 ## pattern and replacement drive the output path
-## ---------------------------------------------------------------------------
 
 dir4 <- tempfile("patdir_")
 dir.create(dir4)
@@ -262,9 +253,7 @@ expect_true(
 expect_true(file.exists(infile5))
 unlink(dir5, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## A spectrum whose every peak sits below the noise floor
-## ---------------------------------------------------------------------------
 ## Zero intensities make basePeakIntensity zero for every spectrum, so the
 ## spectraData column filter drops it and it must be re-added before export.
 ## This guards against that re-adding step being skipped.
@@ -298,7 +287,7 @@ expect_true("basePeakIntensity" %in% colnames(floor_sd))
 
 unlink(floor_run$dir, recursive = TRUE)
 
-## F-04: Non-matching pattern must fail instead of skipping as already existing
+## Non-matching pattern must fail instead of skipping as already existing
 self_dir <- tempfile("self_overwrite_")
 dir.create(self_dir)
 self_in <- mk_input(self_dir, "raw_sample")
@@ -310,7 +299,7 @@ expect_equal(
     replacement = "centroided_"
   ),
   FALSE,
-  info = "F-04: outf == file must return FALSE rather than skipping with TRUE"
+  info = "outf == file must return FALSE rather than skipping with TRUE"
 )
 centroidr_reset_logging()
 unlink(self_dir, recursive = TRUE)

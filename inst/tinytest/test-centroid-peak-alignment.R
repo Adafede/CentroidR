@@ -1,5 +1,5 @@
-## Regression tests for weighted m/z calculation, peak alignment, metadata
-## preservation, and dense trace splitting across package internals.
+## Weighted m/z, peak alignment, metadata preservation, and dense trace
+## splitting.
 
 library(tinytest)
 
@@ -84,7 +84,8 @@ ints_raw <- c(100, 500, 200, 300, 800, 400)
 ints_out <- .peak_group_intensities(
   peak_groups = grps_two,
   int_raw = ints_raw,
-  intensityFun = base::max
+  intensityFun = base::max,
+  mz_raw = seq_along(ints_raw)
 )
 meta_out <- do.call(rbind, .peak_group_metadata(grps_two, meta_df))
 expect_equal(as.numeric(ints_out), c(500, 800))

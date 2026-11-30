@@ -6,11 +6,8 @@
 ## back for exactly those spectra so the spectrum is not silently lost, while
 ## still discarding zero-intensity peaks.
 ##
-## Note on scope: these tests use single-MS-level inputs for the position-based
-## restore assertions. When MS1 and MS2 spectra are interleaved,
-## concatenateSpectra() reorders them (all MS1 first, then all MS2) while
-## .keep_empty indexes the original spectra by the reordered position, so the
-## pairing is only valid when the two orderings coincide.
+## .process_spectra() concatenates MS1 before MS2; order_map maps each
+## processed spectrum back to its input index.
 
 library(tinytest)
 
@@ -38,9 +35,7 @@ empty_spectra <- function(n, ms_level = 1L) {
   )
 }
 
-## ---------------------------------------------------------------------------
 ## Spectra emptied by processing get their original peaks back
-## ---------------------------------------------------------------------------
 
 orig <- make_spectra(
   list(c(100, 100.001), c(200, 200.001)),
@@ -72,9 +67,7 @@ expect_equal(
 ## whose points are 0.001 Da apart is restored unmerged.
 expect_equal(nrow(Spectra::peaksData(restored)[[1]]), 2L)
 
-## ---------------------------------------------------------------------------
 ## Zero-intensity peaks are dropped from the restored spectrum
-## ---------------------------------------------------------------------------
 ## Restoring is meant to preserve real signal, not to reintroduce the
 ## zero-intensity points that centroiding discarded.
 
@@ -93,9 +86,7 @@ expect_true(all(pk[, "intensity"] > 0))
 expect_false(any(abs(pk[, "mz"] - 300) < 1e-6))
 expect_equal(as.numeric(pk[2, "mz"]), 100.001)
 
-## ---------------------------------------------------------------------------
 ## Spectra that are not empty are left untouched
-## ---------------------------------------------------------------------------
 
 untouched <- .keep_empty(orig, orig)
 for (i in 1:2) {
@@ -123,9 +114,7 @@ expect_equal(
   c(500, 500.001)
 )
 
-## ---------------------------------------------------------------------------
 ## .process_spectra: grouping is governed by the MS1 tolerance
-## ---------------------------------------------------------------------------
 
 max_fun <- function(intensities) {
   if (length(intensities)) max(intensities) else 0
@@ -181,9 +170,7 @@ expect_true(abs(Spectra::peaksData(ppm_merged)[[1]][, "mz"] - 100.0005) < 1e-5)
 ppm_split <- process_ms1(ms1, tol_da = 0, tol_ppm = 0.5)
 expect_equal(nrow(Spectra::peaksData(ppm_split)[[1]]), 2L)
 
-## ---------------------------------------------------------------------------
 ## .process_spectra restores a spectrum that centroiding emptied
-## ---------------------------------------------------------------------------
 ## Both points sit far below the intensity filter, so processing removes them;
 ## the spectrum is then restored from the original data rather than lost.
 
@@ -207,9 +194,7 @@ signal <- process_ms1(
 expect_equal(nrow(Spectra::peaksData(signal)[[1]]), 1L)
 expect_true(abs(Spectra::peaksData(signal)[[1]][, "mz"] - 100.0005) < 1e-5)
 
-## ---------------------------------------------------------------------------
 ## .process_spectra keeps the MS levels apart
-## ---------------------------------------------------------------------------
 ## Each MS level is processed only with its own tolerance and both survive the
 ## round trip. MS2-only input also avoids the reordering caveat above, so the
 ## output order matches the input order.
@@ -269,9 +254,7 @@ expect_equal(
   as.numeric(Spectra::peaksData(out2_wide_ms2)[[1]][, "intensity"]),
   400
 )
-## ---------------------------------------------------------------------------
 ## Spectra are restored by identity, not by position
-## ---------------------------------------------------------------------------
 ## .process_spectra splits the input into an MS1 part and an MS2 part and
 ## concatenates them MS1 first, so the processed order differs from the
 ## acquisition order whenever the MS levels interleave. An emptied spectrum must
@@ -319,7 +302,7 @@ expect_equal(as.numeric(peaks_at(inter_out, 3)[, "mz"]), 300.0005)
 expect_equal(as.numeric(peaks_at(inter_out, 3.5)[, "mz"]), 600.0005)
 
 ## The rtime=2s spectrum was emptied because all of its peaks sat below the
-## intensity filter, so it is restored from the original data. Crucially it gets
+## intensity filter, so it is restored from the original data. It gets
 ## ITS OWN peaks at m/z 200, not the MS2 peaks at m/z 500 that sit at the same
 ## position once the output is reordered MS1-first.
 rt2 <- peaks_at(inter_out, 2)
@@ -334,9 +317,7 @@ all_mz <- sort(unlist(lapply(Spectra::peaksData(inter_out), function(p) {
 })))
 expect_equal(sum(abs(all_mz - 500.0005) < 1e-6), 1L)
 
-## ---------------------------------------------------------------------------
 ## order_map must describe the processed result
-## ---------------------------------------------------------------------------
 ## .process_spectra() supplies the map that ties each processed spectrum back to
 ## its input. A map of the wrong length would silently restore the wrong peaks,
 ## so the length is validated before anything is used.
@@ -379,9 +360,7 @@ expect_equal(
   c(100, 100.001)
 )
 
-## ---------------------------------------------------------------------------
 ## An original spectrum that is itself empty stays empty
-## ---------------------------------------------------------------------------
 ## Restoring an empty spectrum must not invent peaks for it.
 
 orig_empty_one <- make_spectra(
@@ -392,7 +371,7 @@ restored_empty <- .keep_empty(orig_empty_one, empty_spectra(2L))
 expect_equal(nrow(Spectra::peaksData(restored_empty)[[1]]), 2L)
 expect_equal(nrow(Spectra::peaksData(restored_empty)[[2]]), 0L)
 
-## F-05: Zero-valued metadata (e.g., rtime = 0 in direct infusion) and numeric types
+## Zero-valued metadata (e.g., rtime = 0 in direct infusion) and numeric types
 di_run <- centroid_temp_spectra(
   make_test_spectra(
     c(1L, 1L),
@@ -409,7 +388,7 @@ expect_equal(Spectra::rtime(di_res), c(0, 0))
 expect_true(is.double(Spectra::spectraData(di_res)$collisionEnergy))
 unlink(di_run$dir, recursive = TRUE)
 
-## F-06: MS3 spectra are preserved in acquisition order alongside MS1 and MS2
+## MS3 spectra are preserved in acquisition order alongside MS1 and MS2
 ms3_run <- centroid_temp_spectra(
   make_test_spectra(
     c(1L, 3L, 2L),
@@ -439,9 +418,7 @@ expect_equal(
 )
 unlink(ms3_run$dir, recursive = TRUE)
 
-## ---------------------------------------------------------------------------
 ## Unknown polarity (NA_integer_ -> -1L in MsBackendMzR) round-trips cleanly
-## ---------------------------------------------------------------------------
 pol_run <- centroid_temp_spectra(
   make_test_spectra(
     1L,
@@ -457,3 +434,35 @@ expect_true(pol_run$ok)
 pol_res <- Spectra::Spectra(pol_run$outfile, backend = Spectra::MsBackendMzR())
 expect_identical(Spectra::polarity(pol_res), -1L)
 unlink(pol_run$dir, recursive = TRUE)
+
+## Restored spectra keep only finite positive intensities: a NaN intensity
+## (as written by some .wiff2 conversions) must not become an all-NA peak.
+orig_nan <- make_spectra(
+  list(c(100, 100.001, 100.002)),
+  list(c(NaN, 10, 0))
+)
+restored_nan <- Spectra::peaksData(.keep_empty(orig_nan, empty_spectra(1L)))[[
+  1L
+]]
+expect_equal(nrow(restored_nan), 1L)
+expect_equal(as.numeric(restored_nan[, "mz"]), 100.001)
+expect_false(anyNA(restored_nan))
+
+## A spectrum restored from the input is still profile data and keeps its
+## original centroided flag; reduced spectra are flagged centroided.
+flag_orig <- make_test_spectra(
+  c(1L, 1L),
+  list(c(100, 100.001), c(200, 200.001)),
+  list(c(1, 10), c(5, 20)),
+  centroided = c(FALSE, FALSE)
+)
+flag_proc <- make_test_spectra(
+  c(1L, 1L),
+  list(numeric(0), 200.0005),
+  list(numeric(0), 20),
+  centroided = c(FALSE, FALSE)
+)
+expect_identical(
+  Spectra::centroided(.keep_empty(flag_orig, flag_proc)),
+  c(FALSE, TRUE)
+)

@@ -2,6 +2,34 @@
 
 ## CentroidR 0.0.0.9005
 
+- The indexedmzML SHA-1 `<fileChecksum>` is recomputed after the `<run id>`
+  rewrite. Adds `digest` to Imports.
+- `<run id>` is written as a valid XML NCName: characters outside
+  `[A-Za-z0-9._-]` become `_`, and `_` is prepended when the file name does not
+  start with a letter or `_`.
+- The log-quadratic Gaussian fit (`centroid_method = "gaussian"`) is weighted by
+  $y^2$ as in Guo (2011) instead of $y^p$ with `intensity_exponent`;
+  `intensity_exponent` only affects the power-weighted mean.
+- Spectra restored because no peak passed `min_datapoints_*` keep their input
+  `centroided` flag instead of being flagged as centroided.
+- Fix indexedmzML byte offsets after the `<run id>` rewrite; every index entry
+  pointed as many bytes away from its element as the output file name differs in
+  length from `Experiment_1`.
+- `deconvolve = TRUE` subtracts Gaussian tails only from sub-peaks with a valid
+  log-quadratic fit. Sub-peaks without one used `int_fun_ms*` (for example
+  `sum`) as amplitude and half their m/z range as width, which shifted the m/z
+  and apex of neighboring peaks. Without a valid fit, `"gaussian_apex"` now
+  reports the observed maximum instead of `int_fun_ms*`.
+- Restoring an emptied spectrum no longer turns a `NaN` intensity into a peak
+  with `NA` m/z and intensity.
+- `domain_scaling` `"linear"`, `"tof"`, `"orbitrap"`, and `"fticr"` use the
+  boundary rule of `MsCoreUtils::group()` (left point, `>=`); `"linear"` now
+  equals `"legacy"` with `time_domain = FALSE`.
+- Valley splitting uses the same edge-baseline rule as the estimators under
+  `baseline_subtract = TRUE`.
+- Document the effective tolerance of the default `domain_scaling = "legacy"`
+  with `time_domain = TRUE`, which is about twice the nominal Da and ppm values
+  and depends on the lowest m/z of each spectrum.
 - Replace immediate-neighbor valley scoring in `.split_peak_group()` with a 1D
   Morse-Smale topological prominence (watershed basin) saddle ratio so small
   noise ripples inside a valley no longer prevent splitting two well-separated

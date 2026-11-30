@@ -34,9 +34,7 @@ combine <- function(x, ...) {
   do.call(.peaks_combine, utils::modifyList(args, list(...)))
 }
 
-## ---------------------------------------------------------------------------
 ## Da tolerance: points closer together than `tolerance` merge into one peak
-## ---------------------------------------------------------------------------
 
 ## 0.0005 Da apart, tolerance 0.0025 -> single peak
 one_peak <- combine(
@@ -68,9 +66,7 @@ just_beyond <- combine(
 )
 expect_equal(nrow(just_beyond), 2L)
 
-## ---------------------------------------------------------------------------
 ## ppm tolerance is independent of the Da tolerance
-## ---------------------------------------------------------------------------
 
 ## 0.0005 Da = 5 ppm at m/z 100 -> merges under 20 ppm
 ppm_merge <- combine(
@@ -95,9 +91,7 @@ expect_equal(nrow(ppm_high), 1L)
 expect_equal(ppm_high[1, "mz"], 200.005)
 expect_equal(ppm_high[1, "intensity"], 10)
 
-## ---------------------------------------------------------------------------
 ## Time domain: Da tolerance is converted through sqrt(m/z) space
-## ---------------------------------------------------------------------------
 ## With timeDomain = TRUE the grouping happens on sqrt(mz) and the Da
 ## tolerance is divided by the smallest sqrt(mz) in the spectrum. At m/z 100
 ## that base is exactly 10, so tolerance 0.005 Da becomes 5e-04 in sqrt space,
@@ -133,9 +127,7 @@ expect_equal(nrow(lin_only), 1L)
 expect_equal(nrow(lin_only), nrow(td_wide))
 expect_true(nrow(td_tightest) > nrow(lin_only))
 
-## ---------------------------------------------------------------------------
 ## Spectra of a non-requested MS level are passed through untouched
-## ---------------------------------------------------------------------------
 
 ## msLevel = 1 was requested but this spectrum is MS2: no grouping at all.
 ms_skipped <- combine(
@@ -166,9 +158,7 @@ empty_out <- combine(pk(numeric(0), numeric(0)), tolerance = 0.0025, ppm = 0)
 expect_equal(nrow(empty_out), 0L)
 expect_equal(colnames(empty_out), c("mz", "intensity"))
 
-## ---------------------------------------------------------------------------
 ## Peak lists whose m/z values are all distinct are returned unchanged
-## ---------------------------------------------------------------------------
 
 no_dups <- combine(
   pk(c(100, 200, 300), c(1, 10, 100)),
@@ -204,9 +194,7 @@ with_dups <- combine(
 expect_equal(nrow(with_dups), 2L)
 expect_equal(rownames(with_dups), c("1", "2"))
 
-## ---------------------------------------------------------------------------
 ## Additional peak columns are carried through and aggregated
-## ---------------------------------------------------------------------------
 
 x_meta <- data.frame(
   mz = c(100, 100.001, 200, 200.001),
@@ -248,9 +236,7 @@ expect_equal(meta_out3[, "adduct"], c("H+", "K+"))
 ## order, i.e. the metadata block is appended rather than merged into them.
 expect_equal(colnames(meta_out3)[1:2], c("mz", "intensity"))
 
-## ---------------------------------------------------------------------------
 ## Intensity aggregation and m/z aggregation functions
-## ---------------------------------------------------------------------------
 
 ## Default intensityFun = max keeps the apex intensity.
 int_max <- combine(pk(c(100, 100.001), c(3, 10)), tolerance = 0.05, ppm = 0)
@@ -275,9 +261,7 @@ mz_median <- combine(
 expect_equal(nrow(mz_median), 1L)
 expect_equal(mz_median[1, "mz"], 100.001)
 
-## ---------------------------------------------------------------------------
 ## Intensity weighting shifts the centroid m/z toward the dominant point
-## ---------------------------------------------------------------------------
 
 w1 <- combine(
   pk(c(100, 110), c(10, 1)),

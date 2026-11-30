@@ -209,6 +209,7 @@ window.Quarto = {
   <li><a href="#value" id="toc-value" class="nav-link" data-scroll-target="#value">Value</a></li>
   <li><a href="#edam-ontology" id="toc-edam-ontology" class="nav-link" data-scroll-target="#edam-ontology">EDAM Ontology</a></li>
   <li><a href="#authors" id="toc-authors" class="nav-link" data-scroll-target="#authors">Author(s)</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a></li>
   </ul></li>
   </ul>
@@ -264,7 +265,7 @@ window.Quarto = {
 <code id="file">file</code>
 </td>
 <td>
-character(1). Path to the input mzML file (<code>EDAM:format_3244</code>). Must be a valid, accessible mzML format file.
+character(1). Path to a profile-mode mzML file (<code>EDAM:format_3244</code>).
 </td>
 </tr>
 <tr>
@@ -272,7 +273,7 @@ character(1). Path to the input mzML file (<code>EDAM:format_3244</code>). Must 
 <code id="pattern">pattern</code>
 </td>
 <td>
-character(1). Regular expression pattern to match in the input file path, used for modifying the output file path.
+character(1). Regular expression replaced in <code>file</code> to form the output path.
 </td>
 </tr>
 <tr>
@@ -280,7 +281,7 @@ character(1). Regular expression pattern to match in the input file path, used f
 <code id="replacement">replacement</code>
 </td>
 <td>
-character(1). Replacement string for altering the output file path based on the <code>pattern</code>.
+character(1). Replacement for <code>pattern</code>, as in <code>sub()</code>.
 </td>
 </tr>
 <tr>
@@ -288,7 +289,7 @@ character(1). Replacement string for altering the output file path based on the 
 <code id="min_datapoints_ms1">min_datapoints_ms1</code>
 </td>
 <td>
-integer(1). Minimum datapoints to be considered for MS1 data. Must be at least 1. Default: 5L.
+integer(1). Minimum number of points with intensity &gt; 0 a peak group needs to be reported (MS1). Must be at least 1. Default: 5L.
 </td>
 </tr>
 <tr>
@@ -296,7 +297,7 @@ integer(1). Minimum datapoints to be considered for MS1 data. Must be at least 1
 <code id="min_datapoints_ms2">min_datapoints_ms2</code>
 </td>
 <td>
-integer(1). Minimum datapoints to be considered for MS2 data. Must be at least 1. Default: 1L.
+integer(1). As <code>min_datapoints_ms1</code>, for MS2. Default: 1L.
 </td>
 </tr>
 <tr>
@@ -304,7 +305,7 @@ integer(1). Minimum datapoints to be considered for MS2 data. Must be at least 1
 <code id="mz_tol_da_ms1">mz_tol_da_ms1</code>
 </td>
 <td>
-numeric(1). m/z tolerance in Daltons for MS1 data. Default: 0.0025.
+numeric(1). Absolute m/z tolerance (m/z units, "Da") between adjacent profile points of one peak group (MS1). See <code>domain_scaling</code> for how it is applied. Default: 0.0025.
 </td>
 </tr>
 <tr>
@@ -312,7 +313,7 @@ numeric(1). m/z tolerance in Daltons for MS1 data. Default: 0.0025.
 <code id="mz_tol_da_ms2">mz_tol_da_ms2</code>
 </td>
 <td>
-numeric(1). m/z tolerance in Daltons for MS2 data. Default: 0.0025.
+numeric(1). As <code>mz_tol_da_ms1</code>, for MS2. Default: 0.0025.
 </td>
 </tr>
 <tr>
@@ -320,7 +321,7 @@ numeric(1). m/z tolerance in Daltons for MS2 data. Default: 0.0025.
 <code id="mz_tol_ppm_ms1">mz_tol_ppm_ms1</code>
 </td>
 <td>
-numeric(1). m/z tolerance in parts per million (ppm) for MS1. Default: 5.
+numeric(1). Relative m/z tolerance in parts per million added to <code>mz_tol_da_ms1</code> (MS1). Default: 5.
 </td>
 </tr>
 <tr>
@@ -328,7 +329,7 @@ numeric(1). m/z tolerance in parts per million (ppm) for MS1. Default: 5.
 <code id="mz_tol_ppm_ms2">mz_tol_ppm_ms2</code>
 </td>
 <td>
-numeric(1). m/z tolerance in parts per million (ppm) for MS2. Default: 5.
+numeric(1). As <code>mz_tol_ppm_ms1</code>, for MS2. Default: 5.
 </td>
 </tr>
 <tr>
@@ -336,7 +337,7 @@ numeric(1). m/z tolerance in parts per million (ppm) for MS2. Default: 5.
 <code id="mz_fun_ms1">mz_fun_ms1</code>
 </td>
 <td>
-function. Function to aggregate m/z values within each peak group (MS1). Ignored if <code>mz_weighted = TRUE</code>. Default: base::mean.
+function. m/z of a peak group from its m/z values (MS1). Used when <code>mz_weighted = FALSE</code> or <code>centroid_method = “func”</code>, and when all intensity weights of a group are zero. Default: base::mean.
 </td>
 </tr>
 <tr>
@@ -344,7 +345,7 @@ function. Function to aggregate m/z values within each peak group (MS1). Ignored
 <code id="mz_fun_ms2">mz_fun_ms2</code>
 </td>
 <td>
-function. Function to aggregate m/z values within each peak group (MS2). Ignored if <code>mz_weighted = TRUE</code>. Default: base::mean.
+function. As <code>mz_fun_ms1</code>, for MS2. Default: base::mean.
 </td>
 </tr>
 <tr>
@@ -352,7 +353,7 @@ function. Function to aggregate m/z values within each peak group (MS2). Ignored
 <code id="int_fun_ms1">int_fun_ms1</code>
 </td>
 <td>
-function. Function to aggregate peak intensities within each peak group (MS1). Default: base::max.
+function. Intensity of a peak group from its intensities (MS1), reported when <code>intensity_method = “func”</code>. For every method a group is dropped when this value is not positive. Default: base::max.
 </td>
 </tr>
 <tr>
@@ -360,7 +361,7 @@ function. Function to aggregate peak intensities within each peak group (MS1). D
 <code id="int_fun_ms2">int_fun_ms2</code>
 </td>
 <td>
-function. Function to aggregate peak intensities within each peak group (MS2). Default: base::max.
+function. As <code>int_fun_ms1</code>, for MS2. Default: base::max.
 </td>
 </tr>
 <tr>
@@ -368,7 +369,7 @@ function. Function to aggregate peak intensities within each peak group (MS2). D
 <code id="mz_weighted">mz_weighted</code>
 </td>
 <td>
-logical(1). If <code>TRUE</code>, uses intensity-weighted mean for m/z value aggregation. Default: TRUE.
+logical(1). If <code>TRUE</code>, the m/z of a group is estimated with <code>centroid_method</code>; if <code>FALSE</code>, with <code style="white-space: pre;">mz_fun_ms*</code>. Default: TRUE.
 </td>
 </tr>
 <tr>
@@ -376,7 +377,7 @@ logical(1). If <code>TRUE</code>, uses intensity-weighted mean for m/z value agg
 <code id="time_domain">time_domain</code>
 </td>
 <td>
-logical(1). If <code>TRUE</code>, uses square root for m/z weighting (TRUE for TOF). Default: TRUE.
+logical(1). Only for <code>domain_scaling = “legacy”</code>: if <code>TRUE</code>, adjacent points are grouped on <span class="math inline">\(\sqrt{m/z}\)</span> instead of m/z (see Details). Ignored for the other <code>domain_scaling</code> values. Default: TRUE.
 </td>
 </tr>
 <tr>
@@ -384,7 +385,7 @@ logical(1). If <code>TRUE</code>, uses square root for m/z weighting (TRUE for T
 <code id="intensity_exponent">intensity_exponent</code>
 </td>
 <td>
-numeric(1). If <code>mz_weighted=TRUE</code>, the exponent of the intensity for m/z weighting. Default: 3.
+numeric(1), <span class="math inline">\(\ge 0\)</span>. Exponent <span class="math inline">\(p\)</span> of the intensity weights <span class="math inline">\(w_i = I_i^p\)</span> of the power-weighted mean (<code>centroid_method = “weighted”</code>, and its fallback in <code>“gaussian”</code>). Default: 3.
 </td>
 </tr>
 <tr>
@@ -392,7 +393,7 @@ numeric(1). If <code>mz_weighted=TRUE</code>, the exponent of the intensity for 
 <code id="centroid_method">centroid_method</code>
 </td>
 <td>
-character(1). Mathematical estimator for peak m/z when <code>mz_weighted = TRUE</code>: <code>“weighted”</code> (power-weighted mean, default), <code>“gaussian”</code> (apex-centered weighted log-quadratic Guo-Caruana Gaussian fit with automatic fallback to power-weighted mean on &lt; 3 points or non-concave profiles), or <code>“func”</code> (applies <code>mz_fun_ms1</code> / <code>mz_fun_ms2</code> directly). When <code>mz_weighted = FALSE</code>, <code style="white-space: pre;">mz_fun_ms*</code> is always used regardless of <code>centroid_method</code>.
+character(1). m/z estimator when <code>mz_weighted = TRUE</code>: <code>“weighted”</code> (power-weighted mean <span class="math inline">\(\sum w_i m_i / \sum w_i\)</span>), <code>“gaussian”</code> (least-squares fit of <span class="math inline">\(\ln I = c_0 + c_1 x + c_2 x^2\)</span> with weights <span class="math inline">\(I^2\)</span> to the points with at least 5% of the apex intensity, Caruana et al.&nbsp;1986, Guo 2011; falls back to <code>“weighted”</code> when fewer than 3 such points exist, <span class="math inline">\(c_2 \ge 0\)</span>, or the vertex lies outside the fitted points), or <code>“func”</code> (<code style="white-space: pre;">mz_fun_ms*</code>). Default: <code>“weighted”</code>.
 </td>
 </tr>
 <tr>
@@ -400,7 +401,7 @@ character(1). Mathematical estimator for peak m/z when <code>mz_weighted = TRUE<
 <code id="intensity_method">intensity_method</code>
 </td>
 <td>
-character(1). Mathematical estimator for peak abundance: <code>“func”</code> (applies <code>int_fun_ms1</code> / <code>int_fun_ms2</code>, default), <code>“gaussian_apex”</code> (interpolated continuous Gaussian apex height to eliminate picket-fence sampling attenuation), <code>“gaussian_area”</code> (analytical Gaussian integral <span class="math inline">\(A \sigma \sqrt{2\pi}\)</span>), or <code>“trapezoid”</code> (numerical trapezoidal integration over m/z).
+character(1). Peak abundance estimator: <code>“func”</code> (<code style="white-space: pre;">int_fun_ms*</code>, default), <code>“gaussian_apex”</code> (fitted apex height <span class="math inline">\(A = \exp(c_0 - c_1^2 / 4 c_2)\)</span> plus subtracted baseline; observed maximum without a valid fit), <code>“gaussian_area”</code> (<code class="reqn">A </code>, intensity times m/z; trapezoidal area without a valid fit), or <code>“trapezoid”</code> (trapezoidal integral over m/z, intensity times m/z). Groups of a single point, and spectra in which no two points are grouped, report heights for every method.
 </td>
 </tr>
 <tr>
@@ -408,7 +409,7 @@ character(1). Mathematical estimator for peak abundance: <code>“func”</code>
 <code id="deconvolve">deconvolve</code>
 </td>
 <td>
-logical(1). If <code>TRUE</code>, applies 2-pass Gauss-Seidel Gaussian tail subtraction across split sub-peaks within overlapping multiplet groups before estimating centroids and intensities. Default: FALSE.
+logical(1). If <code>TRUE</code>, sub-peaks of a split group are refitted after subtracting the Gaussian tails <span class="math inline">\(A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)\)</span> of the other sub-peaks that have a valid fit (two Gauss-Seidel passes). Default: FALSE.
 </td>
 </tr>
 <tr>
@@ -416,7 +417,7 @@ logical(1). If <code>TRUE</code>, applies 2-pass Gauss-Seidel Gaussian tail subt
 <code id="valley_ratio">valley_ratio</code>
 </td>
 <td>
-numeric(1). Maximum ratio of valley intensity to the topological basin barrier height (1D Morse-Smale persistence) at which a group is split into separate peaks. Must be in <code style="white-space: pre;">[0, 1]</code>. Default: 0.2.
+numeric(1) in <code style="white-space: pre;">[0, 1]</code>. A group is split at the valley minimizing <span class="math inline">\(v / \min(h_l, h_r)\)</span> if that ratio is at most <code>valley_ratio</code>, where <span class="math inline">\(v\)</span> is the valley intensity and <span class="math inline">\(h_l\)</span>, <span class="math inline">\(h_r\)</span> are the highest maxima on each side up to the next deeper valley (topological persistence of the 1D Morse-Smale complex). Default: 0.2.
 </td>
 </tr>
 <tr>
@@ -424,7 +425,12 @@ numeric(1). Maximum ratio of valley intensity to the topological basin barrier h
 <code id="valley_hws">valley_hws</code>
 </td>
 <td>
-integer(1). Half-window size for local maxima detection during valley splitting. Must be at least 1. Default: 2L.
+<p>integer(1). Half-window size of the local maxima search (<code>MsCoreUtils::localMaxima()</code>) used for valley splitting. Must be at least</p>
+<ol>
+<li>
+<p>Default: 2L.</p>
+</li>
+</ol>
 </td>
 </tr>
 <tr>
@@ -432,7 +438,7 @@ integer(1). Half-window size for local maxima detection during valley splitting.
 <code id="baseline_subtract">baseline_subtract</code>
 </td>
 <td>
-logical(1). If <code>TRUE</code>, subtracts the local edge baseline floor of each peak group prior to valley splitting and centroid estimation. Default: FALSE.
+logical(1). If <code>TRUE</code>, the smaller of the two edge intensities of a group (if positive and below the group maximum) is subtracted before valley splitting and estimation. Default: FALSE.
 </td>
 </tr>
 <tr>
@@ -440,7 +446,7 @@ logical(1). If <code>TRUE</code>, subtracts the local edge baseline floor of eac
 <code id="domain_scaling">domain_scaling</code>
 </td>
 <td>
-character(1). Mass analyzer spacing scaling model used when grouping adjacent profile points: <code>“legacy”</code> (honours <code>time_domain</code> via <code>sqrt(mz)</code> transformation, default), <code>“linear”</code> (constant Da + ppm in m/z space), <code>“tof”</code> (local Jacobian <span class="math inline">\(\Delta m \propto m^{1/2}\)</span>), <code>“orbitrap”</code> (local Jacobian <span class="math inline">\(\Delta m \propto m^{3/2}\)</span>), or <code>“fticr”</code> (local Jacobian <span class="math inline">\(\Delta m \propto m^2\)</span>).
+character(1). Grouping tolerance model. A new group starts where adjacent profile points at <span class="math inline">\(m &lt; m'\)</span> satisfy <span class="math inline">\(m' - m \ge \delta(m)\)</span>: <code>“linear”</code>: <span class="math inline">\(\delta = t + 10^{-6} p\,m\)</span> (identical to <code>MsCoreUtils::group()</code> on m/z); <code>“tof”</code>, <code>“orbitrap”</code>, <code>“fticr”</code>: <code class="reqn">= t (m / m_{ref})^+ 10^{-6} p,m</code> with <span class="math inline">\(\alpha = 1/2, 3/2, 2\)</span> (constant sampling interval in flight time, <span class="math inline">\(m \propto t^2\)</span>; in Orbitrap frequency, <span class="math inline">\(m \propto f^{-2}\)</span>; in cyclotron frequency, <span class="math inline">\(m \propto f^{-1}\)</span>); <code>“legacy”</code> (default): <code>MsCoreUtils::group()</code> on <span class="math inline">\(\sqrt{m}\)</span> with absolute tolerance <span class="math inline">\(t / \sqrt{m_{min}}\)</span> if <code>time_domain = TRUE</code>, else <code>“linear”</code>. <span class="math inline">\(t\)</span> is <code style="white-space: pre;">mz_tol_da_ms<em></em></code><em>, <span class="math inline">\(p\)</span> is <code style="white-space: pre;">mz_tol_ppm_ms</code></em>, <span class="math inline">\(m_{ref}\)</span> is <code>mz_ref</code>, <span class="math inline">\(m_{min}\)</span> is the lowest m/z of the spectrum.
 </td>
 </tr>
 <tr>
@@ -448,7 +454,7 @@ character(1). Mass analyzer spacing scaling model used when grouping adjacent pr
 <code id="mz_ref">mz_ref</code>
 </td>
 <td>
-numeric(1). Reference m/z (in Daltons) at which <code style="white-space: pre;">mz_tol_da_*</code> is calibrated when <code>domain_scaling</code> is <code>“tof”</code>, <code>“orbitrap”</code>, or <code>“fticr”</code>. Default: 100.
+numeric(1), &gt; 0. Reference m/z at which <code style="white-space: pre;">mz_tol_da_*</code> applies unscaled for <code>domain_scaling</code> <code>“tof”</code>, <code>“orbitrap”</code>, or <code>“fticr”</code>. Default: 100.
 </td>
 </tr>
 </tbody></table>
@@ -456,10 +462,11 @@ numeric(1). Reference m/z (in Daltons) at which <code style="white-space: pre;">
 <section id="details" class="level3">
 <h3 class="anchored" data-anchor-id="details">Details</h3>
 <p>MS1 and MS2 spectra are processed separately with their own tolerances so the two levels can be tuned independently. Spectra of any other <code>msLevel</code> (such as MS3+) are preserved unmodified with their original <code>centroided</code> flag, and all spectra retain their original chronological scan acquisition order in the exported <code>mzML</code>.</p>
-<p>Within a spectrum, profile points are first grouped by m/z tolerance using either the legacy <code>sqrt(mz)</code> transformation (<code>domain_scaling = “legacy”</code>) or an exact local Jacobian analyzer spacing law (<code>domain_scaling</code> in <code>“linear”</code>, <code>“tof”</code>, <code>“orbitrap”</code>, or <code>“fticr”</code>). Each group is then recursively split at deep valleys evaluated via 1D Morse-Smale topological basin prominence (<code>valley_ratio</code>, <code>valley_hws</code>, and optional <code>baseline_subtract</code>) so that closely spaced peaks are not merged even when small noise ripples sit inside a valley.</p>
-<p>Peak centroids are estimated via power-weighted mean (<code>centroid_method = “weighted”</code>), apex-centered weighted log-quadratic Guo-Caruana Gaussian fitting (<code>centroid_method = “gaussian”</code>), or custom aggregation (<code>“func”</code>), while peak abundances can be reported via <code style="white-space: pre;">int_fun_ms*</code> (<code>intensity_method = “func”</code>), interpolated Gaussian apex (<code>“gaussian_apex”</code>), analytical Gaussian area (<code>“gaussian_area”</code>), or numerical trapezoidal integration (<code>“trapezoid”</code>). Setting <code>deconvolve = TRUE</code> performs 2-pass Gauss-Seidel Gaussian tail subtraction across split sub-peaks prior to centroid and intensity estimation.</p>
-<p>A group is only reduced when it holds at least <code style="white-space: pre;">min_datapoints_ms*</code> points of non-zero intensity; below that it is reported as zero intensity and filtered out. Spectra left without any peak by this step are restored from the input, so no spectrum is lost.</p>
-<p>File path modifications are supported via <code>pattern</code> and <code>replacement</code>. <code>pattern</code> is a regular expression, as in <code>sub()</code>.</p>
+<p>Within a spectrum, adjacent profile points are grouped by the tolerance model of <code>domain_scaling</code>. Each group is then split recursively at valleys (<code>valley_ratio</code>, <code>valley_hws</code>, <code>baseline_subtract</code>), and each resulting peak is reduced to one m/z (<code>mz_weighted</code>, <code>centroid_method</code>) and one intensity (<code>intensity_method</code>), optionally after tail subtraction (<code>deconvolve</code>).</p>
+<p>With the default <code>domain_scaling = “legacy”</code> and <code>time_domain = TRUE</code>, the tolerance is applied to <span class="math inline">\(\sqrt{m}\)</span>. Since <span class="math inline">\(d\sqrt{m} = dm / (2\sqrt{m})\)</span>, the effective m/z tolerance is <span class="math inline">\(\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m\)</span>: twice the nominal values at <span class="math inline">\(m_{min}\)</span>, and dependent on the lowest m/z of each spectrum. With the defaults (<span class="math inline">\(t = 0.0025\)</span>, <span class="math inline">\(p = 5\)</span>) this is 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.</p>
+<p>A group is reduced only when it holds at least <code style="white-space: pre;">min_datapoints_ms*</code> points of intensity &gt; 0; otherwise it is dropped. Spectra left without any peak are restored from the input (points with intensity &gt; 0), so no spectrum is lost, and keep their input <code>centroided</code> flag; all other MS1 and MS2 spectra are flagged <code>centroided = TRUE</code>.</p>
+<p>The output path is <code>sub(pattern, replacement, file)</code>.</p>
+<p>The exported file is an indexedmzML whose <code style="white-space: pre;">&lt;run id&gt;</code> is the output file name (characters not allowed in an XML NCName replaced by <code style="white-space: pre;">_</code>), with byte offsets and SHA-1 <code style="white-space: pre;">&lt;fileChecksum&gt;</code> recomputed after the rename.</p>
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>
@@ -469,10 +476,10 @@ numeric(1). Reference m/z (in Daltons) at which <code style="white-space: pre;">
 <h3 class="anchored" data-anchor-id="edam-ontology">EDAM Ontology</h3>
 <ul>
 <li>
-<p><strong>Topics</strong>: <code style="white-space: pre;">http://edamontology.org/topic_3172</code> (Metabolomics), <code style="white-space: pre;">http://edamontology.org/topic_0153</code> (Lipids), <code style="white-space: pre;">http://edamontology.org/topic_0154</code> (Small molecules), <code style="white-space: pre;">http://edamontology.org/topic_3370</code> (Analytical chemistry)</p>
+<p><strong>Topics</strong>: <code style="white-space: pre;">http://edamontology.org/topic_3172</code> (Metabolomics), <code style="white-space: pre;">http://edamontology.org/topic_0153</code> (Lipidomics), <code style="white-space: pre;">http://edamontology.org/topic_0154</code> (Small molecules), <code style="white-space: pre;">http://edamontology.org/topic_3370</code> (Analytical chemistry)</p>
 </li>
 <li>
-<p><strong>Operations</strong>: <code style="white-space: pre;">http://edamontology.org/operation_3215</code> (Peak detection / Peak picking / Centroiding), <code style="white-space: pre;">http://edamontology.org/operation_3214</code> (Spectral analysis), <code style="white-space: pre;">http://edamontology.org/operation_3695</code> (Data filtering)</p>
+<p><strong>Operations</strong>: <code style="white-space: pre;">http://edamontology.org/operation_3215</code> (Peak detection), <code style="white-space: pre;">http://edamontology.org/operation_3214</code> (Spectral analysis), <code style="white-space: pre;">http://edamontology.org/operation_3695</code> (Data filtering)</p>
 </li>
 <li>
 <p><strong>Input/Output Data</strong>: <code style="white-space: pre;">http://edamontology.org/data_0943</code> (Mass spectrum), <code style="white-space: pre;">http://edamontology.org/data_2536</code> (Mass spectrometry data)</p>
@@ -486,19 +493,21 @@ numeric(1). Reference m/z (in Daltons) at which <code style="white-space: pre;">
 <h3 class="anchored" data-anchor-id="authors">Author(s)</h3>
 <p>Johannes Rainer, Adriano Rutz</p>
 </section>
+<section id="references" class="level3">
+<h3 class="anchored" data-anchor-id="references">References</h3>
+<p>Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm for the resolution of spectra. <em>Analytical Chemistry</em> 58(6), 1162-1167. <a href="https://doi.org/10.1021/ac00297a041">doi:10.1021/ac00297a041</a></p>
+<p>Guo H. (2011). A simple algorithm for fitting a Gaussian function. <em>IEEE Signal Processing Magazine</em> 28(5), 134-137. <a href="https://doi.org/10.1109/MSP.2011.941846">doi:10.1109/MSP.2011.941846</a></p>
+</section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"CentroidR"</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Example usage (requires an mzML file):</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># centroid_one_file(</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">#   file = "raw_data.mzML",</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co">#   pattern = "\.mzML$",</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   replacement = "_centroided.mzML",</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   min_datapoints_ms1 = 5L,</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   min_datapoints_ms2 = 1L</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># )</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"raw_data.mzML"</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 
 

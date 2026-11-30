@@ -70,8 +70,10 @@ Do not violate these invariants when modifying `CentroidR`.
   to an NCName with `.run_id()` for `<run id="...">`, shifts every indexedmzML
   `<offset>` and `<indexListOffset>` by the byte-length change of the run id,
   rewrites the SHA-1 `<fileChecksum>` with `.write_file_checksum()`, streams in
-  `65536`-line chunks rather than `readLines()` all at once, and swaps the file
-  via `.replace_file()` checking `file.rename()`.
+  `65536`-line chunks in binary mode (`"rb"`/`"wb"`) preserving the input file's
+  EOL (`"\n"` vs `"\r\n"`) so byte offsets and `<fileChecksum>` stay exact on
+  Windows and Unix, and swaps the file via `.replace_file()` checking
+  `file.rename()`.
 
 ## Logging and Package Hooks
 

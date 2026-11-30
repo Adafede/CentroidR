@@ -139,7 +139,13 @@ check_mzml_index <- function(path) {
     }
   )
 }
-expect_true(all(check_mzml_index(fix_infile)))
+in_idx <- check_mzml_index(fix_infile)
+expect_true(all(in_idx[c("n_offsets", "offsets", "index_list")]))
+## On Windows, mzR writes CRLF in text mode while hashing the pre-translation
+## LF stream, so only unmodified LF mzR exports carry a matching on-disk SHA-1.
+if (.detect_eol(fix_infile) == "\n") {
+  expect_true(in_idx[["checksum"]])
+}
 expect_true(all(check_mzml_index(fix_outfile)))
 expect_identical(.detect_eol(fix_outfile), .detect_eol(fix_infile))
 

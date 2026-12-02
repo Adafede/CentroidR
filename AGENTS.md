@@ -32,9 +32,20 @@ Run checks cheapest-first:
 
 - `R/CentroidR-package.R`: package docs and `.onLoad()` calling
   `mzR::pwiz.version()`.
-- `R/centroid_one_file.R`: exported `centroid_one_file()`, spectrum batching,
-  peak grouping, 1D Morse-Smale valley splitting, centroid/intensity estimators,
-  Gauss-Seidel deconvolution, internal logger, and `.fix_xml()`.
+- `R/centroid_one_file.R`: exported `centroid_one_file()` orchestrating
+  validation, provenance logging, and batch execution.
+- `R/validation.R`: scalar/parameter guards and provenance parameter formatting.
+- `R/logging.R`: internal console/file logger (`setup_logger()`,
+  `restore_logger()`, `.log_*()`).
+- `R/peak-math.R`: peak grouping (`.group_mz_domain()`), 1D Morse-Smale valley
+  splitting (`.split_peak_group()`), weighted/Gaussian/trapezoid estimators, and
+  Gauss-Seidel deconvolution (`.deconvolve_subpeaks()`).
+- `R/peaks-combine.R`: spectrum-level peak grouping, metadata aggregation, and
+  `.peaks_combine()`.
+- `R/xml-mzml.R`: `.run_id()`, `.shift_index_offsets()`, `.write_file_checksum()`,
+  and streaming `.fix_xml()`.
+- `R/process-spectra.R`: `.keep_empty()`, `.process_spectra()`, and
+  `.process_spectra_batches()`.
 - `inst/scripts/centroiding.R`: zero-dependency CLI (`run_cli()`,
   `parse_cli_args()`, `centroid_one_file_cli()`).
 - `inst/Dockerfile`: installs `CentroidR` and copies

@@ -1,14 +1,10 @@
 ## Shared test helper, not a test file: tinytest only sources files matching
 ## "^test.*\\.[rR]$", so this is not collected as a test.
 ##
-## Tests call .process_spectra_batches() directly, which installs a logger
-## appender into the output directory that the test then deletes. centroid_one_file()
-## hands the logger back when it returns, but a direct call to the internal
-## function has no such restore, so the appender can outlive its directory.
-##
-## The file appender then degrades to the console and warns once. This helper
-## resets the logger so each test starts from the console appender at INFO,
-## independent of test order.
+## `centroid_one_file()` and standalone `.process_spectra_batches()` restore the
+## logger on exit, while tests calling `setup_logger()` directly or inspecting
+## failure states call `centroidr_reset_logging()` to reset the logger to the
+## console appender at INFO independent of test order.
 
 centroidr_reset_logging <- function() {
   getFromNamespace("restore_logger", "CentroidR")()

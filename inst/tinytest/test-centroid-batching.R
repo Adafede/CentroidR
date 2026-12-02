@@ -10,10 +10,7 @@
 
 library(tinytest)
 
-## setup_logger() installs a file appender pointing into the output directory
-## and never removes it, so once that directory is deleted any later logging
-## would fail with "cannot open the connection". Reset the logger to the console
-## right after each run, while the output directory still exists.
+## Shared test helpers and logger reset; see helper-logging.R.
 source(
   if (file.exists("helper-logging.R")) {
     "helper-logging.R"
@@ -170,8 +167,7 @@ expect_equal(sum(mixres$msLevel == 1L), 3L)
 expect_equal(sum(mixres$msLevel == 2L), 3L)
 expect_equal(sort(mixres$rtime), c(1, 1.5, 2, 3, 3.5, 4))
 
-## Each spectrum keeps its own peaks: match on rtime so the assertion does not
-## depend on the MS1-first output ordering.
+## Each spectrum keeps its own peaks: match on rtime rather than index.
 peaks_at <- function(s, rt) {
   s$peaks[[which(s$rtime == rt)]]
 }

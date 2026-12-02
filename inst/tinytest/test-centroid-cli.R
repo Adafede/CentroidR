@@ -26,7 +26,13 @@ source(cli_path, local = cli_env)
 bad_cli_cases <- list(
   list("--valley-hws=1.5", "Invalid integer"),
   list("--min-datapoints-ms1=abc", "Invalid integer"),
+  list("--min-datapoints-ms1=999999999999999", "Invalid integer"),
   list("--mz-tol-ppm-ms1=notnum", "Invalid numeric"),
+  list("--mz-tol-da-ms1=1e500", "Invalid numeric"),
+  list("--mz-tol-da-ms1=NA", "Invalid numeric"),
+  list("--mz-tol-da-ms1=NaN", "Invalid numeric"),
+  list("--mz-tol-da-ms1=Inf", "Invalid numeric"),
+  list("--mz-tol-da-ms1=", "Invalid numeric"),
   list("--deconvolve=maybe", "Invalid logical"),
   list("--unknown-flag=1", "Unknown option"),
   list("-f", "Missing value")
@@ -34,6 +40,9 @@ bad_cli_cases <- list(
 for (tc in bad_cli_cases) {
   expect_error(cli_env$parse_cli_args(tc[[1L]]), pattern = tc[[2L]])
 }
+
+parsed_sci <- cli_env$parse_cli_args("--mz-tol-da-ms1=2.5e-3")
+expect_equal(parsed_sci$`mz-tol-da-ms1`, 0.0025)
 
 parsed <- cli_env$parse_cli_args(c(
   "-f",

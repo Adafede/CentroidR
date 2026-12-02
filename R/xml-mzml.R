@@ -14,7 +14,7 @@
 
 #' @noRd
 .replace_file <- function(from, to) {
-  if (!file.rename(from, to)) {
+  if (dir.exists(to) || !file.exists(from) || !file.rename(from, to)) {
     stop("Failed to move exported file from ", from, " to ", to)
   }
 }
@@ -26,18 +26,34 @@
 #' @return character. `lines` with shifted offsets.
 #' @noRd
 .shift_index_offsets <- function(lines, shift) {
-  for (re in c(
-    "^(\\s*<offset [^>]*>)([0-9]+)(</offset>.*)$",
-    "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
-  )) {
-    i <- grep(re, lines, perl = TRUE, useBytes = TRUE)
+  specs <- list(
+    list(
+      tag = "<offset ",
+      re = "^(\\s*<offset [^>]*>)([0-9]+)(</offset>.*)$"
+    ),
+    list(
+      tag = "<indexListOffset>",
+      re = "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+    )
+  )
+  for (spec in specs) {
+    i <- grep(spec$tag, lines, fixed = TRUE, useBytes = TRUE)
+    if (length(i) == 0L) {
+      next
+    }
+    sub_lines <- lines[i]
+    ok <- grepl(spec$re, sub_lines, perl = TRUE, useBytes = TRUE)
+    if (!all(ok)) {
+      stop("Malformed indexedmzML offset element: ", sub_lines[!ok][[1L]])
+    }
+    shifted <- as.numeric(sub(spec$re, "\\2", sub_lines, perl = TRUE)) + shift
+    if (any(!is.finite(shifted) | shifted < 0)) {
+      stop("Invalid negative indexedmzML offset after shift")
+    }
     lines[i] <- paste0(
-      sub(re, "\\1", lines[i], perl = TRUE, useBytes = TRUE),
-      sprintf(
-        "%.0f",
-        as.numeric(sub(re, "\\2", lines[i], perl = TRUE)) + shift
-      ),
-      sub(re, "\\3", lines[i], perl = TRUE, useBytes = TRUE)
+      sub(spec$re, "\\1", sub_lines, perl = TRUE, useBytes = TRUE),
+      sprintf("%.0f", shifted),
+      sub(spec$re, "\\3", sub_lines, perl = TRUE, useBytes = TRUE)
     )
   }
   lines
@@ -143,14 +159,35 @@
 #' @return NULL, invisibly.
 #' @noRd
 .write_file_checksum <- function(path, checksum_end) {
+  if (
+    !is.numeric(checksum_end) ||
+      length(checksum_end) != 1L ||
+      !is.finite(checksum_end) ||
+      checksum_end < 0
+  ) {
+    stop("Invalid checksum byte offset for ", path)
+  }
+  con <- file(path, open = "r+b")
+  on.exit(close(con), add = TRUE)
+  seek(con, where = checksum_end, rw = "read")
+  raw_tail <- readBin(con, what = "raw", n = 55L)
+  if (
+    length(raw_tail) < 55L ||
+      any(raw_tail == as.raw(0L)) ||
+      !grepl(
+        "^[0-9a-fA-F]{40}</fileChecksum>$",
+        rawToChar(raw_tail),
+        perl = TRUE
+      )
+  ) {
+    stop("Malformed indexedmzML <fileChecksum> element in ", path)
+  }
   sha1 <- digest::digest(
     path,
     algo = "sha1",
     file = TRUE,
     length = checksum_end
   )
-  con <- file(path, open = "r+b")
-  on.exit(close(con), add = TRUE)
   seek(con, where = checksum_end, rw = "write")
   writeBin(charToRaw(sha1), con)
   invisible(NULL)

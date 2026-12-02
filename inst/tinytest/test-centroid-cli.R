@@ -66,13 +66,28 @@ help_out <- capture.output({
 expect_identical(status_help, 0L)
 expect_true(any(grepl("--centroid-method", help_out, fixed = TRUE)))
 
+capture_cli <- function(args) {
+  state <- new.env(parent = emptyenv())
+  state$messages <- character()
+  status <- withCallingHandlers(
+    cli_env$run_cli(args),
+    message = function(m) {
+      state$messages <- c(state$messages, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  list(status = status, messages = state$messages)
+}
+
 run_cli_cases <- list(
   list(c("--file=a.mzML", "--directory=d", "-p", "a", "-r", "b"), 2L),
   list(c("--file=a.mzML"), 2L),
   list(c("--bad-flag=1"), 2L)
 )
 for (tc in run_cli_cases) {
-  expect_identical(suppressMessages(cli_env$run_cli(tc[[1L]])), tc[[2L]])
+  res <- capture_cli(tc[[1L]])
+  expect_identical(res$status, tc[[2L]])
+  expect_true(any(grepl("Error:", res$messages, fixed = TRUE)))
 }
 
 ## run_cli() returns exit code 1L on missing file, missing directory, or empty dir
@@ -101,7 +116,8 @@ missing_cases <- list(
   c("-d", empty_dir, "-p", "profile_", "-r", "centroided_")
 )
 for (args in missing_cases) {
-  expect_identical(suppressMessages(cli_env$run_cli(args)), 1L)
+  res <- capture_cli(args)
+  expect_identical(res$status, 1L)
   centroidr_reset_logging()
 }
 
@@ -146,34 +162,30 @@ expect_true(file.exists(file.path(batch_dir, "centroided_two.mzML")))
 ## Subprocess exit code verification via Rscript
 rscript <- file.path(R.home("bin"), "Rscript")
 run_sub <- function(args) {
-  suppressWarnings(system2(
+  out_file <- tempfile("cli_sub_")
+  on.exit(unlink(out_file), add = TRUE)
+  system2(
     rscript,
     c(cli_path, args),
-    stdout = TRUE,
-    stderr = TRUE
-  ))
+    stdout = out_file,
+    stderr = out_file
+  )
 }
-expect_equal(attr(run_sub("--help"), "status") %||% 0L, 0L)
+expect_equal(run_sub("--help"), 0L)
 expect_equal(
-  attr(
-    run_sub(c("-f", file.path(cli_dir, "nope.mzML"), "-p", "a", "-r", "b")),
-    "status"
-  ),
+  run_sub(c("-f", file.path(cli_dir, "nope.mzML"), "-p", "a", "-r", "b")),
   1L
 )
 expect_equal(
-  attr(
-    run_sub(c(
-      "-f",
-      in1,
-      "-p",
-      "profile_",
-      "-r",
-      "centroided_",
-      "--valley-hws=1.5"
-    )),
-    "status"
-  ),
+  run_sub(c(
+    "-f",
+    in1,
+    "-p",
+    "profile_",
+    "-r",
+    "centroided_",
+    "--valley-hws=1.5"
+  )),
   2L
 )
 

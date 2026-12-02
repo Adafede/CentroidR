@@ -27,6 +27,30 @@
       numeric(1)
     ))
   }
+  if (!baseline_subtract && length(peak_groups) > 0L) {
+    lens <- lengths(peak_groups)
+    if (all(lens > 0L)) {
+      idx_all <- unlist(peak_groups, use.names = FALSE)
+      mz_sub <- mz_raw[idx_all]
+      int_sub <- int_raw[idx_all]
+      if (all(is.finite(mz_sub)) && all(is.finite(int_sub))) {
+        grp_id <- rep.int(seq_along(peak_groups), lens)
+        w_sub <- .intensity_weights(int_sub, intensity_exponent)
+        sums <- rowsum(cbind(w_sub, mz_sub * w_sub), grp_id, reorder = FALSE)
+        w_sum <- sums[, 1L]
+        res <- sums[, 2L] / w_sum
+        zero_w <- which(!is.finite(w_sum) | w_sum == 0)
+        if (length(zero_w) > 0L) {
+          res[zero_w] <- vapply(
+            peak_groups[zero_w],
+            function(i) mzFun(mz_raw[i]),
+            numeric(1)
+          )
+        }
+        return(unname(res))
+      }
+    }
+  }
   vapply(
     peak_groups,
     function(i) {
@@ -63,7 +87,7 @@
     peak_groups,
     function(i) {
       gate <- intensityFun(int_raw[i])
-      if (gate <= 0) {
+      if (!is.finite(gate) || gate <= 0) {
         return(0)
       }
       if (identical(intensity_method, "trapezoid")) {
@@ -152,7 +176,8 @@
     seq_len(n),
     function(j) {
       idx <- peak_groups[[j]]
-      if (intensityFun(int_raw[idx]) <= 0) {
+      gate <- intensityFun(int_raw[idx])
+      if (!is.finite(gate) || gate <= 0) {
         return(0)
       }
       ints_j <- dec_fits[[j]]$ints_corr
@@ -198,6 +223,21 @@
   }
   mz_raw <- x[, "mz"]
   int_raw <- x[, "intensity"]
+  bad <- !is.finite(mz_raw) | !is.finite(int_raw)
+  if (any(bad)) {
+    x <- x[!bad, , drop = FALSE]
+    if (nrow(x) == 0L) {
+      return(x)
+    }
+    mz_raw <- x[, "mz"]
+    int_raw <- x[, "intensity"]
+  }
+  if (is.unsorted(mz_raw)) {
+    ord <- order(mz_raw)
+    x <- x[ord, , drop = FALSE]
+    mz_raw <- x[, "mz"]
+    int_raw <- x[, "intensity"]
+  }
   grps <- .group_mz_domain(
     mz_raw = mz_raw,
     tolerance = tolerance,
@@ -211,14 +251,18 @@
     return(x)
   }
   grp_idx <- split(seq_along(grps), grps)
-  split_by_grp <- lapply(
-    grp_idx,
-    .split_peak_group,
-    int_raw = int_raw,
-    valley_ratio = valley_ratio,
-    hws = valley_hws,
-    baseline_subtract = baseline_subtract
-  )
+  split_by_grp <- lapply(grp_idx, list)
+  big <- which(lengths(grp_idx) >= 3L)
+  if (length(big) > 0L) {
+    split_by_grp[big] <- lapply(
+      grp_idx[big],
+      .split_peak_group,
+      int_raw = int_raw,
+      valley_ratio = valley_ratio,
+      hws = valley_hws,
+      baseline_subtract = baseline_subtract
+    )
+  }
   peak_groups <- unlist(split_by_grp, recursive = FALSE, use.names = FALSE)
   peak_names <- as.character(seq_along(peak_groups))
 
@@ -231,25 +275,55 @@
   mzs <- numeric(length(peak_groups))
   ints <- numeric(length(peak_groups))
   if (any(unsplit_idx)) {
-    mzs[unsplit_idx] <- .peak_group_mzs(
-      peak_groups = peak_groups[unsplit_idx],
-      mz_raw = mz_raw,
-      int_raw = int_raw,
-      weighted = weighted,
-      intensity_exponent = intensity_exponent,
-      mzFun = mzFun,
-      centroid_method = centroid_method,
-      baseline_subtract = baseline_subtract
-    )
-    ints[unsplit_idx] <- .peak_group_intensities(
-      peak_groups = peak_groups[unsplit_idx],
-      int_raw = int_raw,
-      intensityFun = intensityFun,
-      mz_raw = mz_raw,
-      intensity_method = intensity_method,
-      intensity_exponent = intensity_exponent,
-      baseline_subtract = baseline_subtract
-    )
+    unsplit_groups <- peak_groups[unsplit_idx]
+    if (
+      weighted &&
+        identical(centroid_method, "gaussian") &&
+        intensity_method %in% c("gaussian_apex", "gaussian_area")
+    ) {
+      fits <- lapply(unsplit_groups, function(i) {
+        .fit_gaussian_peak(
+          mz = mz_raw[i],
+          ints = int_raw[i],
+          exponent = intensity_exponent,
+          baseline_subtract = baseline_subtract,
+          mzFun = mzFun
+        )
+      })
+      mzs[unsplit_idx] <- vapply(fits, `[[`, numeric(1), "mz")
+      field <- if (identical(intensity_method, "gaussian_area")) {
+        "area"
+      } else {
+        "apex"
+      }
+      raw_vals <- vapply(fits, `[[`, numeric(1), field)
+      gates <- vapply(
+        unsplit_groups,
+        function(i) intensityFun(int_raw[i]),
+        numeric(1)
+      )
+      ints[unsplit_idx] <- ifelse(!is.finite(gates) | gates <= 0, 0, raw_vals)
+    } else {
+      mzs[unsplit_idx] <- .peak_group_mzs(
+        peak_groups = unsplit_groups,
+        mz_raw = mz_raw,
+        int_raw = int_raw,
+        weighted = weighted,
+        intensity_exponent = intensity_exponent,
+        mzFun = mzFun,
+        centroid_method = centroid_method,
+        baseline_subtract = baseline_subtract
+      )
+      ints[unsplit_idx] <- .peak_group_intensities(
+        peak_groups = unsplit_groups,
+        int_raw = int_raw,
+        intensityFun = intensityFun,
+        mz_raw = mz_raw,
+        intensity_method = intensity_method,
+        intensity_exponent = intensity_exponent,
+        baseline_subtract = baseline_subtract
+      )
+    }
   }
   if (any(is_split)) {
     dec_res <- .combine_deconvolved_groups(
@@ -273,7 +347,14 @@
 
   if (ncol(x) > 2L) {
     meta <- x[, !colnames(x) %in% c("mz", "intensity"), drop = FALSE]
-    meta_final <- do.call(rbind, .peak_group_metadata(peak_groups, meta))
+    cols <- as.list(as.data.frame(meta, stringsAsFactors = FALSE))
+    meta_final <- list2DF(lapply(cols, function(col) {
+      vals <- lapply(peak_groups, function(i) {
+        u <- unique(col[i])
+        if (length(u) == 1L) u else NA
+      })
+      do.call(c, vals)
+    }))
     rownames(meta_final) <- peak_names
     cbind(mz = mzs, intensity = ints, meta_final)
   } else {

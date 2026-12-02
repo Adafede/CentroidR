@@ -80,30 +80,37 @@ restore_logger <- function() {
 #' @noRd
 .log_appender <- function(file) {
   state <- new.env(parent = emptyenv())
-  state$warned <- FALSE
+  state$disabled <- FALSE
+  log_dir <- dirname(file)
+  warn_once <- function(reason) {
+    state$disabled <- TRUE
+    warning(
+      "CentroidR cannot write its log file '",
+      file,
+      "': ",
+      reason,
+      call. = FALSE
+    )
+    invisible(NULL)
+  }
   function(lines) {
     ## Console first, so the message is shown even if the file write fails.
     .appender_stdout(lines)
+    if (state$disabled) {
+      return(invisible(NULL))
+    }
+    if (!dir.exists(log_dir) || dir.exists(file)) {
+      return(warn_once("log directory does not exist"))
+    }
     tryCatch(
-      suppressWarnings(cat(
+      cat(
         paste0(lines, "\n"),
         file = file,
         sep = "",
         append = TRUE
-      )),
-      error = function(e) {
-        if (!state$warned) {
-          state$warned <- TRUE
-          warning(
-            "CentroidR cannot write its log file '",
-            file,
-            "': ",
-            conditionMessage(e),
-            call. = FALSE
-          )
-        }
-        NULL
-      }
+      ),
+      error = function(e) warn_once(conditionMessage(e))
     )
+    invisible(NULL)
   }
 }

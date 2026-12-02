@@ -2,7 +2,7 @@
 
 Do not violate these invariants when modifying `CentroidR`.
 
-## Numerical and Algorithmic (`R/centroid_one_file.R`)
+## Numerical and Algorithmic (`R/peak-math.R`, `R/peaks-combine.R`, `R/validation.R`)
 
 - **Gaussian amplitude vs apex above baseline**: `.fit_gaussian_peak()`
   separates net Gaussian amplitude `amp` from continuous baseline-shifted peak
@@ -40,7 +40,7 @@ Do not violate these invariants when modifying `CentroidR`.
   `>= 1L` (fractions such as `1.5` must raise an error, never truncate
   silently).
 
-## Spectra, I/O, and XML (`R/centroid_one_file.R`)
+## Spectra, I/O, and XML (`R/centroid_one_file.R`, `R/process-spectra.R`, `R/xml-mzml.R`)
 
 - **No self-overwrite**: After verifying `file.exists(file)`,
   `centroid_one_file()` compares `normalizePath(outf, mustWork = FALSE)` with

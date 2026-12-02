@@ -2,6 +2,11 @@
 
 ## CentroidR 0.0.0.9005
 
+- Harden edge-case handling: sort non-monotonic `m/z` values uniformly across
+  all `domain_scaling` modes, reject non-finite `m/z` in `.group_mz_domain()`,
+  filter non-finite (`NaN`/`Inf`) peaks consistently in `.peaks_combine()` and
+  `.keep_empty()`, and validate indexedmzML `<offset>`, `<indexListOffset>`,
+  and `<fileChecksum>` elements in `.fix_xml()`.
 - The indexedmzML SHA-1 `<fileChecksum>` is recomputed after the `<run id>`
   rewrite. Adds `digest` to Imports.
 - `<run id>` is written as a valid XML NCName: characters outside

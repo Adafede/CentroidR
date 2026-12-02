@@ -6,13 +6,12 @@
 ## back for exactly those spectra so the spectrum is not silently lost, while
 ## still discarding zero-intensity peaks.
 ##
-## .process_spectra() concatenates MS1 before MS2; order_map maps each
-## processed spectrum back to its input index.
+## .process_spectra() processes MS1 and MS2 separately, maps each processed
+## spectrum back via order_map, and restores chronological scan order.
 
 library(tinytest)
 
-## Repairs the global logger appender that setup_logger() installs and never
-## removes; see helper-logging.R.
+## Shared test helpers and logger reset; see helper-logging.R.
 source(
   if (file.exists("helper-logging.R")) {
     "helper-logging.R"
@@ -304,7 +303,7 @@ expect_equal(as.numeric(peaks_at(inter_out, 3.5)[, "mz"]), 600.0005)
 ## The rtime=2s spectrum was emptied because all of its peaks sat below the
 ## intensity filter, so it is restored from the original data. It gets
 ## ITS OWN peaks at m/z 200, not the MS2 peaks at m/z 500 that sit at the same
-## position once the output is reordered MS1-first.
+## position in the MS1/MS2 intermediate before restoring chronological order.
 rt2 <- peaks_at(inter_out, 2)
 expect_equal(nrow(rt2), 2L)
 expect_equal(as.numeric(rt2[, "mz"]), c(200, 200.0005))

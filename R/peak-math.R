@@ -1,0 +1,338 @@
+#' @noRd
+.split_peak_group <- function(
+  idx,
+  int_raw,
+  valley_ratio = 0.2,
+  hws = 2L,
+  baseline_subtract = FALSE
+) {
+  if (length(idx) < 3L) {
+    return(list(idx))
+  }
+  ints <- .subtract_baseline(int_raw[idx], baseline_subtract)$ints
+  maxima <- which(MsCoreUtils::localMaxima(ints, hws = hws))
+  if (length(maxima) < 2L) {
+    return(list(idx))
+  }
+  n_valleys <- length(maxima) - 1L
+  v_locs <- vapply(
+    seq_len(n_valleys),
+    function(j) {
+      left <- maxima[[j]]
+      left + which.min(ints[left:maxima[[j + 1L]]]) - 1L
+    },
+    integer(1L)
+  )
+  v_vals <- ints[v_locs]
+  split_at <- NA_integer_
+  split_score <- Inf
+  for (j in seq_len(n_valleys)) {
+    v_val <- v_vals[[j]]
+    ## 1D Morse-Smale topological basin barrier: pair saddle v_j with the
+    ## highest maxima in its left and right basins bounded by any strictly
+    ## deeper valley, so small noise ripples inside a valley do not mask two
+    ## well-separated major peaks.
+    k_left <- j - 1L
+    while (k_left >= 1L && v_vals[[k_left]] >= v_val) {
+      k_left <- k_left - 1L
+    }
+    left_max <- max(ints[maxima[(k_left + 1L):j]])
+
+    k_right <- j + 1L
+    while (k_right <= n_valleys && v_vals[[k_right]] >= v_val) {
+      k_right <- k_right + 1L
+    }
+    right_max <- max(ints[maxima[(j + 1L):k_right]])
+
+    peak_floor <- min(left_max, right_max)
+    if (peak_floor <= 0) {
+      next
+    }
+    score <- v_val / peak_floor
+    if (score <= valley_ratio && score < split_score) {
+      split_at <- v_locs[[j]]
+      split_score <- score
+    }
+  }
+  if (is.na(split_at)) {
+    return(list(idx))
+  }
+  c(
+    .split_peak_group(
+      idx[seq_len(split_at)],
+      int_raw,
+      valley_ratio,
+      hws,
+      baseline_subtract
+    ),
+    .split_peak_group(
+      idx[(split_at + 1L):length(idx)],
+      int_raw,
+      valley_ratio,
+      hws,
+      baseline_subtract
+    )
+  )
+}
+
+#' @noRd
+.subtract_baseline <- function(ints, baseline_subtract = FALSE) {
+  n <- length(ints)
+  base_applied <- 0
+  if (baseline_subtract && n >= 3L) {
+    base_floor <- min(ints[1L], ints[n])
+    if (is.finite(base_floor) && base_floor > 0 && base_floor < max(ints)) {
+      ints <- pmax(0, ints - base_floor)
+      base_applied <- base_floor
+    }
+  }
+  list(ints = ints, base_applied = base_applied)
+}
+
+#' @noRd
+.intensity_weights <- function(ints, exponent) {
+  pmax(0, ints)^exponent
+}
+
+#' @noRd
+.weighted_centroid <- function(
+  mz,
+  ints,
+  exponent,
+  baseline_subtract,
+  mzFun
+) {
+  ints_adj <- .subtract_baseline(ints, baseline_subtract)$ints
+  w <- .intensity_weights(ints_adj, exponent)
+  w_sum <- sum(w)
+  if (w_sum == 0) mzFun(mz) else sum(mz * w) / w_sum
+}
+
+#' @noRd
+.fit_gaussian_peak <- function(
+  mz,
+  ints,
+  exponent = 3,
+  baseline_subtract = FALSE,
+  mzFun = base::mean
+) {
+  n <- length(mz)
+  if (n == 0L) {
+    return(list(
+      mz = NA_real_,
+      amp = 0,
+      apex = 0,
+      sigma = 0,
+      area = 0,
+      valid = FALSE
+    ))
+  }
+  bs <- .subtract_baseline(ints, baseline_subtract)
+  ints_adj <- bs$ints
+  base_applied <- bs$base_applied
+  fallback_mz <- .weighted_centroid(mz, ints_adj, exponent, FALSE, mzFun)
+  ## Without a valid fit the observed maximum is the peak height estimate.
+  fallback_amp <- max(0, ints_adj)
+
+  apex_i <- which.max(ints_adj)
+  if (n >= 3L && length(apex_i) == 1L && ints_adj[apex_i] > 0) {
+    core <- which(ints_adj >= 0.05 * ints_adj[apex_i] & ints_adj > 0)
+    if (length(core) < 3L) {
+      left_i <- max(1L, apex_i - 1L)
+      right_i <- min(n, apex_i + 1L)
+      core <- seq.int(left_i, right_i)
+      core <- core[ints_adj[core] > 0]
+    }
+    if (length(core) >= 3L) {
+      m_c <- mz[core]
+      i_c <- ints_adj[core]
+      m0 <- mz[apex_i]
+      raw_x <- m_c - m0
+      h <- max(abs(raw_x))
+      if (is.finite(h) && h > 0) {
+        x <- raw_x / h
+        y <- log(i_c)
+        ## Guo (2011): weights y^2 compensate the noise amplification of log(y).
+        w <- (i_c / max(i_c))^2
+        s0 <- sum(w)
+        s1 <- sum(w * x)
+        s2 <- sum(w * x^2)
+        s3 <- sum(w * x^3)
+        s4 <- sum(w * x^4)
+        t0 <- sum(w * y)
+        t1 <- sum(w * x * y)
+        t2 <- sum(w * x^2 * y)
+
+        m00 <- s2 * s4 - s3^2
+        m01 <- s1 * s4 - s2 * s3
+        m02 <- s1 * s3 - s2^2
+        det_a <- s0 * m00 - s1 * m01 + s2 * m02
+        ## x is scaled to [-1, 1] and w to (0, 1] with w >= 0.05^2 on the core,
+        ## so det(A) of the 3x3 normal matrix is far above 1e-12 for distinct
+        ## m/z; the threshold only rejects coincident m/z values.
+        if (is.finite(det_a) && abs(det_a) > 1e-12) {
+          k1 <- t1 * s4 - t2 * s3
+          k2 <- s1 * t2 - s2 * t1
+          c0 <- (t0 * m00 - s1 * k1 + s2 * (t1 * s3 - t2 * s2)) / det_a
+          c1 <- (s0 * k1 - t0 * m01 + s2 * k2) / det_a
+          c2 <- (s0 * (s2 * t2 - s3 * t1) - s1 * k2 + t0 * m02) / det_a
+          if (is.finite(c2) && c2 < 0) {
+            delta <- -c1 / (2 * c2) * h
+            mz_est <- m0 + delta
+            if (is.finite(mz_est) && mz_est >= min(m_c) && mz_est <= max(m_c)) {
+              amp_est <- exp(c0 - c1^2 / (4 * c2))
+              apex_est <- amp_est + base_applied
+              sigma_est <- sqrt(-1 / (2 * c2)) * h
+              area_est <- amp_est * sigma_est * sqrt(2 * pi)
+              return(list(
+                mz = mz_est,
+                amp = amp_est,
+                apex = apex_est,
+                sigma = sigma_est,
+                area = area_est,
+                valid = TRUE
+              ))
+            }
+          }
+        }
+      }
+    }
+  }
+  list(
+    mz = fallback_mz,
+    amp = fallback_amp,
+    apex = fallback_amp + base_applied,
+    sigma = 0,
+    area = .trapezoid_area(mz, ints_adj, baseline_subtract = FALSE),
+    valid = FALSE
+  )
+}
+
+#' @noRd
+.trapezoid_area <- function(mz, ints, baseline_subtract = FALSE) {
+  n <- length(mz)
+  if (n == 0L) {
+    return(0)
+  }
+  if (n == 1L) {
+    return(max(0, ints[1L]))
+  }
+  ints_adj <- .subtract_baseline(ints, baseline_subtract)$ints
+  ord <- order(mz)
+  m_s <- mz[ord]
+  i_s <- pmax(0, ints_adj[ord])
+  area <- sum(0.5 * (i_s[-n] + i_s[-1L]) * diff(m_s))
+  if (area <= 0 && any(i_s > 0)) max(i_s) else area
+}
+
+#' @noRd
+.deconvolve_subpeaks <- function(
+  segs,
+  mz_raw,
+  int_raw,
+  exponent = 3,
+  baseline_subtract = FALSE,
+  mzFun = base::mean
+) {
+  k_n <- length(segs)
+  fits <- lapply(segs, function(idx) {
+    .fit_gaussian_peak(
+      mz_raw[idx],
+      int_raw[idx],
+      exponent = exponent,
+      baseline_subtract = baseline_subtract,
+      mzFun = mzFun
+    )
+  })
+  if (k_n < 2L) {
+    for (k in seq_len(k_n)) {
+      fits[[k]]$ints_corr <- int_raw[segs[[k]]]
+    }
+    return(fits)
+  }
+  all_grp <- unlist(segs, use.names = FALSE)
+  mu0 <- vapply(fits, `[[`, numeric(1), "mz")
+  amp0 <- vapply(fits, `[[`, numeric(1), "amp")
+  sigmas <- vapply(fits, `[[`, numeric(1), "sigma")
+  ## Only a valid log-quadratic fit defines a Gaussian tail; a sub-peak without
+  ## one has no width estimate and subtracts nothing from its neighbors.
+  has_tail <- vapply(fits, `[[`, logical(1), "valid")
+  for (iter in 1:2) {
+    for (k in seq_len(k_n)) {
+      idx <- segs[[k]]
+      ext_idx <- sort(unique(c(
+        max(min(all_grp), min(idx) - 1L),
+        idx,
+        min(max(all_grp), max(idx) + 1L)
+      )))
+      m_sub <- mz_raw[ext_idx]
+      i_corr <- int_raw[ext_idx]
+      for (j in setdiff(which(has_tail), k)) {
+        tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
+        i_corr <- pmax(0, i_corr - tail_j)
+      }
+      fit_k <- .fit_gaussian_peak(
+        m_sub,
+        i_corr,
+        exponent = exponent,
+        baseline_subtract = baseline_subtract,
+        mzFun = mzFun
+      )
+      fit_k$ints_corr <- i_corr[match(idx, ext_idx)]
+      mu0[k] <- fit_k$mz
+      amp0[k] <- fit_k$amp
+      sigmas[k] <- fit_k$sigma
+      has_tail[k] <- fit_k$valid
+      fits[[k]] <- fit_k
+    }
+  }
+  fits
+}
+
+#' @noRd
+.group_mz_domain <- function(
+  mz_raw,
+  tolerance = 0,
+  ppm = 20,
+  timeDomain = FALSE,
+  domain_scaling = "legacy",
+  mz_ref = 100
+) {
+  n <- length(mz_raw)
+  if (n == 0L) {
+    return(integer(0))
+  }
+  if (n == 1L) {
+    return(1L)
+  }
+  domain_scaling <- match.arg(
+    domain_scaling,
+    c("legacy", "linear", "tof", "orbitrap", "fticr")
+  )
+  if (domain_scaling == "legacy") {
+    mz_vals <- if (timeDomain) sqrt(mz_raw) else mz_raw
+    mz_base <- if (timeDomain) min(mz_vals) else 1
+    return(MsCoreUtils::group(
+      x = mz_vals,
+      tolerance = tolerance / mz_base,
+      ppm = ppm
+    ))
+  }
+  alpha <- switch(
+    domain_scaling,
+    linear = 0,
+    tof = 0.5,
+    orbitrap = 1.5,
+    fticr = 2.0
+  )
+  ## Same rule as MsCoreUtils::group(), evaluated at the left point m of each
+  ## gap: a new group starts when
+  ## diff(mz) >= tolerance * (m / mz_ref)^alpha + sqrt(eps) + ppm * m / 1e6.
+  ## For alpha = 0 this reproduces MsCoreUtils::group() bit for bit.
+  m_left <- mz_raw[-n]
+  tol_local <- tolerance *
+    (m_left / mz_ref)^alpha +
+    sqrt(.Machine$double.eps) +
+    m_left * ppm / 1e6
+  cumsum(c(1L, diff(mz_raw) >= tol_local))
+}

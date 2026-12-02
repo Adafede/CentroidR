@@ -83,7 +83,7 @@ expect_true(is.na(meta_out[[1]][, "adduct"]))
 expect_equal(meta_out[[2]][, "charge"], 2)
 expect_equal(meta_out[[2]][, "adduct"], "K+")
 
-suppressWarnings(.onLoad(tempdir(), "CentroidR"))
+expect_silent(.onLoad(tempdir(), "CentroidR"))
 
 tmp_in <- tempfile(pattern = "profile_", fileext = ".mzML")
 writeLines("dummy", tmp_in)

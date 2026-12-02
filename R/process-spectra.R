@@ -30,7 +30,13 @@
     orig_subset <- original[order_map[empty_indices]]
     processed@backend@peaksData[empty_indices] <- lapply(
       Spectra::peaksData(orig_subset),
-      function(pk) pk[which(pk[, "intensity"] > 0), , drop = FALSE]
+      function(pk) {
+        pk[
+          which(is.finite(pk[, "intensity"]) & pk[, "intensity"] > 0),
+          ,
+          drop = FALSE
+        ]
+      }
     )
     centroided[empty_indices] <- Spectra::centroided(orig_subset)
   }

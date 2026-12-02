@@ -74,19 +74,28 @@ print_cli_help <- function() {
 }
 
 .parse_cli_int <- function(key, val) {
-  out <- if (grepl("^[+-]?[0-9]+$", val)) {
-    suppressWarnings(as.integer(val))
-  } else {
-    NA_integer_
-  }
-  if (is.na(out)) {
+  if (!grepl("^[+-]?[0-9]+$", val)) {
     stop("Invalid integer value for --", key, ": ", val, call. = FALSE)
   }
-  out
+  num <- as.numeric(val)
+  if (!is.finite(num) || abs(num) > .Machine$integer.max) {
+    stop("Invalid integer value for --", key, ": ", val, call. = FALSE)
+  }
+  as.integer(num)
 }
 
 .parse_cli_num <- function(key, val) {
-  out <- suppressWarnings(as.numeric(val))
+  trimmed <- trimws(val)
+  if (
+    !grepl(
+      "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$",
+      trimmed,
+      perl = TRUE
+    )
+  ) {
+    stop("Invalid numeric value for --", key, ": ", val, call. = FALSE)
+  }
+  out <- as.numeric(trimmed)
   if (!is.finite(out)) {
     stop("Invalid numeric value for --", key, ": ", val, call. = FALSE)
   }
@@ -202,16 +211,17 @@ centroid_one_file_cli <- function(file, opt) {
 }
 
 run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
-  opt <- tryCatch(
-    parse_cli_args(args),
+  parsed <- tryCatch(
+    list(ok = TRUE, opt = parse_cli_args(args)),
     error = function(e) {
       message("Error: ", conditionMessage(e))
-      NULL
+      list(ok = FALSE, opt = list())
     }
   )
-  if (is.null(opt)) {
+  if (!parsed$ok) {
     return(2L)
   }
+  opt <- parsed$opt
   if (isTRUE(opt$help)) {
     print_cli_help()
     return(0L)

@@ -207,13 +207,11 @@ dir.create(rename_outd)
 blocked_outf <- file.path(rename_outd, "blocked.mzML")
 dir.create(blocked_outf)
 expect_error(
-  suppressWarnings(
-    run_process_spectra_batches(
-      spectra = make_spectra(1),
-      outf = blocked_outf,
-      outd = rename_outd,
-      batch_size = 2L
-    )
+  run_process_spectra_batches(
+    spectra = make_spectra(1),
+    outf = blocked_outf,
+    outd = rename_outd,
+    batch_size = 2L
   ),
   pattern = "Failed to move exported file"
 )

@@ -38,9 +38,6 @@ Imports:
 Suggests:
     tinytest (>= 1.4.3)
 ByteCompile: TRUE
-Collate:
-    'CentroidR-package.R'
-    'centroid_one_file.R'
 Config/roxygen2/markdown: TRUE
 Config/roxygen2/version: 8.1.1
 Encoding: UTF-8

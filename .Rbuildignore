@@ -1,3 +1,4 @@
+(^|/)\.DS_Store$
 ^.*\.Rproj$
 ^.*\.iml$
 ^.*\.log$
@@ -18,7 +19,6 @@
 ^[.]kb/
 ^[.]mcp[.]json$
 ^[.]obsidian[.]md$
-^\.DS_Store$
 ^\.Rdata$
 ^\.Rhistory$
 ^\.Rproj\.user$

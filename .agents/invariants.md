@@ -29,16 +29,25 @@ Do not violate these invariants when modifying `CentroidR`.
   `.subtract_baseline()`, finds local maxima with half-window `hws`, and splits
   at the valley minimizing `valley / min(left_barrier, right_barrier)` when that
   ratio is `<= valley_ratio`. The `min_datapoints` gate (points with `ints > 0`)
-  lives in the gated `intensityFun` built by `.process_spectra_batches()`, not
-  in the splitter.
+  lives in the gated `intensityFun` built by `.process_spectra_batches()`,
+  evaluated vectorized for `base::max`/`base::sum` in `.eval_intensity_gate()`,
+  and enforced uniformly on all-singleton spectra by `.combine_singletons()`.
 - **Tails only from valid fits**: `.deconvolve_subpeaks()` subtracts a
   sub-peak's Gaussian tail only while its `.fit_gaussian_peak()` result has
   `valid = TRUE`. Invalid fits report `sigma = 0`, `amp = max(0, ints_adj)`.
-- **Grouping parity**: `.group_mz_domain(domain_scaling = "linear")` must equal
+- **Grouping parity and default scaling**: `domain_scaling` defaults to `"tof"`
+  (`mz_ref = 100`) in `centroid_one_file()`, `.default_centroid_cfg()`,
+  `.group_mz_domain()`, `.peaks_combine()`, and `inst/scripts/centroiding.R`.
+  `.group_mz_domain(domain_scaling = "linear")` must equal
   `MsCoreUtils::group()` on raw m/z (left point, `>=`, same summation order).
-- **Valid `min_datapoints_*` and `valley_hws`**: Both must be integerish scalars
-  `>= 1L` (fractions such as `1.5` must raise an error, never truncate
-  silently).
+- **Valid `min_datapoints_*`, `valley_hws`, and `batch_size`**: All must be
+  integerish scalars `>= 1L` (fractions such as `1.5` must raise an error, never
+  truncate silently).
+- **Diagnostic warning on area-mode singletons**: When `intensity_method` is
+  `"gaussian_area"` or `"trapezoid"` and `min_datapoints_ms1 == 1L` or
+  `min_datapoints_ms2 == 1L`, `centroid_one_file()` emits a `.log_warn()`
+  diagnostic noting that isolated singletons report heights rather than
+  integrated areas.
 
 ## Spectra, I/O, and XML (`R/centroid_one_file.R`, `R/process-spectra.R`, `R/xml-mzml.R`)
 
@@ -61,19 +70,23 @@ Do not violate these invariants when modifying `CentroidR`.
   (`spectra$.CentroidR_idx`) and original `centroided` value. Only centroided
   MS1/MS2 scans receive `centroided = TRUE` in `.process_spectra_batches()`.
 - **Batch temp isolation & single-batch fast path**:
-  `.process_spectra_batches()` writes per-batch temp files inside
-  `tempfile("tmp_", tmpdir = outd)` with
-  `on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)`. Single-batch
-  (`n_batches == 1L`) exports write once directly to a sibling temp file of
-  `outf` rather than re-reading and re-exporting.
-- **Run id, index, and streaming**: `.fix_xml()` converts `basename(file_path)`
-  to an NCName with `.run_id()` for `<run id="...">`, shifts every indexedmzML
-  `<offset>` and `<indexListOffset>` by the byte-length change of the run id,
-  rewrites the SHA-1 `<fileChecksum>` with `.write_file_checksum()`, streams in
-  `65536`-line chunks in binary mode (`"rb"`/`"wb"`) preserving the input file's
-  EOL (`"\n"` vs `"\r\n"`) so byte offsets and `<fileChecksum>` stay exact on
-  Windows and Unix, and swaps the file via `.replace_file()` checking
-  `file.rename()`.
+  `.process_spectra_batches()` slices scans using `cfg$batch_size` (default
+  `4096L`), writes per-batch temp files inside `tempfile("tmp_", tmpdir = outd)`
+  with `on.exit(unlink(tmp_dir, recursive = TRUE), add = TRUE)`. Single-batch
+  (`n_batches == 1L`) exports avoid re-reading and re-exporting.
+- **Atomic XML rewrite order, index recomputation, and streaming**:
+  `.process_spectra_batches()` runs
+  `.fix_xml(tmp_outf, run_id_name = basename(outf))` on the sibling temporary
+  file *before* `.replace_file(tmp_outf, outf)` moves it to the final target
+  path, so an XML error never leaves an unfixed output file. `.fix_xml()`
+  converts `basename(outf)` to an NCName with `.run_id()` for `<run id="...">`,
+  normalizes `nan`/`-nan`/`inf`/`-inf` to valid `xs:double` literals, shifts
+  every indexedmzML `<offset>` and `<indexListOffset>` by the run id byte delta
+  (calling `.recompute_index_offsets()` if length-changing `-nan` literals
+  occurred), rewrites the SHA-1 `<fileChecksum>` with `.write_file_checksum()`,
+  streams in `65536`-line chunks in binary mode (`"rb"`/`"wb"`) preserving the
+  input file's EOL (`"\n"` vs `"\r\n"`), and swaps atomically via
+  `.replace_file()`.
 
 ## Logging and Package Hooks
 
@@ -94,7 +107,9 @@ Do not violate these invariants when modifying `CentroidR`.
   `if (sys.nframe() == 0L)` so `tinytest` can `source()` and unit-test
   `parse_cli_args()` and `run_cli()`.
 - **Exit statuses and strict parsing**:
-  - `0L`: `--help` or successful processing.
+  - `0L`: `--help` or successful processing (with `--workers` parallelizing
+    `--directory` runs via `BiocParallel::SnowParam()` and `--batch-size`
+    forwarded to `centroid_one_file()`).
   - `1L`: missing file, missing/empty directory, or `centroid_one_file()`
     returning `FALSE`/erroring.
   - `2L`: invalid flags, missing flag value, mutually exclusive

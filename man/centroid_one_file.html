@@ -71,6 +71,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-search/fuse.min.js"></script>
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
+<link href="../vignettes/articles/centroiding-guide.html" rel="prev">
 <link href="../man/figures/logo.svg" rel="icon" type="image/svg+xml">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -144,7 +145,7 @@ window.Quarto = {
 
 </head>
 
-<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -164,6 +165,10 @@ window.Quarto = {
 </button>
           <div class="collapse navbar-collapse" id="navbarCollapse">
             <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="../vignettes/articles/centroiding-guide.html" aria-current="page"> 
+<span class="menu-text">Guide</span></a>
+  </li>  
   <li class="nav-item">
     <a class="nav-link" href="../NEWS.html"> 
 <span class="menu-text">News</span></a>
@@ -190,10 +195,53 @@ window.Quarto = {
             <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../man/centroid_one_file.html">Reference</a></li><li class="breadcrumb-item"><a href="../man/centroid_one_file.html">centroid_one_file</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
 </header>
 <!-- content -->
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../vignettes/articles/centroiding-guide.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Centroiding Guide</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Reference</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../man/centroid_one_file.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">centroid_one_file</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
         <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
@@ -216,7 +264,7 @@ window.Quarto = {
 </nav>
     </div>
 <!-- main -->
-<main class="content" id="quarto-document-content" tabindex="-1"><header id="title-block-header" class="quarto-title-block"></header>
+<main class="content" id="quarto-document-content" tabindex="-1"><header id="title-block-header" class="quarto-title-block"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../man/centroid_one_file.html">Reference</a></li><li class="breadcrumb-item"><a href="../man/centroid_one_file.html">centroid_one_file</a></li></ol></nav></header>
 
 
 
@@ -252,8 +300,9 @@ window.Quarto = {
   valley_ratio = 0.2,
   valley_hws = 2L,
   baseline_subtract = FALSE,
-  domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
-  mz_ref = 100
+  domain_scaling = c("tof", "orbitrap", "fticr", "linear", "legacy"),
+  mz_ref = 100,
+  batch_size = 4096L
 )
 </code></pre>
 </section>
@@ -377,7 +426,7 @@ logical(1). If <code>TRUE</code>, the m/z of a group is estimated with <code>cen
 <code id="time_domain">time_domain</code>
 </td>
 <td>
-logical(1). Only for <code>domain_scaling = “legacy”</code>: if <code>TRUE</code>, adjacent points are grouped on <span class="math inline">\(\sqrt{m/z}\)</span> instead of m/z (see Details). Ignored for the other <code>domain_scaling</code> values. Default: TRUE.
+logical(1). Only for <code>domain_scaling = “legacy”</code>: if <code>TRUE</code>, adjacent points are grouped on <span class="math inline">\(\sqrt{m/z}\)</span> instead of m/z (see Details). Ignored for all other <code>domain_scaling</code> values, including the default <code>“tof”</code>. Default: TRUE.
 </td>
 </tr>
 <tr>
@@ -401,7 +450,7 @@ character(1). m/z estimator when <code>mz_weighted = TRUE</code>: <code>“weigh
 <code id="intensity_method">intensity_method</code>
 </td>
 <td>
-character(1). Peak abundance estimator: <code>“func”</code> (<code style="white-space: pre;">int_fun_ms*</code>, default), <code>“gaussian_apex”</code> (fitted apex height <span class="math inline">\(A = \exp(c_0 - c_1^2 / 4 c_2)\)</span> plus subtracted baseline; observed maximum without a valid fit), <code>“gaussian_area”</code> (<code class="reqn">A </code>, intensity times m/z; trapezoidal area without a valid fit), or <code>“trapezoid”</code> (trapezoidal integral over m/z, intensity times m/z). Groups of a single point, and spectra in which no two points are grouped, report heights for every method.
+character(1). Peak abundance estimator: <code>“func”</code> (<code style="white-space: pre;">int_fun_ms*</code>, default), <code>“gaussian_apex”</code> (fitted apex height <span class="math inline">\(A = \exp(c_0 - c_1^2 / 4 c_2)\)</span> plus subtracted baseline; observed maximum without a valid fit), <code>“gaussian_area”</code> (<code class="reqn">A </code>, intensity times m/z; trapezoidal area without a valid fit), or <code>“trapezoid”</code> (trapezoidal integral over m/z, intensity times m/z). Groups of a single point, and spectra in which no two points are grouped, report heights for every method; when <code>min_datapoints_ms1 == 1L</code> or <code>min_datapoints_ms2 == 1L</code> with an area mode, <code>centroid_one_file()</code> logs a <code>WARN</code> diagnostic noting that singletons report height rather than area.
 </td>
 </tr>
 <tr>
@@ -446,7 +495,7 @@ logical(1). If <code>TRUE</code>, the smaller of the two edge intensities of a g
 <code id="domain_scaling">domain_scaling</code>
 </td>
 <td>
-character(1). Grouping tolerance model. A new group starts where adjacent profile points at <span class="math inline">\(m &lt; m'\)</span> satisfy <span class="math inline">\(m' - m \ge \delta(m)\)</span>: <code>“linear”</code>: <span class="math inline">\(\delta = t + 10^{-6} p\,m\)</span> (identical to <code>MsCoreUtils::group()</code> on m/z); <code>“tof”</code>, <code>“orbitrap”</code>, <code>“fticr”</code>: <code class="reqn">= t (m / m_{ref})^+ 10^{-6} p,m</code> with <span class="math inline">\(\alpha = 1/2, 3/2, 2\)</span> (constant sampling interval in flight time, <span class="math inline">\(m \propto t^2\)</span>; in Orbitrap frequency, <span class="math inline">\(m \propto f^{-2}\)</span>; in cyclotron frequency, <span class="math inline">\(m \propto f^{-1}\)</span>); <code>“legacy”</code> (default): <code>MsCoreUtils::group()</code> on <span class="math inline">\(\sqrt{m}\)</span> with absolute tolerance <span class="math inline">\(t / \sqrt{m_{min}}\)</span> if <code>time_domain = TRUE</code>, else <code>“linear”</code>. <span class="math inline">\(t\)</span> is <code style="white-space: pre;">mz_tol_da_ms<em></em></code><em>, <span class="math inline">\(p\)</span> is <code style="white-space: pre;">mz_tol_ppm_ms</code></em>, <span class="math inline">\(m_{ref}\)</span> is <code>mz_ref</code>, <span class="math inline">\(m_{min}\)</span> is the lowest m/z of the spectrum.
+character(1). Grouping tolerance model. A new group starts where adjacent profile points at <span class="math inline">\(m &lt; m'\)</span> satisfy <span class="math inline">\(m' - m \ge \delta(m)\)</span>: <code>“tof”</code> (default), <code>“orbitrap”</code>, <code>“fticr”</code>: <span class="math inline">\(\delta = t (m / m_{ref})^\alpha + 10^{-6} p\,m\)</span> with <span class="math inline">\(\alpha = 1/2, 3/2, 2\)</span> (constant sampling interval in flight time, <span class="math inline">\(m \propto t^2\)</span>; in Orbitrap frequency, <span class="math inline">\(m \propto f^{-2}\)</span>; in cyclotron frequency, <span class="math inline">\(m \propto f^{-1}\)</span>); <code>“linear”</code>: <span class="math inline">\(\delta = t + 10^{-6} p\,m\)</span> (identical to <code>MsCoreUtils::group()</code> on m/z); <code>“legacy”</code>: <code>MsCoreUtils::group()</code> on <span class="math inline">\(\sqrt{m}\)</span> with absolute tolerance <span class="math inline">\(t / \sqrt{m_{min}}\)</span> if <code>time_domain = TRUE</code>, else <code>“linear”</code>. <span class="math inline">\(t\)</span> is <code style="white-space: pre;">mz_tol_da_ms<em></em></code><em>, <span class="math inline">\(p\)</span> is <code style="white-space: pre;">mz_tol_ppm_ms</code></em>, <span class="math inline">\(m_{ref}\)</span> is <code>mz_ref</code>, <span class="math inline">\(m_{min}\)</span> is the lowest m/z of the spectrum.
 </td>
 </tr>
 <tr>
@@ -457,14 +506,40 @@ character(1). Grouping tolerance model. A new group starts where adjacent profil
 numeric(1), &gt; 0. Reference m/z at which <code style="white-space: pre;">mz_tol_da_*</code> applies unscaled for <code>domain_scaling</code> <code>“tof”</code>, <code>“orbitrap”</code>, or <code>“fticr”</code>. Default: 100.
 </td>
 </tr>
+<tr>
+<td style="white-space: collapse; font-family: monospace; vertical-align: top">
+<code id="batch_size">batch_size</code>
+</td>
+<td>
+integer(1). Maximum number of spectra processed per memory batch. Must be at least 1. Default: 4096L.
+</td>
+</tr>
 </tbody></table>
 </section>
 <section id="details" class="level3">
 <h3 class="anchored" data-anchor-id="details">Details</h3>
 <p>MS1 and MS2 spectra are processed separately with their own tolerances so the two levels can be tuned independently. Spectra of any other <code>msLevel</code> (such as MS3+) are preserved unmodified with their original <code>centroided</code> flag, and all spectra retain their original chronological scan acquisition order in the exported <code>mzML</code>.</p>
 <p>Within a spectrum, adjacent profile points are grouped by the tolerance model of <code>domain_scaling</code>. Each group is then split recursively at valleys (<code>valley_ratio</code>, <code>valley_hws</code>, <code>baseline_subtract</code>), and each resulting peak is reduced to one m/z (<code>mz_weighted</code>, <code>centroid_method</code>) and one intensity (<code>intensity_method</code>), optionally after tail subtraction (<code>deconvolve</code>).</p>
-<p>With the default <code>domain_scaling = “legacy”</code> and <code>time_domain = TRUE</code>, the tolerance is applied to <span class="math inline">\(\sqrt{m}\)</span>. Since <span class="math inline">\(d\sqrt{m} = dm / (2\sqrt{m})\)</span>, the effective m/z tolerance is <span class="math inline">\(\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m\)</span>: twice the nominal values at <span class="math inline">\(m_{min}\)</span>, and dependent on the lowest m/z of each spectrum. With the defaults (<span class="math inline">\(t = 0.0025\)</span>, <span class="math inline">\(p = 5\)</span>) this is 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.</p>
-<p>A group is reduced only when it holds at least <code style="white-space: pre;">min_datapoints_ms*</code> points of intensity &gt; 0; otherwise it is dropped. Spectra left without any peak are restored from the input (points with intensity &gt; 0), so no spectrum is lost, and keep their input <code>centroided</code> flag; all other MS1 and MS2 spectra are flagged <code>centroided = TRUE</code>.</p>
+<p>Recommended analyzer presets for <code>domain_scaling</code> and <code>mz_ref</code> (with <code style="white-space: pre;">mz_tol_da_*</code> tuned to the instrument’s profile point spacing at <code>mz_ref</code>):</p>
+<ul>
+<li>
+<p><strong>TOF</strong> (default): <code>domain_scaling = “tof”</code>, <code>mz_ref = 100</code></p>
+</li>
+<li>
+<p><strong>Orbitrap</strong>: <code>domain_scaling = “orbitrap”</code>, <code>mz_ref = 200</code></p>
+</li>
+<li>
+<p><strong>FT-ICR</strong>: <code>domain_scaling = “fticr”</code>, <code>mz_ref = 400</code></p>
+</li>
+<li>
+<p><strong>Constant m/z spacing</strong>: <code>domain_scaling = “linear”</code></p>
+</li>
+<li>
+<p><strong>Backward compatibility (0.0.0.9004)</strong>: <code>domain_scaling = “legacy”</code></p>
+</li>
+</ul>
+<p>With <code>domain_scaling = “legacy”</code> and <code>time_domain = TRUE</code>, the tolerance is applied to <span class="math inline">\(\sqrt{m}\)</span>. Since <span class="math inline">\(d\sqrt{m} = dm / (2\sqrt{m})\)</span>, the effective m/z tolerance is <span class="math inline">\(\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m\)</span>: twice the nominal values at <span class="math inline">\(m_{min}\)</span>, and dependent on the lowest m/z of each spectrum. With <code>t = 0.0025</code> and <code>p = 5</code> this is 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.</p>
+<p>A group is reduced only when it holds at least <code style="white-space: pre;">min_datapoints_ms<em></em></code><em> points of intensity &gt; 0; otherwise it is dropped. This minimum-point threshold applies uniformly to isolated single-point groups as well as multi-point groups (with a fast pass-through when <code style="white-space: pre;">min_datapoints_ms</code></em><code style="white-space: pre;"> == 1L</code> and <code>intensity_method = “func”</code>). Spectra left without any peak are restored from the input (points with intensity &gt; 0), so no spectrum is lost, and keep their input <code>centroided</code> flag; all other MS1 and MS2 spectra are flagged <code>centroided = TRUE</code>.</p>
 <p>The output path is <code>sub(pattern, replacement, file)</code>.</p>
 <p>The exported file is an indexedmzML whose <code style="white-space: pre;">&lt;run id&gt;</code> is the output file name (characters not allowed in an XML NCName replaced by <code style="white-space: pre;">_</code>), with byte offsets and SHA-1 <code style="white-space: pre;">&lt;fileChecksum&gt;</code> recomputed after the rename.</p>
 </section>
@@ -991,6 +1066,15 @@ numeric(1), &gt; 0. Reference m/z at which <code style="white-space: pre;">mz_to
   <script type="application/javascript">
   window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
   </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../vignettes/articles/centroiding-guide.html" class="pagination-link" aria-label="Centroiding Guide">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Centroiding Guide</span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+  </div>
+</nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

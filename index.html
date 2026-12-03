@@ -90,6 +90,7 @@ div.csl-indent {
 <script src="site_libs/quarto-search/fuse.min.js"></script>
 <script src="site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="./">
+<link href="./vignettes/articles/centroiding-guide.html" rel="next">
 <link href="./man/figures/logo.svg" rel="icon" type="image/svg+xml">
 <script src="site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -134,7 +135,7 @@ div.csl-indent {
 
 </head>
 
-<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -154,6 +155,10 @@ div.csl-indent {
 </button>
           <div class="collapse navbar-collapse" id="navbarCollapse">
             <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link active" href="./vignettes/articles/centroiding-guide.html" aria-current="page"> 
+<span class="menu-text">Guide</span></a>
+  </li>  
   <li class="nav-item">
     <a class="nav-link" href="./NEWS.html"> 
 <span class="menu-text">News</span></a>
@@ -180,10 +185,53 @@ div.csl-indent {
             <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./index.html">Home</a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
 </header>
 <!-- content -->
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./vignettes/articles/centroiding-guide.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Centroiding Guide</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="false">
+ <span class="menu-text" id="quarto-sidebar-section-1-label">Reference</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </div>
+      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 ">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./man/centroid_one_file.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">centroid_one_file</span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
         <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
@@ -197,6 +245,7 @@ div.csl-indent {
   <li><a href="#use" id="toc-use" class="nav-link" data-scroll-target="#use">Use</a>
   <ul class="collapse">
   <li><a href="#single-file" id="toc-single-file" class="nav-link" data-scroll-target="#single-file">Single file</a></li>
+  <li><a href="#analyzer-presets" id="toc-analyzer-presets" class="nav-link" data-scroll-target="#analyzer-presets">Analyzer presets</a></li>
   <li><a href="#multiple-files" id="toc-multiple-files" class="nav-link" data-scroll-target="#multiple-files">Multiple files</a></li>
   <li><a href="#docker" id="toc-docker" class="nav-link" data-scroll-target="#docker">Docker</a></li>
   </ul></li>
@@ -251,7 +300,7 @@ div.csl-indent {
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"/profile/"</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"/profile_centroided/"</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>For Gaussian m/z centroiding, continuous apex interpolation, multiplet tail subtraction, baseline subtraction, and TOF domain scaling:</p>
+<p>For Gaussian m/z centroiding, continuous apex interpolation, multiplet tail subtraction, and edge-baseline subtraction (using the default <code>"tof"</code> scaling):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"path_to_your/profile/spectra.mzML"</span>,</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"/profile/"</span>,</span>
@@ -259,9 +308,19 @@ div.csl-indent {
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">centroid_method =</span> <span class="st">"gaussian"</span>,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity_method =</span> <span class="st">"gaussian_apex"</span>,</span>
 <span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">deconvolve =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline_subtract =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">domain_scaling =</span> <span class="st">"tof"</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline_subtract =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="analyzer-presets" class="level3">
+<h3 class="anchored" data-anchor-id="analyzer-presets">Analyzer presets</h3>
+<p><code>domain_scaling</code> defaults to <code>"tof"</code> (<code>mz_ref = 100</code>). Recommended presets when <code>mz_tol_da_*</code> matches the profile point spacing at <code>mz_ref</code>:</p>
+<ul>
+<li><strong>TOF</strong> (default): <code>domain_scaling = "tof"</code>, <code>mz_ref = 100</code></li>
+<li><strong>Orbitrap</strong>: <code>domain_scaling = "orbitrap"</code>, <code>mz_ref = 200</code></li>
+<li><strong>FT-ICR</strong>: <code>domain_scaling = "fticr"</code>, <code>mz_ref = 400</code></li>
+<li><strong>Constant m/z spacing</strong>: <code>domain_scaling = "linear"</code></li>
+<li><strong>Backward compatibility (0.0.0.9004)</strong>: <code>domain_scaling = "legacy"</code></li>
+</ul>
 <p>From the command line:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--file</span> <span class="st">"path_to_your/profile/spectra.mzML"</span> <span class="dt">\</span></span>
@@ -313,7 +372,7 @@ div.csl-indent {
 <ul>
 <li><strong>Format</strong>: Only <code>mzML</code> input and output via <code>Spectra::MsBackendMzR()</code> are supported. Vendor raw files must be converted to profile <code>mzML</code> beforehand.</li>
 <li><strong>MS levels</strong>: MS1 and MS2 scans are centroided with independent parameters; MS3+ or missing-level scans are preserved unmodified in original chronological order.</li>
-<li><strong>Parallelism</strong>: Processing within a single file runs serially (<code>BiocParallel::SerialParam()</code>) in batches of up to 4096 spectra; parallelize across files at the caller level if needed.</li>
+<li><strong>Parallelism</strong>: Processing within a single file runs serially (<code>BiocParallel::SerialParam()</code>) in configurable batches (<code>batch_size = 4096L</code> by default); <code>--directory</code> runs in <code>inst/scripts/centroiding.R</code> can parallelize across files with <code>--workers</code>.</li>
 <li><strong>Output handling</strong>: Output paths that resolve to the input file itself are refused (<code>FALSE</code>) to prevent in-place overwrite, while already-existing output files are skipped (<code>TRUE</code>).</li>
 </ul>
 </section>
@@ -943,6 +1002,15 @@ Xie, Yihui, Christophe Dervieux, and Emily Riederer. 2020. <em>R Markdown Cookbo
   <script type="application/javascript">
   window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
   </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./vignettes/articles/centroiding-guide.html" class="pagination-link" aria-label="Centroiding Guide">
+        <span class="nav-page-text">Centroiding Guide</span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">

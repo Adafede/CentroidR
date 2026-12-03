@@ -15,6 +15,8 @@ website:
     logo-alt: CentroidR logo
     search: true
     left:
+      - text: Guide
+        file: vignettes/articles/centroiding-guide.qmd
       - text: News
         file: $ALTDOC_NEWS
       - text: License
@@ -25,6 +27,14 @@ website:
       - icon: github
         href: $ALTDOC_PACKAGE_URL_GITHUB
         aria-label: $ALTDOC_PACKAGE_NAME GitHub
+  sidebar:
+    collapse-level: 1
+    contents:
+      - text: Home
+        file: index.md
+      - text: Centroiding Guide
+        file: vignettes/articles/centroiding-guide.qmd
+      - section: $ALTDOC_MAN_BLOCK
   page-footer: |
     <div style="display: flex; justify-content: center;">
     <a href="https://www.simpleanalytics.com?utm_source=adafede.github.io&utm_content=badge" referrerpolicy="origin" target="_blank" rel="noopener noreferrer">

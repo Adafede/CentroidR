@@ -346,7 +346,7 @@
   valley_ratio = 0.2,
   valley_hws = 2L,
   baseline_subtract = FALSE,
-  domain_scaling = "legacy",
+  domain_scaling = "tof",
   mz_ref = 100,
   ...
 ) {

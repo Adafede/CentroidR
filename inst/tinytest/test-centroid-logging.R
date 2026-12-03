@@ -149,7 +149,9 @@ expect_true(logged(run$log, "m/z tolerance (ppm, MS2) : 5"))
 expect_true(logged(run$log, "m/z weighted : TRUE"))
 expect_true(logged(run$log, "Time domain : TRUE"))
 expect_true(logged(run$log, "Intensity exponent : 3"))
+expect_true(logged(run$log, "Domain scaling : tof"))
 expect_true(logged(run$log, "Batch size : 4096"))
+expect_false(any(grepl("^WARN ", run$log)))
 
 ## The aggregation functions are recorded too.
 expect_true(logged(run$log, "m/z function (MS1)"))
@@ -195,6 +197,41 @@ expect_true(logged(run$log, "Successfully centroided: "))
 
 cleanup(run)
 cleanup(custom)
+
+## Area intensity modes emit a WARN diagnostic when min_datapoints == 1L
+warn_ms2 <- run_and_read_log(
+  "warn_ms2",
+  intensity_method = "gaussian_area"
+)
+expect_true(warn_ms2$value)
+warn_ms2_lines <- warn_ms2$log[grepl("^WARN ", warn_ms2$log)]
+expect_equal(length(warn_ms2_lines), 1L)
+expect_true(grepl("gaussian_area", warn_ms2_lines, fixed = TRUE))
+expect_true(grepl("(MS2)", warn_ms2_lines, fixed = TRUE))
+cleanup(warn_ms2)
+
+warn_both <- run_and_read_log(
+  "warn_both",
+  intensity_method = "trapezoid",
+  min_datapoints_ms1 = 1L,
+  min_datapoints_ms2 = 1L
+)
+expect_true(warn_both$value)
+warn_both_lines <- warn_both$log[grepl("^WARN ", warn_both$log)]
+expect_equal(length(warn_both_lines), 1L)
+expect_true(grepl("trapezoid", warn_both_lines, fixed = TRUE))
+expect_true(grepl("(MS1, MS2)", warn_both_lines, fixed = TRUE))
+cleanup(warn_both)
+
+nowarn_area <- run_and_read_log(
+  "nowarn_area",
+  intensity_method = "gaussian_area",
+  min_datapoints_ms1 = 3L,
+  min_datapoints_ms2 = 3L
+)
+expect_true(nowarn_area$value)
+expect_false(any(grepl("^WARN ", nowarn_area$log)))
+cleanup(nowarn_area)
 
 ## Multi-batch runs log "Concatenating all processed batches"
 two_dir <- tempfile("logtwobatch_")

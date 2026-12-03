@@ -213,3 +213,31 @@ expect_error(
 )
 centroidr_reset_logging()
 unlink(rename_outd, recursive = TRUE)
+
+## Custom non-max/non-sum int_fun_ms1 exercises the make_int_fun() closure gate
+## in .process_spectra_batches() (both passing and failing min_datapoints).
+med_outd <- tempfile("batch_med_")
+dir.create(med_outd)
+med_sp <- make_test_spectra(
+  1L,
+  list(c(100, 100.0005, 100.001, 200, 200.0005)),
+  list(c(10, 50, 20, 30, 80))
+)
+med_outf <- file.path(med_outd, "med.mzML")
+expect_true(
+  run_process_spectra_batches(
+    spectra = med_sp,
+    outf = med_outf,
+    outd = med_outd,
+    batch_size = 2L,
+    min_datapoints_ms1 = 3L,
+    int_fun_ms1 = stats::median
+  )
+)
+centroidr_reset_logging()
+med_peaks <- Spectra::peaksData(
+  Spectra::Spectra(med_outf, backend = Spectra::MsBackendMzR())
+)[[1L]]
+expect_equal(nrow(med_peaks), 1L)
+expect_equal(as.numeric(med_peaks[1L, "intensity"]), 20)
+unlink(med_outd, recursive = TRUE)

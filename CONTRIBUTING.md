@@ -7,6 +7,7 @@ Thank you for contributing to `CentroidR`.
 - **R**: `>= 4.5.0`
 - **Package dependencies** (from `DESCRIPTION`):
   - Bioconductor: `BiocParallel`, `MsCoreUtils`, `mzR`, `Spectra`
+  - CRAN: `digest`
   - Testing: `tinytest`
 - **Development tools** (recommended for local verification):
   - R packages: `roxygen2`, `covr`, `lintr`, `spelling`, `cffr`, `grateful`,
@@ -16,7 +17,7 @@ Thank you for contributing to `CentroidR`.
 Install R dependencies for local development:
 
 ```r
-install.packages(c("BiocManager", "tinytest", "roxygen2", "covr", "lintr", "spelling"))
+install.packages(c("BiocManager", "digest", "tinytest", "roxygen2", "covr", "lintr", "spelling"))
 BiocManager::install(c("BiocParallel", "MsCoreUtils", "mzR", "Spectra"))
 ```
 

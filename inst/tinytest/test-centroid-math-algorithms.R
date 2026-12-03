@@ -53,6 +53,7 @@ combine_1 <- function(
     spectrumMsLevel = 1L,
     msLevel = 1L,
     timeDomain = FALSE,
+    domain_scaling = "linear",
     centroid_method = centroid_method,
     intensity_method = intensity_method,
     deconvolve = deconvolve,

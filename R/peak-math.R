@@ -344,7 +344,7 @@
   tolerance = 0,
   ppm = 20,
   timeDomain = FALSE,
-  domain_scaling = "legacy",
+  domain_scaling = "tof",
   mz_ref = 100
 ) {
   n <- length(mz_raw)
@@ -359,7 +359,7 @@
   }
   domain_scaling <- match.arg(
     domain_scaling,
-    c("legacy", "linear", "tof", "orbitrap", "fticr")
+    c("tof", "orbitrap", "fticr", "linear", "legacy")
   )
   if (domain_scaling == "legacy") {
     mz_vals <- if (timeDomain) sqrt(mz_raw) else mz_raw

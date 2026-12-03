@@ -2,6 +2,15 @@
 
 ## CentroidR 0.0.0.9005
 
+- Switch default `domain_scaling` from `"legacy"` to `"tof"` (`mz_ref = 100`)
+  and document analyzer presets for TOF, Orbitrap (`mz_ref = 200`), and FT-ICR
+  (`mz_ref = 400`) in `centroid_one_file()`, `README.qmd`, and the user guide
+  article (`vignettes/articles/centroiding-guide.qmd`).
+- Emit a `WARN` log diagnostic when `intensity_method` is `"gaussian_area"` or
+  `"trapezoid"` while `min_datapoints_ms1 == 1L` or `min_datapoints_ms2 == 1L`,
+  because single-point peaks have zero m/z width and report heights rather than
+  areas.
+- Add `digest` to `inst/Dockerfile` and `CONTRIBUTING.md`.
 - Make output publishing atomic across XML rewriting: `.fix_xml()` now runs on
   the sibling temporary file before `.replace_file()` moves it to the target
   path, so an XML error or interruption never leaves an unfixed output file.

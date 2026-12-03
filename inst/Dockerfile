@@ -1,7 +1,7 @@
 FROM bioconductor/bioconductor_docker:RELEASE_3_23-R-4.6.0
 
-# Pre-install Bioconductor dependencies in a cached layer before source copy
-RUN Rscript -e "BiocManager::install(c('BiocParallel', 'MsCoreUtils', 'mzR', 'Spectra'), update = FALSE, ask = FALSE)"
+# Pre-install package dependencies in a cached layer before source copy
+RUN Rscript -e "BiocManager::install(c('BiocParallel', 'digest', 'MsCoreUtils', 'mzR', 'Spectra'), update = FALSE, ask = FALSE)"
 
 # Invalidate Docker layer cache and embed metadata when a new commit is pushed to main
 ARG GIT_COMMIT=unknown

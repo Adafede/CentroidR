@@ -1,0 +1,260 @@
+## Independent analytical ground-truth and differential oracle tests for
+## CentroidR peak math:
+## 1. Analytical multi-component Gaussian mixtures (1-, 2-, and 3-peak)
+## 2. Exact closed-form trapezoidal integrals
+## 3. Direct differential parity against stats::lm()
+## 4. Direct differential parity against MsCoreUtils::group()
+
+library(tinytest)
+
+source(
+  if (file.exists("helper-logging.R")) {
+    "helper-logging.R"
+  } else {
+    "inst/tinytest/helper-logging.R"
+  }
+)
+
+.fit_gaussian_peak <- getFromNamespace(".fit_gaussian_peak", "CentroidR")
+.trapezoid_area <- getFromNamespace(".trapezoid_area", "CentroidR")
+.peaks_combine <- getFromNamespace(".peaks_combine", "CentroidR")
+.group_mz_domain <- getFromNamespace(".group_mz_domain", "CentroidR")
+
+## 1. Analytical multi-component Gaussian mixtures
+
+## 1a. Single Gaussian on asymmetric grid with constant baseline B > 0
+mu1 <- 312.456789
+sig1 <- 0.0038
+amp1 <- 25000
+base1 <- 120
+mz1 <- mu1 + (-8:9 + 0.29) * 0.0021
+int1 <- amp1 * exp(-0.5 * ((mz1 - mu1) / sig1)^2) + base1
+
+fit_b <- .fit_gaussian_peak(mz1, int1, baseline_subtract = TRUE)
+expect_true(fit_b$valid)
+expect_equal(fit_b$mz, mu1, tolerance = 1e-4)
+expect_true(abs(fit_b$amp - amp1) / amp1 < 1e-3)
+expect_true(abs(fit_b$apex - (amp1 + base1)) / (amp1 + base1) < 1e-3)
+expect_true(
+  abs(fit_b$area - fit_b$amp * fit_b$sigma * sqrt(2 * pi)) / fit_b$area < 1e-12
+)
+
+## 1b. Pure (B = 0) 2-component doublet and 3-component triplet with known
+## exact parameters (mu_k, sigma_k, A_k)
+mu_d <- c(500.000, 500.0155)
+sig_d <- c(0.0036, 0.0036)
+amp_d <- c(18000, 4500)
+mz_d <- seq(499.985, 500.030, by = 0.0017)
+int_d <- amp_d[1L] *
+  exp(-0.5 * ((mz_d - mu_d[1L]) / sig_d[1L])^2) +
+  amp_d[2L] * exp(-0.5 * ((mz_d - mu_d[2L]) / sig_d[2L])^2)
+
+res_d_hard <- .peaks_combine(
+  cbind(mz = mz_d, intensity = int_d),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = FALSE,
+  valley_ratio = 0.5,
+  valley_hws = 1L
+)
+res_d_dec <- .peaks_combine(
+  cbind(mz = mz_d, intensity = int_d),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.5,
+  valley_hws = 1L
+)
+res_d_area <- .peaks_combine(
+  cbind(mz = mz_d, intensity = int_d),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_area",
+  deconvolve = TRUE,
+  valley_ratio = 0.5,
+  valley_hws = 1L
+)
+
+expect_equal(nrow(res_d_dec), 2L)
+expect_true(
+  abs(res_d_dec[2L, "mz"] - mu_d[2L]) < abs(res_d_hard[2L, "mz"] - mu_d[2L])
+)
+expect_true(abs(res_d_dec[1L, "mz"] - mu_d[1L]) < 1e-4)
+expect_true(abs(res_d_dec[2L, "mz"] - mu_d[2L]) < 2e-4)
+expect_true(abs(res_d_dec[1L, "intensity"] - amp_d[1L]) / amp_d[1L] < 0.01)
+expect_true(abs(res_d_dec[2L, "intensity"] - amp_d[2L]) / amp_d[2L] < 0.02)
+true_area_d <- amp_d * sig_d * sqrt(2 * pi)
+expect_true(
+  all(abs(res_d_area[, "intensity"] - true_area_d) / true_area_d < 0.03)
+)
+
+## 1c. 3-component overlapping triplet
+mu_t <- c(650.000, 650.015, 650.032)
+sig_t <- c(0.0034, 0.0034, 0.0036)
+amp_t <- c(12000, 8000, 15000)
+mz_t <- seq(649.986, 650.046, by = 0.0016)
+int_t <- amp_t[1L] *
+  exp(-0.5 * ((mz_t - mu_t[1L]) / sig_t[1L])^2) +
+  amp_t[2L] * exp(-0.5 * ((mz_t - mu_t[2L]) / sig_t[2L])^2) +
+  amp_t[3L] * exp(-0.5 * ((mz_t - mu_t[3L]) / sig_t[3L])^2)
+
+res_t_hard <- .peaks_combine(
+  cbind(mz = mz_t, intensity = int_t),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = FALSE,
+  valley_ratio = 0.6,
+  valley_hws = 1L
+)
+res_t_dec <- .peaks_combine(
+  cbind(mz = mz_t, intensity = int_t),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.6,
+  valley_hws = 1L
+)
+expect_equal(nrow(res_t_dec), 3L)
+expect_true(all(abs(res_t_dec[, "mz"] - mu_t) < 3e-4))
+expect_true(all(abs(res_t_dec[, "intensity"] - amp_t) / amp_t < 0.05))
+expect_true(
+  max(abs(res_t_dec[, "mz"] - mu_t)) < max(abs(res_t_hard[, "mz"] - mu_t))
+)
+
+## 2. Exact closed-form trapezoidal integrals
+
+## 2a. Non-uniform linear ramp f(m) = 2.5 * (m - 100) + 10 over [100, 100.017]
+mz_lin <- 100 + c(0, 0.002, 0.0055, 0.009, 0.017)
+f_lin <- function(m) 2.5 * (m - 100) + 10
+exact_lin <- (f_lin(100) + f_lin(100.017)) * 0.017 / 2
+expect_equal(
+  .trapezoid_area(mz_lin, f_lin(mz_lin)),
+  exact_lin,
+  tolerance = 1e-12
+)
+
+## 2b. Piecewise-linear asymmetric triangular tent on non-uniform grid
+mz_tent <- c(200.000, 200.003, 200.008, 200.011, 200.018)
+int_tent <- c(0, 300, 800, 500, 0)
+exact_tent <- 0.5 *
+  300 *
+  0.003 +
+  0.5 * (300 + 800) * 0.005 +
+  0.5 * (800 + 500) * 0.003 +
+  0.5 * 500 * 0.007
+expect_equal(.trapezoid_area(mz_tent, int_tent), exact_tent, tolerance = 1e-12)
+
+## 2c. Baseline-subtracted trapezoid on lifted tent (+50 floor)
+expect_equal(
+  .trapezoid_area(mz_tent, int_tent + 50, baseline_subtract = TRUE),
+  exact_tent,
+  tolerance = 1e-12
+)
+
+## 3. Direct differential oracle vs stats::lm() across 50 randomized profiles
+
+set.seed(20261203L)
+for (k in seq_len(50L)) {
+  mu_k <- runif(1L, 80, 1200)
+  sig_k <- runif(1L, 0.0015, 0.015)
+  amp_k <- exp(runif(1L, log(100), log(1e6)))
+  step_k <- sig_k * runif(1L, 0.25, 0.75)
+  phase_k <- runif(1L, -0.45, 0.45)
+  n_left <- sample(2:5, 1L)
+  n_right <- sample(2:5, 1L)
+  mz_k <- mu_k + (seq(-n_left, n_right) + phase_k) * step_k
+  int_k <- amp_k *
+    exp(-0.5 * ((mz_k - mu_k) / sig_k)^2) *
+    rnorm(length(mz_k), mean = 1, sd = 0.03)
+  int_k <- pmax(1e-3, int_k)
+
+  fit_k <- .fit_gaussian_peak(mz_k, int_k)
+
+  apex_i <- which.max(int_k)
+  core <- which(int_k >= 0.05 * int_k[apex_i] & int_k > 0)
+  if (length(core) < 3L) {
+    core <- seq.int(max(1L, apex_i - 1L), min(length(mz_k), apex_i + 1L))
+  }
+  m_c <- mz_k[core]
+  i_c <- int_k[core]
+  x_c <- m_c - mz_k[apex_i]
+  lm_k <- stats::lm(log(i_c) ~ x_c + I(x_c^2), weights = i_c^2)
+  b <- unname(stats::coef(lm_k))
+  lm_vertex <- if (length(b) == 3L && all(is.finite(b)) && b[3L] < 0) {
+    mz_k[apex_i] - b[2L] / (2 * b[3L])
+  } else {
+    NA_real_
+  }
+  lm_valid <- is.finite(lm_vertex) &&
+    lm_vertex >= min(m_c) &&
+    lm_vertex <= max(m_c)
+  expect_identical(fit_k$valid, lm_valid)
+  if (lm_valid) {
+    lm_mz <- mz_k[apex_i] - b[2L] / (2 * b[3L])
+    lm_sig <- sqrt(-1 / (2 * b[3L]))
+    lm_amp <- exp(b[1L] - b[2L]^2 / (4 * b[3L]))
+    lm_area <- lm_amp * lm_sig * sqrt(2 * pi)
+    expect_equal(fit_k$mz, lm_mz, tolerance = 1e-10)
+    expect_equal(fit_k$sigma, lm_sig, tolerance = 1e-10)
+    expect_equal(fit_k$amp, lm_amp, tolerance = 1e-10)
+    expect_equal(fit_k$area, lm_area, tolerance = 1e-10)
+  }
+}
+
+## 4. Direct differential oracle vs MsCoreUtils::group() across 200 spectra
+
+set.seed(20261204L)
+for (k in seq_len(200L)) {
+  n_pts <- sample(1:120, 1L)
+  mz_s <- runif(1L, 40, 1500) + cumsum(runif(n_pts, 0, 0.01))
+  if (k %% 3L == 0L && n_pts > 1L) {
+    mz_s <- mz_s[sample.int(n_pts)]
+  }
+  tol_k <- runif(1L, 0, 0.01)
+  ppm_k <- runif(1L, 0, 30)
+
+  expect_identical(
+    as.integer(.group_mz_domain(
+      mz_s,
+      tolerance = tol_k,
+      ppm = ppm_k,
+      domain_scaling = "linear"
+    )),
+    as.integer(MsCoreUtils::group(mz_s, tolerance = tol_k, ppm = ppm_k))
+  )
+
+  sq_s <- sqrt(mz_s)
+  expect_identical(
+    as.integer(.group_mz_domain(
+      mz_s,
+      tolerance = tol_k,
+      ppm = ppm_k,
+      timeDomain = TRUE,
+      domain_scaling = "legacy"
+    )),
+    as.integer(MsCoreUtils::group(
+      sq_s,
+      tolerance = tol_k / min(sq_s),
+      ppm = ppm_k
+    ))
+  )
+}

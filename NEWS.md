@@ -2,11 +2,27 @@
 
 ## CentroidR 0.0.0.9005
 
+- Make output publishing atomic across XML rewriting: `.fix_xml()` now runs on
+  the sibling temporary file before `.replace_file()` moves it to the target
+  path, so an XML error or interruption never leaves an unfixed output file.
+- Enforce `min_datapoints_ms*` and custom `intensity_method` / `int_fun_ms*`
+  gating uniformly on isolated single-point groups as well as multi-point
+  groups, while keeping the zero-copy fast path for `min_datapoints_ms* = 1L`
+  with `intensity_method = "func"`.
+- Normalize ProteoWizard/mzR non-`xs:double` literals (`inf`, `-inf`, `-nan`)
+  alongside `nan` in `.fix_xml()`, recomputing indexedmzML byte offsets when
+  `-nan` shortens byte lengths.
+- Speed up pure-R processing by slicing MS levels directly, skipping empty MS
+  levels, avoiding split-list wrapping when no group splits, adding vectorized
+  `base::max`/`base::sum` intensity gating, guarding XML literal regex scans,
+  and deferring Gaussian fallback centroid calculation until needed.
+- Expose `batch_size = 4096L` in `centroid_one_file()` and `--batch-size` and
+  `--workers` (via `BiocParallel::SnowParam()`) in `inst/scripts/centroiding.R`.
 - Harden edge-case handling: sort non-monotonic `m/z` values uniformly across
   all `domain_scaling` modes, reject non-finite `m/z` in `.group_mz_domain()`,
   filter non-finite (`NaN`/`Inf`) peaks consistently in `.peaks_combine()` and
-  `.keep_empty()`, and validate indexedmzML `<offset>`, `<indexListOffset>`,
-  and `<fileChecksum>` elements in `.fix_xml()`.
+  `.keep_empty()`, and validate indexedmzML `<offset>`, `<indexListOffset>`, and
+  `<fileChecksum>` elements in `.fix_xml()`.
 - The indexedmzML SHA-1 `<fileChecksum>` is recomputed after the `<run id>`
   rewrite. Adds `digest` to Imports.
 - `<run id>` is written as a valid XML NCName: characters outside

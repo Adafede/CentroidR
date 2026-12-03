@@ -465,3 +465,20 @@ expect_identical(
   Spectra::centroided(.keep_empty(flag_orig, flag_proc)),
   c(FALSE, TRUE)
 )
+
+## MS3-only input skips MS1/MS2 processing and returns unmodified spectra
+ms3_only <- make_test_spectra(
+  c(3L, 3L),
+  list(c(150.1, 150.2), c(250.1, 250.2)),
+  list(c(25, 75), c(10, 40)),
+  rtime = c(1, 2),
+  centroided = c(FALSE, FALSE)
+)
+ms3_only_out <- run_process_spectra(ms3_only)
+expect_equal(length(ms3_only_out), 2L)
+expect_identical(Spectra::msLevel(ms3_only_out), c(3L, 3L))
+expect_identical(Spectra::centroided(ms3_only_out), c(FALSE, FALSE))
+expect_equal(
+  as.numeric(Spectra::peaksData(ms3_only_out)[[1L]][, "mz"]),
+  c(150.1, 150.2)
+)

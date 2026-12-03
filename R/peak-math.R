@@ -81,6 +81,15 @@
 }
 
 #' @noRd
+.clamp_nonneg <- function(x) {
+  neg <- which(x < 0)
+  if (length(neg) > 0L) {
+    x[neg] <- 0
+  }
+  x
+}
+
+#' @noRd
 .subtract_baseline <- function(ints, baseline_subtract = FALSE) {
   if (!all(is.finite(ints))) {
     ints[!is.finite(ints)] <- 0
@@ -90,7 +99,7 @@
   if (baseline_subtract && n >= 3L) {
     base_floor <- min(ints[1L], ints[n])
     if (is.finite(base_floor) && base_floor > 0 && base_floor < max(ints)) {
-      ints <- pmax(0, ints - base_floor)
+      ints <- .clamp_nonneg(ints - base_floor)
       base_applied <- base_floor
     }
   }
@@ -99,7 +108,7 @@
 
 #' @noRd
 .intensity_weights <- function(ints, exponent) {
-  pmax(0, ints)^exponent
+  .clamp_nonneg(ints)^exponent
 }
 
 #' @noRd
@@ -151,9 +160,6 @@
   bs <- .subtract_baseline(ints, baseline_subtract)
   ints_adj <- bs$ints
   base_applied <- bs$base_applied
-  fallback_mz <- .weighted_centroid(mz, ints_adj, exponent, FALSE, mzFun)
-  ## Without a valid fit the observed maximum is the peak height estimate.
-  fallback_amp <- max(0, ints_adj)
 
   apex_i <- which.max(ints_adj)
   if (n >= 3L && length(apex_i) == 1L && ints_adj[apex_i] > 0) {
@@ -221,6 +227,9 @@
       }
     }
   }
+  ## Without a valid fit the observed maximum is the peak height estimate.
+  fallback_mz <- .weighted_centroid(mz, ints_adj, exponent, FALSE, mzFun)
+  fallback_amp <- max(0, ints_adj)
   list(
     mz = fallback_mz,
     amp = fallback_amp,
@@ -249,10 +258,10 @@
   if (is.unsorted(mz)) {
     ord <- order(mz)
     m_s <- mz[ord]
-    i_s <- pmax(0, ints_adj[ord])
+    i_s <- .clamp_nonneg(ints_adj[ord])
   } else {
     m_s <- mz
-    i_s <- pmax(0, ints_adj)
+    i_s <- .clamp_nonneg(ints_adj)
   }
   area <- sum(0.5 * (i_s[-n] + i_s[-1L]) * diff(m_s))
   if (area <= 0 && any(i_s > 0)) max(i_s) else area
@@ -309,7 +318,7 @@
       i_corr <- raw_sub_list[[k]]
       for (j in setdiff(which(has_tail), k)) {
         tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
-        i_corr <- pmax(0, i_corr - tail_j)
+        i_corr <- .clamp_nonneg(i_corr - tail_j)
       }
       fit_k <- .fit_gaussian_peak(
         m_sub,

@@ -57,12 +57,16 @@
   idx_1 <- which(!is.na(ms_levels) & ms_levels == 1L)
   idx_2 <- which(!is.na(ms_levels) & ms_levels == 2L)
   other_idx <- which(is.na(ms_levels) | !(ms_levels %in% c(1L, 2L)))
+  has_1 <- length(idx_1) > 0L
+  has_2 <- length(idx_2) > 0L
+  if (!has_1 && !has_2) {
+    return(spectra[other_idx])
+  }
   order_map <- c(idx_1, idx_2)
   serial_param <- BiocParallel::SerialParam()
 
-  process_level <- function(lvl, tol_da, tol_ppm, int_fun, mz_fun) {
-    spectra |>
-      Spectra::filterMsLevel(lvl) |>
+  process_level <- function(idx, lvl, tol_da, tol_ppm, int_fun, mz_fun) {
+    spectra[idx] |>
       Spectra::addProcessing(
         .peaks_combine,
         tolerance = tol_da,
@@ -86,21 +90,44 @@
       Spectra::applyProcessing(BPPARAM = serial_param)
   }
 
-  centroided_1 <- process_level(
-    1L,
-    cfg$mz_tol_da_ms1,
-    cfg$mz_tol_ppm_ms1,
-    custom_int_fun_ms1,
-    cfg$mz_fun_ms1
-  )
-  centroided_2 <- process_level(
-    2L,
-    cfg$mz_tol_da_ms2,
-    cfg$mz_tol_ppm_ms2,
-    custom_int_fun_ms2,
-    cfg$mz_fun_ms2
-  )
-  centroided <- Spectra::concatenateSpectra(centroided_1, centroided_2)
+  centroided <- if (has_1 && has_2) {
+    Spectra::concatenateSpectra(
+      process_level(
+        idx_1,
+        1L,
+        cfg$mz_tol_da_ms1,
+        cfg$mz_tol_ppm_ms1,
+        custom_int_fun_ms1,
+        cfg$mz_fun_ms1
+      ),
+      process_level(
+        idx_2,
+        2L,
+        cfg$mz_tol_da_ms2,
+        cfg$mz_tol_ppm_ms2,
+        custom_int_fun_ms2,
+        cfg$mz_fun_ms2
+      )
+    )
+  } else if (has_1) {
+    process_level(
+      idx_1,
+      1L,
+      cfg$mz_tol_da_ms1,
+      cfg$mz_tol_ppm_ms1,
+      custom_int_fun_ms1,
+      cfg$mz_fun_ms1
+    )
+  } else {
+    process_level(
+      idx_2,
+      2L,
+      cfg$mz_tol_da_ms2,
+      cfg$mz_tol_ppm_ms2,
+      custom_int_fun_ms2,
+      cfg$mz_fun_ms2
+    )
+  }
   res <- .keep_empty(spectra, centroided, order_map)
   full_order <- c(order_map, other_idx)
   if (length(other_idx) > 0L) {

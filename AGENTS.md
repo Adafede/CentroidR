@@ -34,20 +34,27 @@ Run checks cheapest-first:
   `mzR::pwiz.version()`.
 - `R/centroid_one_file.R`: exported `centroid_one_file()` orchestrating
   validation, provenance logging, and batch execution.
-- `R/validation.R`: scalar/parameter guards and provenance parameter formatting.
+- `R/validation.R`: scalar/parameter guards, `.default_centroid_cfg()`
+  (defaulting `domain_scaling = "tof"` and `batch_size = 4096L`), and provenance
+  parameter formatting.
 - `R/logging.R`: internal console/file logger (`setup_logger()`,
-  `restore_logger()`, `.log_*()`).
+  `restore_logger()`, `.log_*()` including `.log_warn()`).
 - `R/peak-math.R`: peak grouping (`.group_mz_domain()`), 1D Morse-Smale valley
   splitting (`.split_peak_group()`), weighted/Gaussian/trapezoid estimators, and
   Gauss-Seidel deconvolution (`.deconvolve_subpeaks()`).
-- `R/peaks-combine.R`: spectrum-level peak grouping, metadata aggregation, and
-  `.peaks_combine()`.
-- `R/xml-mzml.R`: `.run_id()`, `.shift_index_offsets()`, `.write_file_checksum()`,
-  and streaming `.fix_xml()`.
+- `R/peaks-combine.R`: vectorized intensity gating (`.eval_intensity_gate()`),
+  singleton fast-path/gating (`.combine_singletons()`), spectrum-level peak
+  grouping, metadata aggregation, and `.peaks_combine()`.
+- `R/xml-mzml.R`: `.run_id()`, `.shift_index_offsets()`,
+  `.recompute_index_offsets()`, `.write_file_checksum()`, and streaming
+  `.fix_xml()`.
 - `R/process-spectra.R`: `.keep_empty()`, `.process_spectra()`, and
   `.process_spectra_batches()`.
 - `inst/scripts/centroiding.R`: zero-dependency CLI (`run_cli()`,
-  `parse_cli_args()`, `centroid_one_file_cli()`).
+  `parse_cli_args()`, `centroid_one_file_cli()`, `run_directory_cli()` with
+  `--batch-size` and `--workers`).
+- `vignettes/articles/centroiding-guide.qmd`: Quarto user guide rendered by
+  `altdoc`.
 - `inst/Dockerfile`: installs `CentroidR` and copies
   `inst/scripts/centroiding.R` to `/home/bioc-user/centroiding.R`.
 - `inst/tinytest/`: `tinytest` suite + `helper-logging.R`; `tests/tinytest.R`
@@ -77,8 +84,8 @@ Before finishing any change:
 1. `air format . --check`, `jarl check .`, and `lintr::lint_package()` report 0
    issues.
 2. Relevant `tinytest` files and full suite pass (`all(as.logical(res))`),
-   coverage remains >= 95%, and `R CMD check --no-manual` ends with `Status: OK`
-   (`0 errors | 0 warnings | 0 notes`).
+   coverage remains >= 95% (currently 100.00%), and `R CMD check --no-manual`
+   ends with `Status: OK` (`0 errors | 0 warnings | 0 notes`).
 3. If public R API or defaults changed, `inst/scripts/centroiding.R`,
    `man/*.Rd`, `README.qmd`/`README.md`, and `NEWS.md` are synchronized.
 

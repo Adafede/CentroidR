@@ -188,6 +188,7 @@ window.Quarto = {
 <section id="centroidr-0.0.0.9005" class="level2">
 <h2 class="anchored" data-anchor-id="centroidr-0.0.0.9005">CentroidR 0.0.0.9005</h2>
 <ul>
+<li>Harden edge-case handling: sort non-monotonic <code>m/z</code> values uniformly across all <code>domain_scaling</code> modes, reject non-finite <code>m/z</code> in <code>.group_mz_domain()</code>, filter non-finite (<code>NaN</code>/<code>Inf</code>) peaks consistently in <code>.peaks_combine()</code> and <code>.keep_empty()</code>, and validate indexedmzML <code>&lt;offset&gt;</code>, <code>&lt;indexListOffset&gt;</code>, and <code>&lt;fileChecksum&gt;</code> elements in <code>.fix_xml()</code>.</li>
 <li>The indexedmzML SHA-1 <code>&lt;fileChecksum&gt;</code> is recomputed after the <code>&lt;run id&gt;</code> rewrite. Adds <code>digest</code> to Imports.</li>
 <li><code>&lt;run id&gt;</code> is written as a valid XML NCName: characters outside <code>[A-Za-z0-9._-]</code> become <code>_</code>, and <code>_</code> is prepended when the file name does not start with a letter or <code>_</code>.</li>
 <li>The log-quadratic Gaussian fit (<code>centroid_method = "gaussian"</code>) is weighted by <span class="math inline">\(y^2\)</span> as in Guo (2011) instead of <span class="math inline">\(y^p\)</span> with <code>intensity_exponent</code>; <code>intensity_exponent</code> only affects the power-weighted mean.</li>

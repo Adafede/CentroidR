@@ -197,7 +197,7 @@ centroid_one_file <- function(
   domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
   mz_ref = 100
 ) {
-  args <- .validate_centroid_args(
+  cfg <- .validate_centroid_args(
     file = file,
     pattern = pattern,
     replacement = replacement,
@@ -223,31 +223,27 @@ centroid_one_file <- function(
     domain_scaling = domain_scaling,
     mz_ref = mz_ref
   )
-  centroid_method <- args$centroid_method
-  intensity_method <- args$intensity_method
-  domain_scaling <- args$domain_scaling
-  valley_hws <- args$valley_hws
 
   outf <- sub(
-    pattern = pattern,
-    replacement = replacement,
-    x = file
+    pattern = cfg$pattern,
+    replacement = cfg$replacement,
+    x = cfg$file
   )
   outd <- dirname(outf)
 
-  if (!file.exists(file)) {
-    .log_error(paste0("Input file does not exist: ", file))
+  if (!file.exists(cfg$file)) {
+    .log_error(paste0("Input file does not exist: ", cfg$file))
     return(FALSE)
   }
   if (
     identical(
       normalizePath(outf, mustWork = FALSE),
-      normalizePath(file, mustWork = FALSE)
+      normalizePath(cfg$file, mustWork = FALSE)
     )
   ) {
     .log_error(paste0(
       "Output path resolves to input file (pattern did not change path): ",
-      file
+      cfg$file
     ))
     return(FALSE)
   }
@@ -265,31 +261,9 @@ centroid_one_file <- function(
   ## then and stays on disk; what must not survive is a process-wide appender
   ## pointing at this run's output directory.
   on.exit(restore_logger(), add = TRUE)
-  .log_info(paste0("Processing mzML file: ", file))
+  .log_info(paste0("Processing mzML file: ", cfg$file))
 
-  params <- .format_run_params(
-    min_datapoints_ms1 = min_datapoints_ms1,
-    min_datapoints_ms2 = min_datapoints_ms2,
-    mz_tol_da_ms1 = mz_tol_da_ms1,
-    mz_tol_da_ms2 = mz_tol_da_ms2,
-    mz_tol_ppm_ms1 = mz_tol_ppm_ms1,
-    mz_tol_ppm_ms2 = mz_tol_ppm_ms2,
-    mz_fun_ms1 = mz_fun_ms1,
-    mz_fun_ms2 = mz_fun_ms2,
-    int_fun_ms1 = int_fun_ms1,
-    int_fun_ms2 = int_fun_ms2,
-    mz_weighted = mz_weighted,
-    time_domain = time_domain,
-    intensity_exponent = intensity_exponent,
-    centroid_method = centroid_method,
-    intensity_method = intensity_method,
-    deconvolve = deconvolve,
-    valley_ratio = valley_ratio,
-    valley_hws = valley_hws,
-    baseline_subtract = baseline_subtract,
-    domain_scaling = domain_scaling,
-    mz_ref = mz_ref
-  )
+  params <- .format_run_params(cfg)
   for (param_name in names(params)) {
     .log_info(paste0(param_name, " : ", params[[param_name]]))
   }
@@ -298,9 +272,9 @@ centroid_one_file <- function(
     {
       .log_trace(paste0(
         "Starting centroiding process for: ",
-        basename(file)
+        basename(cfg$file)
       ))
-      sp <- file |>
+      sp <- cfg$file |>
         Spectra::Spectra(
           backend = Spectra::MsBackendMzR(),
           BPPARAM = BiocParallel::SerialParam()
@@ -325,34 +299,14 @@ centroid_one_file <- function(
         spectra = sp,
         outf = outf,
         outd = outd,
-        min_datapoints_ms1 = min_datapoints_ms1,
-        min_datapoints_ms2 = min_datapoints_ms2,
-        mz_tol_da_ms1 = mz_tol_da_ms1,
-        mz_tol_da_ms2 = mz_tol_da_ms2,
-        mz_tol_ppm_ms1 = mz_tol_ppm_ms1,
-        mz_tol_ppm_ms2 = mz_tol_ppm_ms2,
-        mz_fun_ms1 = mz_fun_ms1,
-        mz_fun_ms2 = mz_fun_ms2,
-        int_fun_ms1 = int_fun_ms1,
-        int_fun_ms2 = int_fun_ms2,
-        mz_weighted = mz_weighted,
-        time_domain = time_domain,
-        intensity_exponent = intensity_exponent,
-        centroid_method = centroid_method,
-        intensity_method = intensity_method,
-        deconvolve = deconvolve,
-        valley_ratio = valley_ratio,
-        valley_hws = valley_hws,
-        baseline_subtract = baseline_subtract,
-        domain_scaling = domain_scaling,
-        mz_ref = mz_ref
+        cfg = cfg
       )
     },
     error = function(e) {
       .log_error(
         paste0(
           "Error processing ",
-          basename(file),
+          basename(cfg$file),
           ": ",
           conditionMessage(e)
         )

@@ -25,6 +25,8 @@ source(cli_path, local = cli_env)
 ## missing values, and unknown options instead of coercing silently to NA.
 bad_cli_cases <- list(
   list("--valley-hws=1.5", "Invalid integer"),
+  list("--batch-size=1.5", "Invalid integer"),
+  list("--workers=1.5", "Invalid integer"),
   list("--min-datapoints-ms1=abc", "Invalid integer"),
   list("--min-datapoints-ms1=999999999999999", "Invalid integer"),
   list("--mz-tol-ppm-ms1=notnum", "Invalid numeric"),
@@ -91,7 +93,8 @@ capture_cli <- function(args) {
 run_cli_cases <- list(
   list(c("--file=a.mzML", "--directory=d", "-p", "a", "-r", "b"), 2L),
   list(c("--file=a.mzML"), 2L),
-  list(c("--bad-flag=1"), 2L)
+  list(c("--bad-flag=1"), 2L),
+  list(c("-d", "d", "-p", "a", "-r", "b", "--workers=0"), 2L)
 )
 for (tc in run_cli_cases) {
   res <- capture_cli(tc[[1L]])
@@ -161,12 +164,50 @@ expect_identical(
     "profile_",
     "-r",
     "centroided_",
-    "--min-datapoints-ms1=1"
+    "--min-datapoints-ms1=1",
+    "--batch-size=1"
   )),
   0L
 )
 centroidr_reset_logging()
 expect_true(file.exists(file.path(batch_dir, "centroided_two.mzML")))
+
+## Parallel --workers=2 across multiple files in --directory
+par_dir <- file.path(cli_dir, "parallel")
+dir.create(par_dir)
+file.copy(in1, file.path(par_dir, "profile_a.mzML"))
+file.copy(in1, file.path(par_dir, "profile_b.mzML"))
+expect_identical(
+  cli_env$run_cli(c(
+    "-d",
+    par_dir,
+    "-p",
+    "profile_",
+    "-r",
+    "centroided_",
+    "--min-datapoints-ms1=1",
+    "--workers=2"
+  )),
+  0L
+)
+centroidr_reset_logging()
+expect_true(file.exists(file.path(par_dir, "centroided_a.mzML")))
+expect_true(file.exists(file.path(par_dir, "centroided_b.mzML")))
+
+## Invalid --batch-size=0 fails validation in centroid_one_file() (exit 1L)
+expect_identical(
+  capture_cli(c(
+    "-f",
+    in1,
+    "-p",
+    "profile_",
+    "-r",
+    "centroided_",
+    "--batch-size=0"
+  ))$status,
+  1L
+)
+centroidr_reset_logging()
 
 ## Subprocess exit code verification via Rscript
 rscript <- file.path(R.home("bin"), "Rscript")
@@ -209,12 +250,21 @@ call_args <- cli_env$cli_call_args(
     pattern = "a",
     replacement = "b",
     `valley-hws` = 3L,
-    `int-fun-ms1` = "sum"
+    `int-fun-ms1` = "sum",
+    `batch-size` = 1024L,
+    workers = 2L
   )
 )
 expect_identical(
   sort(names(call_args)),
-  sort(c("file", "pattern", "replacement", "valley_hws", "int_fun_ms1"))
+  sort(c(
+    "file",
+    "pattern",
+    "replacement",
+    "valley_hws",
+    "int_fun_ms1",
+    "batch_size"
+  ))
 )
 expect_identical(call_args$int_fun_ms1, base::sum)
 expect_true(all(
@@ -241,11 +291,12 @@ formal_default <- function(key) {
     as.character(v[[1L]])
   }
 }
-expect_equal(length(help_keys), 21L)
+api_idx <- which(help_keys != "workers")
+expect_equal(length(api_idx), 22L)
 expect_identical(
-  help_vals,
+  help_vals[api_idx],
   vapply(
-    help_keys,
+    help_keys[api_idx],
     function(k) sub("^base::", "", formal_default(k)),
     character(1),
     USE.NAMES = FALSE

@@ -67,6 +67,10 @@ print_cli_help <- function() {
     "      (default: legacy)\n",
     "  --mz-ref=NUMERIC\n",
     "      Reference m/z for analyzer scaling. (default: 100)\n",
+    "  --batch-size=INTEGER\n",
+    "      Maximum spectra processed per memory batch. (default: 4096)\n",
+    "  --workers=INTEGER\n",
+    "      Worker processes for --directory runs. (default: 1)\n",
     "  -h, --help\n",
     "      Show this help message and exit\n",
     sep = ""
@@ -120,7 +124,13 @@ parse_cli_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     "-p" = "pattern",
     "-r" = "replacement"
   )
-  int_keys <- c("min-datapoints-ms1", "min-datapoints-ms2", "valley-hws")
+  int_keys <- c(
+    "min-datapoints-ms1",
+    "min-datapoints-ms2",
+    "valley-hws",
+    "batch-size",
+    "workers"
+  )
   num_keys <- c(
     "mz-tol-da-ms1",
     "mz-tol-da-ms2",
@@ -197,7 +207,7 @@ parse_cli_args <- function(args = commandArgs(trailingOnly = TRUE)) {
 ## command line, so every default is taken from the function itself.
 cli_call_args <- function(file, opt) {
   fun_keys <- c("mz-fun-ms1", "mz-fun-ms2", "int-fun-ms1", "int-fun-ms2")
-  opt <- opt[setdiff(names(opt), c("file", "directory", "help"))]
+  opt <- opt[setdiff(names(opt), c("file", "directory", "help", "workers"))]
   opt[intersect(names(opt), fun_keys)] <- lapply(
     opt[intersect(names(opt), fun_keys)],
     match.fun
@@ -208,6 +218,29 @@ cli_call_args <- function(file, opt) {
 
 centroid_one_file_cli <- function(file, opt) {
   do.call(CentroidR::centroid_one_file, cli_call_args(file, opt))
+}
+
+run_directory_cli <- function(files, opt) {
+  workers <- opt$workers %||% 1L
+  if (workers > 1L && length(files) > 1L) {
+    bp <- BiocParallel::SnowParam(
+      workers = min(workers, length(files)),
+      progressbar = FALSE
+    )
+    on.exit(BiocParallel::bpstop(bp), add = TRUE)
+    all(vapply(
+      BiocParallel::bplapply(
+        files,
+        centroid_one_file_cli,
+        opt = opt,
+        BPPARAM = bp
+      ),
+      isTRUE,
+      logical(1)
+    ))
+  } else {
+    all(vapply(files, centroid_one_file_cli, logical(1), opt = opt))
+  }
 }
 
 run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
@@ -225,6 +258,10 @@ run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
   if (isTRUE(opt$help)) {
     print_cli_help()
     return(0L)
+  }
+  if (!is.null(opt$workers) && opt$workers < 1L) {
+    message("Error: --workers must be at least 1.")
+    return(2L)
   }
   if (!xor(is.null(opt$file), is.null(opt$directory))) {
     print_cli_help()
@@ -254,7 +291,7 @@ run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
           message("Error: No mzML files found in directory: ", opt$directory)
           FALSE
         } else {
-          all(vapply(files, centroid_one_file_cli, logical(1), opt = opt))
+          run_directory_cli(files, opt)
         }
       }
     },

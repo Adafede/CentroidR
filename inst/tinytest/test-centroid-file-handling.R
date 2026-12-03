@@ -175,7 +175,7 @@ for (bad_tol in list(-0.001, NA_real_, NaN, Inf, -Inf)) {
 ## one. Zero and negatives would centroid groups holding no data, and a
 ## fractional threshold such as 1.5 can never be reached.
 for (bad in list(0L, 0, -1L, -0.5, NA, 1.5, 2.5, Inf)) {
-  for (k in c("min_datapoints_ms1", "min_datapoints_ms2")) {
+  for (k in c("min_datapoints_ms1", "min_datapoints_ms2", "batch_size")) {
     args <- base_args
     args[[k]] <- bad
     expect_error(

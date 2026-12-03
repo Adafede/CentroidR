@@ -149,6 +149,7 @@ expect_true(logged(run$log, "m/z tolerance (ppm, MS2) : 5"))
 expect_true(logged(run$log, "m/z weighted : TRUE"))
 expect_true(logged(run$log, "Time domain : TRUE"))
 expect_true(logged(run$log, "Intensity exponent : 3"))
+expect_true(logged(run$log, "Batch size : 4096"))
 
 ## The aggregation functions are recorded too.
 expect_true(logged(run$log, "m/z function (MS1)"))
@@ -165,7 +166,8 @@ custom <- run_and_read_log(
   mz_tol_ppm_ms1 = 42,
   mz_weighted = FALSE,
   time_domain = FALSE,
-  intensity_exponent = 5
+  intensity_exponent = 5,
+  batch_size = 256L
 )
 expect_equal(custom$value, TRUE)
 expect_true(logged(custom$log, "min datapoints MS1 : 7"))
@@ -174,6 +176,7 @@ expect_true(logged(custom$log, "m/z tolerance (ppm, MS1) : 42"))
 expect_true(logged(custom$log, "m/z weighted : FALSE"))
 expect_true(logged(custom$log, "Time domain : FALSE"))
 expect_true(logged(custom$log, "Intensity exponent : 5"))
+expect_true(logged(custom$log, "Batch size : 256"))
 
 ## The parameter block reflects this run rather than the defaults.
 expect_false(logged(custom$log, "min datapoints MS1 : 5"))

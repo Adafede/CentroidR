@@ -28,7 +28,8 @@ centroid_one_file(
   valley_hws = 2L,
   baseline_subtract = FALSE,
   domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
-  mz_ref = 100
+  mz_ref = 100,
+  batch_size = 4096L
 )
 }
 \arguments{
@@ -140,6 +141,9 @@ spectrum.}
 \item{mz_ref}{numeric(1), > 0. Reference m/z at which \verb{mz_tol_da_*} applies
 unscaled for \code{domain_scaling} \code{"tof"}, \code{"orbitrap"}, or \code{"fticr"}.
 Default: 100.}
+
+\item{batch_size}{integer(1). Maximum number of spectra processed per memory
+batch. Must be at least 1. Default: 4096L.}
 }
 \value{
 logical(1). \code{TRUE} if the file was centroided, or \code{TRUE} if it was
@@ -175,7 +179,10 @@ of each spectrum. With the defaults (\eqn{t = 0.0025}, \eqn{p = 5}) this is
 the same spectrum.
 
 A group is reduced only when it holds at least \verb{min_datapoints_ms*} points
-of intensity > 0; otherwise it is dropped. Spectra left without any peak are
+of intensity > 0; otherwise it is dropped. This minimum-point threshold
+applies uniformly to isolated single-point groups as well as multi-point
+groups (with a fast pass-through when \verb{min_datapoints_ms* == 1L} and
+\code{intensity_method = "func"}). Spectra left without any peak are
 restored from the input (points with intensity > 0), so no spectrum is lost,
 and keep their input \code{centroided} flag; all other MS1 and MS2 spectra are
 flagged \code{centroided = TRUE}.

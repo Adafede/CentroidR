@@ -161,13 +161,16 @@
     on.exit(restore_logger(), add = TRUE)
   }
   make_int_fun <- function(int_fun, min_datapoints) {
-    function(intensities) {
+    fn <- function(intensities) {
       if (sum(intensities > 0, na.rm = TRUE) >= min_datapoints) {
         int_fun(intensities)
       } else {
         0
       }
     }
+    attr(fn, "centroidr_base_fun") <- int_fun
+    attr(fn, "centroidr_min_datapoints") <- as.integer(min_datapoints)
+    fn
   }
   custom_int_fun_ms1 <- make_int_fun(int_fun_ms1, min_datapoints_ms1)
   custom_int_fun_ms2 <- make_int_fun(int_fun_ms2, min_datapoints_ms2)
@@ -255,11 +258,11 @@
     .log_trace(paste0("Exporting: ", basename(outf)))
     tmp_outf <- temp_files[[1L]]
   }
+  .log_trace(paste0("Making a few fixes inside mzML: ", basename(outf)))
+  .fix_xml(tmp_outf, run_id_name = basename(outf))
+  .log_trace(paste0("Made fixes inside mzML: ", basename(outf)))
   .replace_file(tmp_outf, outf)
   .log_trace(paste0("Exported: ", basename(outf)))
-  .log_trace(paste0("Making a few fixes inside mzML: ", basename(outf)))
-  .fix_xml(outf)
-  .log_trace(paste0("Made fixes inside mzML: ", basename(outf)))
   .log_success(paste0("Successfully centroided: ", basename(outf)))
   TRUE
 }

@@ -59,3 +59,6 @@ POLISH_LOG.md
 
 # local agent ledger
 .agent-work/
+
+# local benchmarks
+benchmarks/

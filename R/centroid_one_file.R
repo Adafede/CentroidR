@@ -87,6 +87,8 @@
 #' @param mz_ref numeric(1), > 0. Reference m/z at which `mz_tol_da_*` applies
 #'   unscaled for `domain_scaling` `"tof"`, `"orbitrap"`, or `"fticr"`.
 #'   Default: 100.
+#' @param batch_size integer(1). Maximum number of spectra processed per memory
+#'   batch. Must be at least 1. Default: 4096L.
 #'
 #' @return logical(1). `TRUE` if the file was centroided, or `TRUE` if it was
 #'   skipped because the output file already existed; `FALSE` if the input was
@@ -195,7 +197,8 @@ centroid_one_file <- function(
   valley_hws = 2L,
   baseline_subtract = FALSE,
   domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
-  mz_ref = 100
+  mz_ref = 100,
+  batch_size = 4096L
 ) {
   cfg <- .validate_centroid_args(
     file = file,
@@ -221,7 +224,8 @@ centroid_one_file <- function(
     valley_hws = valley_hws,
     baseline_subtract = baseline_subtract,
     domain_scaling = domain_scaling,
-    mz_ref = mz_ref
+    mz_ref = mz_ref,
+    batch_size = batch_size
   )
 
   outf <- sub(

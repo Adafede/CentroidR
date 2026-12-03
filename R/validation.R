@@ -200,6 +200,7 @@
     "Valley hws" = cfg$valley_hws,
     "Baseline subtract" = cfg$baseline_subtract,
     "Domain scaling" = cfg$domain_scaling,
-    "Reference m/z" = cfg$mz_ref
+    "Reference m/z" = cfg$mz_ref,
+    "Batch size" = cfg$batch_size
   )
 }

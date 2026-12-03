@@ -77,15 +77,18 @@
 
 #' Stream-rewrite an mzML file written by mzR
 #'
-#' Replaces `value="nan"` with the `xs:double` literal `value="NaN"` (same byte
-#' length) and the `<run id="Experiment_1"` placeholder with `run_attr`. The
-#' run element precedes every indexed element, so every indexedmzML byte offset
-#' moves by the byte length difference of the run id; `.shift_index_offsets()`
-#' applies it. Streams in binary mode preserving the input line endings so byte
-#' offsets and `<fileChecksum>` remain exact on both LF and CRLF files.
+#' Normalizes non-`xs:double` ProteoWizard/mzR literals (`value="nan"`,
+#' `value="-nan"`, `value="inf"`, `value="-inf"`) to valid XML Schema literals
+#' (`NaN`, `INF`, `-INF`) and replaces the `<run id="Experiment_1"` placeholder
+#' with `run_attr`. The run element precedes every indexed element, so every
+#' indexedmzML byte offset moves by the byte length difference of the run id;
+#' `.shift_index_offsets()` applies it (with full index recomputation if
+#' length-changing `-nan` literals occurred). Streams in binary mode preserving
+#' input line endings so byte offsets and `<fileChecksum>` remain exact on both
+#' LF and CRLF files.
 #'
-#' @return numeric(1), invisibly. Byte length of the output up to the end of
-#'   the `<fileChecksum>` open tag, or `NA` if the file has none.
+#' @return list with `checksum_end` (numeric(1)) and `has_var_shift`
+#'   (logical(1)), invisibly.
 #' @noRd
 .rewrite_xml_stream <- function(in_path, out_path, run_attr) {
   run_placeholder <- '<run id="Experiment_1"'
@@ -96,7 +99,13 @@
   shift <- 0
   bytes_out <- 0
   checksum_end <- NA_real_
+  has_var_shift <- FALSE
   checksum_tag <- "<fileChecksum>"
+  eq_literals <- list(
+    c('value="nan"', 'value="NaN"'),
+    c('value="inf"', 'value="INF"'),
+    c('value="-inf"', 'value="-INF"')
+  )
   con_in <- file(in_path, open = "rb")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(out_path, open = "wb")
@@ -106,23 +115,39 @@
     if (length(chunk) == 0L) {
       break
     }
-    chunk <- gsub(
-      pattern = 'value="nan"',
-      replacement = 'value="NaN"',
-      x = chunk,
-      fixed = TRUE,
-      useBytes = TRUE
-    )
-    run_line <- grepl(run_placeholder, chunk, fixed = TRUE, useBytes = TRUE)
-    if (any(run_line)) {
-      chunk <- gsub(
-        pattern = run_placeholder,
-        replacement = run_attr,
-        x = chunk,
+    for (pair in eq_literals) {
+      hit <- grep(pair[[1L]], chunk, fixed = TRUE, useBytes = TRUE)
+      if (length(hit) > 0L) {
+        chunk[hit] <- gsub(
+          pattern = pair[[1L]],
+          replacement = pair[[2L]],
+          x = chunk[hit],
+          fixed = TRUE,
+          useBytes = TRUE
+        )
+      }
+    }
+    neg_nan_hit <- grep('value="-nan"', chunk, fixed = TRUE, useBytes = TRUE)
+    if (length(neg_nan_hit) > 0L) {
+      chunk[neg_nan_hit] <- gsub(
+        pattern = 'value="-nan"',
+        replacement = 'value="NaN"',
+        x = chunk[neg_nan_hit],
         fixed = TRUE,
         useBytes = TRUE
       )
-      shift <- shift + sum(run_line) * run_shift
+      has_var_shift <- TRUE
+    }
+    run_hit <- grep(run_placeholder, chunk, fixed = TRUE, useBytes = TRUE)
+    if (length(run_hit) > 0L) {
+      chunk[run_hit] <- gsub(
+        pattern = run_placeholder,
+        replacement = run_attr,
+        x = chunk[run_hit],
+        fixed = TRUE,
+        useBytes = TRUE
+      )
+      shift <- shift + length(run_hit) * run_shift
     }
     if (shift != 0) {
       chunk <- .shift_index_offsets(chunk, shift)
@@ -145,7 +170,134 @@
     bytes_out <- bytes_out + sum(line_bytes)
     writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
   }
-  invisible(checksum_end)
+  invisible(list(
+    checksum_end = checksum_end,
+    has_var_shift = has_var_shift,
+    eol = eol
+  ))
+}
+
+#' Scan exact byte positions of `<spectrum>`, `<chromatogram>`, and `<indexList>`
+#' @noRd
+.scan_index_positions <- function(path, eol) {
+  eol_bytes <- nchar(eol, type = "bytes")
+  offsets <- new.env(parent = emptyenv())
+  index_list_pos <- NA_real_
+  pos <- 0
+  con <- file(path, open = "rb")
+  on.exit(close(con), add = TRUE)
+  repeat {
+    chunk <- readLines(con, n = 65536L, warn = FALSE)
+    if (length(chunk) == 0L) {
+      break
+    }
+    line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
+    line_starts <- pos + c(0, cumsum(line_bytes[-length(line_bytes)]))
+    for (tag in c("<spectrum ", "<chromatogram ")) {
+      hits <- grep(tag, chunk, fixed = TRUE, useBytes = TRUE)
+      for (i in hits) {
+        line <- chunk[[i]]
+        m <- regexpr('id="([^"]+)"', line, perl = TRUE, useBytes = TRUE)
+        if (m > 0L) {
+          id_attr <- regmatches(line, m)
+          id_val <- sub('^id="([^"]+)"$', "\\1", id_attr)
+          col <- as.numeric(regexpr(tag, line, fixed = TRUE, useBytes = TRUE)) -
+            1
+          offsets[[id_val]] <- line_starts[[i]] + col
+        }
+      }
+    }
+    il_hits <- grep("<indexList ", chunk, fixed = TRUE, useBytes = TRUE)
+    if (length(il_hits) > 0L) {
+      i <- il_hits[[1L]]
+      col <- as.numeric(
+        regexpr("<indexList ", chunk[[i]], fixed = TRUE, useBytes = TRUE)
+      ) -
+        1
+      index_list_pos <- line_starts[[i]] + col
+    }
+    pos <- pos + sum(line_bytes)
+  }
+  list(offsets = offsets, index_list_pos = index_list_pos)
+}
+
+#' Stream-rewrite `<offset>` and `<indexListOffset>` with exact byte positions
+#' @noRd
+.rewrite_index_offsets <- function(path, tmp_out, pos_info, eol) {
+  eol_bytes <- nchar(eol, type = "bytes")
+  con_in <- file(path, open = "rb")
+  on.exit(close(con_in), add = TRUE)
+  con_out <- file(tmp_out, open = "wb")
+  on.exit(close(con_out), add = TRUE)
+
+  bytes_out <- 0
+  checksum_end <- NA_real_
+  checksum_tag <- "<fileChecksum>"
+  off_re <- '^(\\s*<offset [^>]*idRef="([^"]+)"[^>]*>)([0-9]+)(</offset>.*)$'
+  ilo_re <- "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+
+  repeat {
+    chunk <- readLines(con_in, n = 65536L, warn = FALSE)
+    if (length(chunk) == 0L) {
+      break
+    }
+    off_hits <- grep("<offset ", chunk, fixed = TRUE, useBytes = TRUE)
+    for (i in off_hits) {
+      line <- chunk[[i]]
+      if (grepl(off_re, line, perl = TRUE, useBytes = TRUE)) {
+        id_ref <- sub(off_re, "\\2", line, perl = TRUE, useBytes = TRUE)
+        if (exists(id_ref, envir = pos_info$offsets, inherits = FALSE)) {
+          chunk[[i]] <- paste0(
+            sub(off_re, "\\1", line, perl = TRUE, useBytes = TRUE),
+            sprintf("%.0f", pos_info$offsets[[id_ref]]),
+            sub(off_re, "\\4", line, perl = TRUE, useBytes = TRUE)
+          )
+        }
+      }
+    }
+    ilo_hits <- grep("<indexListOffset>", chunk, fixed = TRUE, useBytes = TRUE)
+    if (length(ilo_hits) > 0L && is.finite(pos_info$index_list_pos)) {
+      for (i in ilo_hits) {
+        line <- chunk[[i]]
+        if (grepl(ilo_re, line, perl = TRUE, useBytes = TRUE)) {
+          chunk[[i]] <- paste0(
+            sub(ilo_re, "\\1", line, perl = TRUE, useBytes = TRUE),
+            sprintf("%.0f", pos_info$index_list_pos),
+            sub(ilo_re, "\\3", line, perl = TRUE, useBytes = TRUE)
+          )
+        }
+      }
+    }
+    tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
+    line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
+    if (length(tag_line) > 0L) {
+      i <- tag_line[[1L]]
+      checksum_end <- bytes_out +
+        sum(line_bytes[seq_len(i - 1L)]) +
+        as.numeric(regexpr(
+          checksum_tag,
+          chunk[[i]],
+          fixed = TRUE,
+          useBytes = TRUE
+        )) +
+        nchar(checksum_tag, type = "bytes") -
+        1
+    }
+    bytes_out <- bytes_out + sum(line_bytes)
+    writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
+  }
+  checksum_end
+}
+
+#' Recompute exact indexedmzML byte offsets after variable-length XML edits
+#' @noRd
+.recompute_index_offsets <- function(path, eol) {
+  pos_info <- .scan_index_positions(path, eol)
+  tmp2 <- tempfile(tmpdir = dirname(path))
+  on.exit(unlink(tmp2), add = TRUE)
+  checksum_end <- .rewrite_index_offsets(path, tmp2, pos_info, eol)
+  .replace_file(tmp2, path)
+  checksum_end
 }
 
 #' Write the indexedmzML SHA-1 file checksum
@@ -194,11 +346,15 @@
 }
 
 #' @noRd
-.fix_xml <- function(file_path) {
+.fix_xml <- function(file_path, run_id_name = basename(file_path)) {
   temp_file <- tempfile(tmpdir = dirname(file_path))
   on.exit(unlink(temp_file), add = TRUE)
-  run_attr <- sprintf('<run id="%s"', .run_id(basename(file_path)))
-  checksum_end <- .rewrite_xml_stream(file_path, temp_file, run_attr)
+  run_attr <- sprintf('<run id="%s"', .run_id(run_id_name))
+  info <- .rewrite_xml_stream(file_path, temp_file, run_attr)
+  checksum_end <- info$checksum_end
+  if (info$has_var_shift) {
+    checksum_end <- .recompute_index_offsets(temp_file, info$eol)
+  }
   if (!is.na(checksum_end)) {
     .write_file_checksum(temp_file, checksum_end)
   }

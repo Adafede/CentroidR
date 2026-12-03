@@ -113,3 +113,40 @@ expect_equal(nrow(tight[[2]]), 5L)
 expect_equal(nrow(at[[1]]), 1L)
 expect_equal(nrow(below[[1]]), 3L)
 expect_true(nrow(at[[1]]) < nrow(below[[1]]))
+
+## Isolated singleton points (anyDuplicated(grps) == 0L) must also obey
+## min_datapoints_ms*: under min_datapoints_ms1 = 5L, 3 isolated noise spikes
+## are dropped and restored as uncentroided profile data (centroided = FALSE),
+## whereas under min_datapoints_ms1 = 1L they are flagged centroided = TRUE.
+iso_sp <- make_test_spectra(
+  1L,
+  list(c(100, 200, 300)),
+  list(c(10, 50, 20)),
+  centroided = FALSE
+)
+iso_gated <- centroid_temp_spectra(
+  iso_sp,
+  tag = "iso_gated_",
+  min_datapoints_ms1 = 5L
+)
+expect_true(iso_gated$ok)
+iso_gated_sp <- Spectra::Spectra(
+  iso_gated$outfile,
+  backend = Spectra::MsBackendMzR()
+)
+expect_identical(Spectra::centroided(iso_gated_sp), FALSE)
+expect_equal(nrow(Spectra::peaksData(iso_gated_sp)[[1L]]), 3L)
+
+iso_pass <- centroid_temp_spectra(
+  iso_sp,
+  tag = "iso_pass_",
+  min_datapoints_ms1 = 1L
+)
+expect_true(iso_pass$ok)
+iso_pass_sp <- Spectra::Spectra(
+  iso_pass$outfile,
+  backend = Spectra::MsBackendMzR()
+)
+expect_identical(Spectra::centroided(iso_pass_sp), TRUE)
+expect_equal(nrow(Spectra::peaksData(iso_pass_sp)[[1L]]), 3L)
+unlink(c(iso_gated$dir, iso_pass$dir), recursive = TRUE)

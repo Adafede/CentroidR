@@ -490,3 +490,161 @@ centroidr_reset_logging()
 expect_true(all(check_mzml_index(multi_batch_out)))
 
 unlink(xml_dir, recursive = TRUE)
+
+## 5. Atomic publish on .fix_xml() failure, run_id_name, inf/-inf/-nan, and
+##    10^k offset digit-boundary growth
+
+## 5a. If .fix_xml() errors during centroid_one_file(), outf must NOT exist on
+## disk and zero tmp_* dirs/files remain in outd.
+atom_dir <- tempfile("atomic_fail_")
+dir.create(atom_dir)
+atom_in <- write_test_mzml(sp_3, file.path(atom_dir, "profile_atom.mzML"))
+atom_out <- file.path(atom_dir, "centroided_atom.mzML")
+suppressMessages(base::trace(
+  ".fix_xml",
+  where = asNamespace("CentroidR"),
+  tracer = quote(stop("Simulated XML failure")),
+  print = FALSE
+))
+atom_ok <- CentroidR::centroid_one_file(
+  file = atom_in,
+  pattern = "profile_",
+  replacement = "centroided_"
+)
+suppressMessages(base::untrace(".fix_xml", where = asNamespace("CentroidR")))
+centroidr_reset_logging()
+expect_false(atom_ok)
+expect_false(file.exists(atom_out))
+expect_equal(length(list.files(atom_dir, pattern = "^tmp_")), 0L)
+unlink(atom_dir, recursive = TRUE)
+
+## 5b. .fix_xml(..., run_id_name = ...) rewrites run/@id to target name while
+## preserving exact byte offsets and SHA-1 checksum.
+rid_dir <- tempfile("runid_arg_")
+dir.create(rid_dir)
+rid_tmp <- write_test_mzml(sp_3, file.path(rid_dir, "tmp_export_12345.mzML"))
+.fix_xml(rid_tmp, run_id_name = "final_sample_name.mzML")
+rid_lines <- readLines(rid_tmp, warn = FALSE)
+expect_true(any(grepl(
+  '<run id="final_sample_name.mzML"',
+  rid_lines,
+  fixed = TRUE
+)))
+expect_true(all(check_mzml_index(rid_tmp)))
+unlink(rid_dir, recursive = TRUE)
+
+## 5c. Non-xs:double literals inf, -inf, nan, and length-changing -nan are
+## normalized to INF, -INF, and NaN with byte-exact offsets and SHA-1 checksum.
+lit_dir <- tempfile("xml_literals_")
+dir.create(lit_dir)
+lit_raw <- file.path(lit_dir, "profile_lit.mzML")
+write_test_mzml(sp_3, lit_raw)
+lit_lines <- readLines(lit_raw, warn = FALSE)
+spec1_idx <- grep("<spectrum ", lit_lines, fixed = TRUE)[[1L]]
+lit_lines <- append(
+  lit_lines,
+  c(
+    '          <cvParam cvRef="MS" accession="MS:1000045" name="test1" value="inf"/>',
+    '          <cvParam cvRef="MS" accession="MS:1000045" name="test2" value="-inf"/>',
+    '          <cvParam cvRef="MS" accession="MS:1000045" name="test3" value="nan"/>',
+    '          <cvParam cvRef="MS" accession="MS:1000045" name="test4" value="-nan"/>'
+  ),
+  after = spec1_idx
+)
+lit_file <- file.path(lit_dir, "longer_target_sample.mzML")
+con_lit <- file(lit_file, open = "wb")
+writeLines(lit_lines, con_lit, sep = "\n", useBytes = TRUE)
+close(con_lit)
+.fix_xml(lit_file)
+lit_fixed <- readLines(lit_file, warn = FALSE)
+expect_true(any(grepl('value="INF"', lit_fixed, fixed = TRUE)))
+expect_true(any(grepl('value="-INF"', lit_fixed, fixed = TRUE)))
+expect_equal(sum(grepl('value="NaN"', lit_fixed, fixed = TRUE)), 2L)
+expect_false(any(grepl('value="-nan"', lit_fixed, fixed = TRUE)))
+expect_true(all(check_mzml_index(lit_file)))
+unlink(lit_dir, recursive = TRUE)
+
+## 5d. Digit-count growth across a 10^k boundary (999x -> 1000x) in both
+## <offset> and <indexListOffset> keeps byte offsets and SHA-1 checksum exact.
+digit_dir <- tempfile("xml_digit_10k_")
+dir.create(digit_dir)
+for (eol_sep in c("\n", "\r\n")) {
+  mk_lines <- function(pad_n) {
+    c(
+      '<?xml version="1.0" encoding="utf-8"?>',
+      "<indexedmzML>",
+      '  <run id="Experiment_1">',
+      sprintf("    <!-- %s -->", strrep("x", pad_n)),
+      '    <spectrum id="scan=1" index="0" defaultArrayLength="0"></spectrum>',
+      "  </run>",
+      '  <indexList count="1">',
+      '    <index name="spectrum">',
+      '      <offset idRef="scan=1">0</offset>',
+      "    </index>",
+      "  </indexList>",
+      "  <indexListOffset>0</indexListOffset>",
+      sprintf("  <fileChecksum>%s</fileChecksum>", strrep("0", 40L)),
+      "</indexedmzML>"
+    )
+  }
+  eb <- nchar(eol_sep, type = "bytes")
+  base_lines <- mk_lines(1L)
+  base_pos <- c(0, cumsum(nchar(base_lines, type = "bytes") + eb))
+  base_il <- base_pos[[grep("<indexList ", base_lines, fixed = TRUE)[[1L]]]] +
+    as.numeric(regexpr(
+      "<indexList ",
+      base_lines[[grep("<indexList ", base_lines, fixed = TRUE)[[1L]]]],
+      fixed = TRUE
+    )) -
+    1
+  pre_lines <- mk_lines(1L + (9980L - as.integer(base_il)))
+  ls_pos <- c(0, cumsum(nchar(pre_lines, type = "bytes") + eb))
+  sp_line <- grep("<spectrum ", pre_lines, fixed = TRUE)[[1L]]
+  sp_off <- ls_pos[[sp_line]] +
+    as.numeric(regexpr("<spectrum ", pre_lines[[sp_line]], fixed = TRUE)) -
+    1
+  il_line <- grep("<indexList ", pre_lines, fixed = TRUE)[[1L]]
+  il_off <- ls_pos[[il_line]] +
+    as.numeric(regexpr("<indexList ", pre_lines[[il_line]], fixed = TRUE)) -
+    1
+  expect_true(sp_off >= 9850 && sp_off < 10000)
+  expect_true(il_off >= 9950 && il_off < 10000)
+  pre_lines <- sub(
+    ">0</offset>",
+    sprintf(">%.0f</offset>", sp_off),
+    pre_lines,
+    fixed = TRUE
+  )
+  pre_lines <- sub(
+    "<indexListOffset>0</indexListOffset>",
+    sprintf("<indexListOffset>%.0f</indexListOffset>", il_off),
+    pre_lines,
+    fixed = TRUE
+  )
+  d_path <- file.path(
+    digit_dir,
+    paste0(
+      strrep("a", 150L),
+      if (eol_sep == "\r\n") "_crlf.mzML" else "_lf.mzML"
+    )
+  )
+  con_d <- file(d_path, open = "wb")
+  writeLines(pre_lines, con_d, sep = eol_sep, useBytes = TRUE)
+  close(con_d)
+  .fix_xml(d_path)
+  d_fixed <- readLines(d_path, warn = FALSE)
+  new_sp_off <- as.numeric(sub(
+    ".*>([0-9]+)</offset>.*",
+    "\\1",
+    grepv("<offset ", d_fixed, fixed = TRUE)
+  ))
+  new_il_off <- as.numeric(sub(
+    ".*<indexListOffset>([0-9]+)</indexListOffset>.*",
+    "\\1",
+    grepv("<indexListOffset>", d_fixed, fixed = TRUE)
+  ))
+  expect_true(new_sp_off >= 10000)
+  expect_true(new_il_off >= 10000)
+  expect_true(all(check_mzml_index(d_path)))
+}
+unlink(digit_dir, recursive = TRUE)

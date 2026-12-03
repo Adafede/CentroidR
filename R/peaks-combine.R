@@ -196,6 +196,66 @@
   list(mz = mzs, intensity = ints)
 }
 
+#' Handle spectra where every point is its own singleton group
+#' @noRd
+.combine_singletons <- function(
+  x,
+  mz_raw,
+  int_raw,
+  intensityFun,
+  mzFun,
+  weighted,
+  intensity_exponent,
+  centroid_method,
+  intensity_method
+) {
+  std_mz_fun <- identical(mzFun, base::mean) ||
+    identical(mzFun, stats::median) ||
+    identical(mzFun, base::max) ||
+    identical(mzFun, base::min)
+  mz_id_ok <- std_mz_fun ||
+    (weighted &&
+      !identical(centroid_method, "func") &&
+      (intensity_exponent == 0 || all(int_raw > 0)))
+  base_fun <- attr(intensityFun, "centroidr_base_fun")
+  min_dp <- attr(intensityFun, "centroidr_min_datapoints")
+  std_int <- function(f) {
+    identical(f, base::max) ||
+      identical(f, base::sum) ||
+      identical(f, base::mean)
+  }
+  if (identical(intensity_method, "func") && mz_id_ok) {
+    if (is.null(min_dp) && std_int(intensityFun)) {
+      return(x)
+    }
+    if (!is.null(min_dp) && min_dp == 1L && std_int(base_fun)) {
+      if (all(int_raw > 0)) {
+        return(x)
+      }
+      x[int_raw <= 0, "intensity"] <- 0
+      return(x)
+    }
+  }
+  if (!mz_id_ok) {
+    x[, "mz"] <- vapply(mz_raw, mzFun, numeric(1))
+  }
+  if (!is.null(min_dp) && min_dp > 1L) {
+    x[, "intensity"] <- 0
+    return(x)
+  }
+  gates <- vapply(int_raw, intensityFun, numeric(1))
+  if (identical(intensity_method, "func")) {
+    x[, "intensity"] <- gates
+  } else {
+    x[, "intensity"] <- ifelse(
+      !is.finite(gates) | gates <= 0,
+      0,
+      pmax(0, int_raw)
+    )
+  }
+  x
+}
+
 #' @noRd
 .peaks_combine <- function(
   x,
@@ -246,9 +306,21 @@
     domain_scaling = domain_scaling,
     mz_ref = mz_ref
   )
-  ## Nothing to combine when every m/z value landed in its own group.
+  ## Every m/z value landed in its own singleton group: enforce min_datapoints
+  ## and custom intensity/m/z rules consistently while keeping the zero-copy
+  ## identity fast path when min_datapoints == 1L and intensity_method == "func".
   if (anyDuplicated(grps) == 0L) {
-    return(x)
+    return(.combine_singletons(
+      x = x,
+      mz_raw = mz_raw,
+      int_raw = int_raw,
+      intensityFun = intensityFun,
+      mzFun = mzFun,
+      weighted = weighted,
+      intensity_exponent = intensity_exponent,
+      centroid_method = centroid_method,
+      intensity_method = intensity_method
+    ))
   }
   grp_idx <- split(seq_along(grps), grps)
   split_by_grp <- lapply(grp_idx, list)

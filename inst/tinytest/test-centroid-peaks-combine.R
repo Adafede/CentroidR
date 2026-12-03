@@ -193,6 +193,24 @@ with_dups <- combine(
 expect_equal(nrow(with_dups), 2L)
 expect_equal(rownames(with_dups), c("1", "2"))
 
+## Even when no m/z values collide, a gating intensityFun (e.g. min_datapoints
+## > 1) and non-"func" intensity_method / custom mzFun are honored.
+gated_singletons <- combine(
+  pk(c(100, 200, 300), c(1, 10, 100)),
+  tolerance = 0.0025,
+  ppm = 0,
+  intensityFun = function(v) if (length(v) >= 2L) max(v) else 0
+)
+expect_equal(as.numeric(gated_singletons[, "intensity"]), c(0, 0, 0))
+
+clamped_singletons <- combine(
+  pk(c(100, 200), c(-5, 10)),
+  tolerance = 0.0025,
+  ppm = 0,
+  intensity_method = "trapezoid"
+)
+expect_equal(as.numeric(clamped_singletons[, "intensity"]), c(0, 10))
+
 ## Additional peak columns are carried through and aggregated
 
 x_meta <- data.frame(

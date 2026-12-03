@@ -306,3 +306,35 @@ expect_equal(w7[1, "mz"], stats::weighted.mean(c(100, 110), c(10, 1)^7))
 expect_true(w7[1, "mz"] < w1[1, "mz"])
 expect_true(w1[1, "mz"] > 100)
 expect_true(w7[1, "mz"] < 100.001)
+
+## Vectorized .eval_intensity_gate() matches closure-based gating across sum/max
+.eval_intensity_gate <- getFromNamespace(".eval_intensity_gate", "CentroidR")
+mk_gated <- function(base_fn, dp) {
+  fn <- function(intensities) {
+    if (sum(intensities > 0, na.rm = TRUE) >= dp) base_fn(intensities) else 0
+  }
+  attr(fn, "centroidr_base_fun") <- base_fn
+  attr(fn, "centroidr_min_datapoints") <- as.integer(dp)
+  fn
+}
+expect_equal(.eval_intensity_gate(list(), numeric(0), base::max), numeric(0))
+g_test <- list(1L, 2:3, 4:7)
+i_test <- c(15, 0, 20, 1, 2, 3, 4)
+expect_equal(.eval_intensity_gate(g_test, i_test, base::sum), c(15, 20, 10))
+expect_equal(.eval_intensity_gate(g_test, i_test, base::max), c(15, 20, 4))
+expect_equal(
+  .eval_intensity_gate(g_test, i_test, mk_gated(base::sum, 2L)),
+  c(0, 0, 10)
+)
+expect_equal(
+  .eval_intensity_gate(g_test, i_test, mk_gated(base::max, 1L)),
+  c(15, 20, 4)
+)
+expect_equal(
+  .eval_intensity_gate(g_test, i_test, mk_gated(base::max, 2L)),
+  c(0, 0, 4)
+)
+expect_equal(
+  .eval_intensity_gate(g_test, i_test, mk_gated(base::max, 10L)),
+  c(0, 0, 0)
+)

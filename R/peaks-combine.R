@@ -66,6 +66,80 @@
   )
 }
 
+#' Vectorized intensity gate / aggregator for peak groups
+#' @noRd
+.eval_intensity_gate <- function(peak_groups, int_raw, intensityFun) {
+  n_grp <- length(peak_groups)
+  if (n_grp == 0L) {
+    return(numeric(0))
+  }
+  base_fun <- attr(intensityFun, "centroidr_base_fun")
+  min_dp <- attr(intensityFun, "centroidr_min_datapoints")
+  agg_fun <- base_fun %||% intensityFun
+  dp_gate <- if (!is.null(base_fun)) min_dp else 0L
+  lens <- lengths(peak_groups)
+
+  if (
+    all(lens > 0L) &&
+      (identical(agg_fun, base::max) || identical(agg_fun, base::sum))
+  ) {
+    out <- numeric(n_grp)
+    if (dp_gate > 0L && all(lens < dp_gate)) {
+      return(out)
+    }
+    is_sum <- identical(agg_fun, base::sum)
+    if (dp_gate > 0L) {
+      idx_all <- unlist(peak_groups, use.names = FALSE)
+      vals <- int_raw[idx_all]
+      grp_id <- rep.int(seq_len(n_grp), lens)
+      pos_mask <- !is.na(vals) & vals > 0
+      pos_counts <- tabulate(grp_id[pos_mask], nbins = n_grp)
+      keep <- pos_counts >= dp_gate
+      if (!any(keep)) {
+        return(out)
+      }
+      if (is_sum) {
+        sums <- rowsum(vals, grp_id, reorder = FALSE)
+        out[keep] <- as.numeric(sums[keep, 1L])
+        return(out)
+      }
+      k1 <- keep & lens == 1L
+      if (any(k1)) {
+        out[k1] <- int_raw[unlist(peak_groups[k1], use.names = FALSE)]
+      }
+      k2 <- keep & lens > 1L
+      if (any(k2)) {
+        out[k2] <- vapply(
+          peak_groups[k2],
+          function(i) max(int_raw[i]),
+          numeric(1)
+        )
+      }
+      return(out)
+    }
+    if (is_sum) {
+      idx_all <- unlist(peak_groups, use.names = FALSE)
+      grp_id <- rep.int(seq_len(n_grp), lens)
+      return(as.numeric(
+        rowsum(int_raw[idx_all], grp_id, reorder = FALSE)[, 1L]
+      ))
+    }
+    one <- lens == 1L
+    if (any(one)) {
+      out[one] <- int_raw[unlist(peak_groups[one], use.names = FALSE)]
+    }
+    if (!all(one)) {
+      out[!one] <- vapply(
+        peak_groups[!one],
+        function(i) max(int_raw[i]),
+        numeric(1)
+      )
+    }
+    return(out)
+  }
+  vapply(peak_groups, function(i) intensityFun(int_raw[i]), numeric(1))
+}
+
 #' @noRd
 .peak_group_intensities <- function(
   peak_groups,
@@ -76,20 +150,18 @@
   intensity_exponent = 3,
   baseline_subtract = FALSE
 ) {
+  gates <- .eval_intensity_gate(peak_groups, int_raw, intensityFun)
   if (identical(intensity_method, "func")) {
-    return(vapply(
-      peak_groups,
-      function(i) intensityFun(int_raw[i]),
-      numeric(1)
-    ))
+    return(gates)
   }
   vapply(
-    peak_groups,
-    function(i) {
-      gate <- intensityFun(int_raw[i])
+    seq_along(peak_groups),
+    function(k) {
+      gate <- gates[[k]]
       if (!is.finite(gate) || gate <= 0) {
         return(0)
       }
+      i <- peak_groups[[k]]
       if (identical(intensity_method, "trapezoid")) {
         return(.trapezoid_area(
           mz_raw[i],
@@ -322,11 +394,13 @@
       intensity_method = intensity_method
     ))
   }
-  grp_idx <- split(seq_along(grps), grps)
-  split_by_grp <- lapply(grp_idx, list)
-  big <- which(lengths(grp_idx) >= 3L)
+  grp_idx <- unname(split(seq_along(grps), grps))
+  grp_lens <- lengths(grp_idx)
+  min_split_len <- max(3L, as.integer(valley_hws) + 2L)
+  big <- which(grp_lens >= min_split_len)
+  did_split <- FALSE
   if (length(big) > 0L) {
-    split_by_grp[big] <- lapply(
+    big_splits <- lapply(
       grp_idx[big],
       .split_peak_group,
       int_raw = int_raw,
@@ -334,11 +408,19 @@
       hws = valley_hws,
       baseline_subtract = baseline_subtract
     )
+    if (any(lengths(big_splits) > 1L)) {
+      did_split <- TRUE
+      split_by_grp <- lapply(grp_idx, list)
+      split_by_grp[big] <- big_splits
+      peak_groups <- unlist(split_by_grp, recursive = FALSE, use.names = FALSE)
+    }
   }
-  peak_groups <- unlist(split_by_grp, recursive = FALSE, use.names = FALSE)
+  if (!did_split) {
+    peak_groups <- grp_idx
+  }
   peak_names <- as.character(seq_along(peak_groups))
 
-  is_split <- if (deconvolve) {
+  is_split <- if (deconvolve && did_split) {
     rep(lengths(split_by_grp) > 1L, lengths(split_by_grp))
   } else {
     logical(length(peak_groups))
@@ -369,11 +451,7 @@
         "apex"
       }
       raw_vals <- vapply(fits, `[[`, numeric(1), field)
-      gates <- vapply(
-        unsplit_groups,
-        function(i) intensityFun(int_raw[i]),
-        numeric(1)
-      )
+      gates <- .eval_intensity_gate(unsplit_groups, int_raw, intensityFun)
       ints[unsplit_idx] <- ifelse(!is.finite(gates) | gates <= 0, 0, raw_vals)
     } else {
       mzs[unsplit_idx] <- .peak_group_mzs(

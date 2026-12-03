@@ -68,12 +68,14 @@ expect_true(
 peaks_time_false <- centroid_profile(
   mz = c(100, 104),
   intensity = c(100, 1),
+  domain_scaling = "legacy",
   time_domain = FALSE
 )
 
 peaks_time_true <- centroid_profile(
   mz = c(100, 104),
   intensity = c(100, 1),
+  domain_scaling = "legacy",
   time_domain = TRUE
 )
 

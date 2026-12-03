@@ -33,8 +33,8 @@
 #'   with `centroid_method`; if `FALSE`, with `mz_fun_ms*`. Default: TRUE.
 #' @param time_domain logical(1). Only for `domain_scaling = "legacy"`: if
 #'   `TRUE`, adjacent points are grouped on \eqn{\sqrt{m/z}} instead of m/z
-#'   (see Details). Ignored for the other `domain_scaling` values. Default:
-#'   TRUE.
+#'   (see Details). Ignored for all other `domain_scaling` values, including
+#'   the default `"tof"`. Default: TRUE.
 #' @param intensity_exponent numeric(1), \eqn{\ge 0}. Exponent \eqn{p} of the
 #'   intensity weights \eqn{w_i = I_i^p} of the power-weighted mean
 #'   (`centroid_method = "weighted"`, and its fallback in `"gaussian"`).
@@ -54,7 +54,9 @@
 #'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
 #'   or `"trapezoid"` (trapezoidal integral over m/z, intensity times m/z).
 #'   Groups of a single point, and spectra in which no two points are grouped,
-#'   report heights for every method.
+#'   report heights for every method; when `min_datapoints_ms1 == 1L` or
+#'   `min_datapoints_ms2 == 1L` with an area mode, `centroid_one_file()` logs a
+#'   `WARN` diagnostic noting that singletons report height rather than area.
 #' @param deconvolve logical(1). If `TRUE`, sub-peaks of a split group are
 #'   refitted after subtracting the Gaussian tails
 #'   \eqn{A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)} of the other sub-peaks
@@ -73,14 +75,15 @@
 #' @param domain_scaling character(1). Grouping tolerance model. A new group
 #'   starts where adjacent profile points at \eqn{m < m'} satisfy
 #'   \eqn{m' - m \ge \delta(m)}:
+#'   `"tof"` (default), `"orbitrap"`, `"fticr"`:
+#'   \eqn{\delta = t (m / m_{ref})^\alpha + 10^{-6} p\,m} with
+#'   \eqn{\alpha = 1/2, 3/2, 2} (constant sampling interval in flight time,
+#'   \eqn{m \propto t^2}; in Orbitrap frequency, \eqn{m \propto f^{-2}}; in
+#'   cyclotron frequency, \eqn{m \propto f^{-1}});
 #'   `"linear"`: \eqn{\delta = t + 10^{-6} p\,m} (identical to
 #'   `MsCoreUtils::group()` on m/z);
-#'   `"tof"`, `"orbitrap"`, `"fticr"`: \eqn{\delta = t (m / m_{ref})^\alpha +
-#'   10^{-6} p\,m} with \eqn{\alpha = 1/2, 3/2, 2} (constant sampling interval
-#'   in flight time, \eqn{m \propto t^2}; in Orbitrap frequency,
-#'   \eqn{m \propto f^{-2}}; in cyclotron frequency, \eqn{m \propto f^{-1}});
-#'   `"legacy"` (default): `MsCoreUtils::group()` on \eqn{\sqrt{m}} with
-#'   absolute tolerance \eqn{t / \sqrt{m_{min}}} if `time_domain = TRUE`, else
+#'   `"legacy"`: `MsCoreUtils::group()` on \eqn{\sqrt{m}} with absolute
+#'   tolerance \eqn{t / \sqrt{m_{min}}} if `time_domain = TRUE`, else
 #'   `"linear"`. \eqn{t} is `mz_tol_da_ms*`, \eqn{p} is `mz_tol_ppm_ms*`,
 #'   \eqn{m_{ref}} is `mz_ref`, \eqn{m_{min}} is the lowest m/z of the
 #'   spectrum.
@@ -109,14 +112,21 @@
 #' is reduced to one m/z (`mz_weighted`, `centroid_method`) and one intensity
 #' (`intensity_method`), optionally after tail subtraction (`deconvolve`).
 #'
-#' With the default `domain_scaling = "legacy"` and `time_domain = TRUE`, the
-#' tolerance is applied to \eqn{\sqrt{m}}. Since
-#' \eqn{d\sqrt{m} = dm / (2\sqrt{m})}, the effective m/z tolerance is
+#' Recommended analyzer presets for `domain_scaling` and `mz_ref` (with
+#' `mz_tol_da_*` tuned to the instrument's profile point spacing at `mz_ref`):
+#' - **TOF** (default): `domain_scaling = "tof"`, `mz_ref = 100`
+#' - **Orbitrap**: `domain_scaling = "orbitrap"`, `mz_ref = 200`
+#' - **FT-ICR**: `domain_scaling = "fticr"`, `mz_ref = 400`
+#' - **Constant m/z spacing**: `domain_scaling = "linear"`
+#' - **Backward compatibility (0.0.0.9004)**: `domain_scaling = "legacy"`
+#'
+#' With `domain_scaling = "legacy"` and `time_domain = TRUE`, the tolerance is
+#' applied to \eqn{\sqrt{m}}. Since \eqn{d\sqrt{m} = dm / (2\sqrt{m})}, the
+#' effective m/z tolerance is
 #' \eqn{\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m}:
 #' twice the nominal values at \eqn{m_{min}}, and dependent on the lowest m/z
-#' of each spectrum. With the defaults (\eqn{t = 0.0025}, \eqn{p = 5}) this is
-#' 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in
-#' the same spectrum.
+#' of each spectrum. With `t = 0.0025` and `p = 5` this is 0.006 at m/z 100 in
+#' a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.
 #'
 #' A group is reduced only when it holds at least `min_datapoints_ms*` points
 #' of intensity > 0; otherwise it is dropped. This minimum-point threshold
@@ -196,7 +206,7 @@ centroid_one_file <- function(
   valley_ratio = 0.2,
   valley_hws = 2L,
   baseline_subtract = FALSE,
-  domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
+  domain_scaling = c("tof", "orbitrap", "fticr", "linear", "legacy"),
   mz_ref = 100,
   batch_size = 4096L
 ) {
@@ -270,6 +280,24 @@ centroid_one_file <- function(
   params <- .format_run_params(cfg)
   for (param_name in names(params)) {
     .log_info(paste0(param_name, " : ", params[[param_name]]))
+  }
+  if (
+    cfg$intensity_method %in%
+      c("gaussian_area", "trapezoid") &&
+      (cfg$min_datapoints_ms1 == 1L || cfg$min_datapoints_ms2 == 1L)
+  ) {
+    levels_1 <- c(
+      if (cfg$min_datapoints_ms1 == 1L) "MS1",
+      if (cfg$min_datapoints_ms2 == 1L) "MS2"
+    )
+    .log_warn(paste0(
+      "intensity_method = \"",
+      cfg$intensity_method,
+      "\" with min_datapoints == 1L (",
+      paste(levels_1, collapse = ", "),
+      "): isolated single-point peaks have zero m/z width and report ",
+      "intensity heights rather than integrated areas."
+    ))
   }
 
   tryCatch(

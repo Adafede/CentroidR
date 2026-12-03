@@ -84,7 +84,7 @@ CentroidR::centroid_one_file(
 ```
 
 For Gaussian m/z centroiding, continuous apex interpolation, multiplet tail
-subtraction, baseline subtraction, and TOF domain scaling:
+subtraction, and edge-baseline subtraction (using the default `"tof"` scaling):
 
 ```r
 CentroidR::centroid_one_file(
@@ -94,10 +94,20 @@ CentroidR::centroid_one_file(
   centroid_method = "gaussian",
   intensity_method = "gaussian_apex",
   deconvolve = TRUE,
-  baseline_subtract = TRUE,
-  domain_scaling = "tof"
+  baseline_subtract = TRUE
 )
 ```
+
+### Analyzer presets
+
+`domain_scaling` defaults to `"tof"` (`mz_ref = 100`). Recommended presets when
+`mz_tol_da_*` matches the profile point spacing at `mz_ref`:
+
+- **TOF** (default): `domain_scaling = "tof"`, `mz_ref = 100`
+- **Orbitrap**: `domain_scaling = "orbitrap"`, `mz_ref = 200`
+- **FT-ICR**: `domain_scaling = "fticr"`, `mz_ref = 400`
+- **Constant m/z spacing**: `domain_scaling = "linear"`
+- **Backward compatibility (0.0.0.9004)**: `domain_scaling = "legacy"`
 
 From the command line:
 

@@ -27,7 +27,7 @@ centroid_one_file(
   valley_ratio = 0.2,
   valley_hws = 2L,
   baseline_subtract = FALSE,
-  domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr"),
+  domain_scaling = c("tof", "orbitrap", "fticr", "linear", "legacy"),
   mz_ref = 100,
   batch_size = 4096L
 )
@@ -77,8 +77,8 @@ with \code{centroid_method}; if \code{FALSE}, with \verb{mz_fun_ms*}. Default: T
 
 \item{time_domain}{logical(1). Only for \code{domain_scaling = "legacy"}: if
 \code{TRUE}, adjacent points are grouped on \eqn{\sqrt{m/z}} instead of m/z
-(see Details). Ignored for the other \code{domain_scaling} values. Default:
-TRUE.}
+(see Details). Ignored for all other \code{domain_scaling} values, including
+the default \code{"tof"}. Default: TRUE.}
 
 \item{intensity_exponent}{numeric(1), \eqn{\ge 0}. Exponent \eqn{p} of the
 intensity weights \eqn{w_i = I_i^p} of the power-weighted mean
@@ -100,7 +100,9 @@ maximum without a valid fit), \code{"gaussian_area"} (\eqn{A \sigma
 \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
 or \code{"trapezoid"} (trapezoidal integral over m/z, intensity times m/z).
 Groups of a single point, and spectra in which no two points are grouped,
-report heights for every method.}
+report heights for every method; when \code{min_datapoints_ms1 == 1L} or
+\code{min_datapoints_ms2 == 1L} with an area mode, \code{centroid_one_file()} logs a
+\code{WARN} diagnostic noting that singletons report height rather than area.}
 
 \item{deconvolve}{logical(1). If \code{TRUE}, sub-peaks of a split group are
 refitted after subtracting the Gaussian tails
@@ -126,14 +128,15 @@ subtracted before valley splitting and estimation. Default: FALSE.}
 \item{domain_scaling}{character(1). Grouping tolerance model. A new group
 starts where adjacent profile points at \eqn{m < m'} satisfy
 \eqn{m' - m \ge \delta(m)}:
+\code{"tof"} (default), \code{"orbitrap"}, \code{"fticr"}:
+\eqn{\delta = t (m / m_{ref})^\alpha + 10^{-6} p\,m} with
+\eqn{\alpha = 1/2, 3/2, 2} (constant sampling interval in flight time,
+\eqn{m \propto t^2}; in Orbitrap frequency, \eqn{m \propto f^{-2}}; in
+cyclotron frequency, \eqn{m \propto f^{-1}});
 \code{"linear"}: \eqn{\delta = t + 10^{-6} p\,m} (identical to
 \code{MsCoreUtils::group()} on m/z);
-\code{"tof"}, \code{"orbitrap"}, \code{"fticr"}: \eqn{\delta = t (m / m_{ref})^\alpha +
-10^{-6} p\,m} with \eqn{\alpha = 1/2, 3/2, 2} (constant sampling interval
-in flight time, \eqn{m \propto t^2}; in Orbitrap frequency,
-\eqn{m \propto f^{-2}}; in cyclotron frequency, \eqn{m \propto f^{-1}});
-\code{"legacy"} (default): \code{MsCoreUtils::group()} on \eqn{\sqrt{m}} with
-absolute tolerance \eqn{t / \sqrt{m_{min}}} if \code{time_domain = TRUE}, else
+\code{"legacy"}: \code{MsCoreUtils::group()} on \eqn{\sqrt{m}} with absolute
+tolerance \eqn{t / \sqrt{m_{min}}} if \code{time_domain = TRUE}, else
 \code{"linear"}. \eqn{t} is \verb{mz_tol_da_ms*}, \eqn{p} is \verb{mz_tol_ppm_ms*},
 \eqn{m_{ref}} is \code{mz_ref}, \eqn{m_{min}} is the lowest m/z of the
 spectrum.}
@@ -169,14 +172,23 @@ model of \code{domain_scaling}. Each group is then split recursively at valleys
 is reduced to one m/z (\code{mz_weighted}, \code{centroid_method}) and one intensity
 (\code{intensity_method}), optionally after tail subtraction (\code{deconvolve}).
 
-With the default \code{domain_scaling = "legacy"} and \code{time_domain = TRUE}, the
-tolerance is applied to \eqn{\sqrt{m}}. Since
-\eqn{d\sqrt{m} = dm / (2\sqrt{m})}, the effective m/z tolerance is
+Recommended analyzer presets for \code{domain_scaling} and \code{mz_ref} (with
+\verb{mz_tol_da_*} tuned to the instrument's profile point spacing at \code{mz_ref}):
+\itemize{
+\item \strong{TOF} (default): \code{domain_scaling = "tof"}, \code{mz_ref = 100}
+\item \strong{Orbitrap}: \code{domain_scaling = "orbitrap"}, \code{mz_ref = 200}
+\item \strong{FT-ICR}: \code{domain_scaling = "fticr"}, \code{mz_ref = 400}
+\item \strong{Constant m/z spacing}: \code{domain_scaling = "linear"}
+\item \strong{Backward compatibility (0.0.0.9004)}: \code{domain_scaling = "legacy"}
+}
+
+With \code{domain_scaling = "legacy"} and \code{time_domain = TRUE}, the tolerance is
+applied to \eqn{\sqrt{m}}. Since \eqn{d\sqrt{m} = dm / (2\sqrt{m})}, the
+effective m/z tolerance is
 \eqn{\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m}:
 twice the nominal values at \eqn{m_{min}}, and dependent on the lowest m/z
-of each spectrum. With the defaults (\eqn{t = 0.0025}, \eqn{p = 5}) this is
-0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in
-the same spectrum.
+of each spectrum. With \code{t = 0.0025} and \code{p = 5} this is 0.006 at m/z 100 in
+a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.
 
 A group is reduced only when it holds at least \verb{min_datapoints_ms*} points
 of intensity > 0; otherwise it is dropped. This minimum-point threshold

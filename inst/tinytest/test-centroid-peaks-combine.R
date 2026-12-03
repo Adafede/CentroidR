@@ -28,7 +28,8 @@ combine <- function(x, ...) {
     weighted = FALSE,
     spectrumMsLevel = 1L,
     msLevel = 1L,
-    timeDomain = FALSE
+    timeDomain = FALSE,
+    domain_scaling = "legacy"
   )
   do.call(.peaks_combine, utils::modifyList(args, list(...)))
 }
@@ -338,3 +339,30 @@ expect_equal(
   .eval_intensity_gate(g_test, i_test, mk_gated(base::max, 10L)),
   c(0, 0, 0)
 )
+expect_equal(
+  .eval_intensity_gate(
+    list(1:3, 4:6),
+    c(0, 10, 0, 0, 0, 5),
+    mk_gated(base::max, 2L)
+  ),
+  c(0, 0)
+)
+
+## Singleton fast-path with min_dp == 1L clamps non-positive intensities to 0
+## and custom non-identity mzFun transforms singleton m/z values.
+singleton_nonpos <- combine(
+  pk(c(100, 200, 300), c(-5, 0, 10)),
+  tolerance = 0.0025,
+  ppm = 0,
+  intensityFun = mk_gated(base::max, 1L)
+)
+expect_equal(as.numeric(singleton_nonpos[, "intensity"]), c(0, 0, 10))
+
+singleton_mzfun <- combine(
+  pk(c(100, 200), c(10, 20)),
+  tolerance = 0.0025,
+  ppm = 0,
+  weighted = FALSE,
+  mzFun = function(m) m + 0.001
+)
+expect_equal(as.numeric(singleton_mzfun[, "mz"]), c(100.001, 200.001))

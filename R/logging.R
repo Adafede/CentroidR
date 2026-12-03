@@ -27,6 +27,9 @@
 .log_error <- function(msg) .log_emit("ERROR", 200L, msg)
 
 #' @noRd
+.log_warn <- function(msg) .log_emit("WARN", 300L, msg)
+
+#' @noRd
 .log_success <- function(msg) .log_emit("SUCCESS", 350L, msg)
 
 #' @noRd

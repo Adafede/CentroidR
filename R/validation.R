@@ -41,7 +41,7 @@
   valley_ratio = 0.2,
   valley_hws = 2L,
   baseline_subtract = FALSE,
-  domain_scaling = "legacy",
+  domain_scaling = "tof",
   mz_ref = 100,
   batch_size = 4096L
 ) {
@@ -161,7 +161,7 @@
     baseline_subtract = baseline_subtract,
     domain_scaling = match.arg(
       domain_scaling,
-      c("legacy", "linear", "tof", "orbitrap", "fticr")
+      c("tof", "orbitrap", "fticr", "linear", "legacy")
     ),
     mz_ref = mz_ref,
     batch_size = batch_size

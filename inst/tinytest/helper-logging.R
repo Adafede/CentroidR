@@ -47,18 +47,21 @@ run_process_spectra <- function(
   mz_weighted = TRUE,
   time_domain = TRUE
 ) {
-  getFromNamespace(".process_spectra", "CentroidR")(
-    spectra = spectra,
+  cfg <- getFromNamespace(".default_centroid_cfg", "CentroidR")(
     mz_tol_da_ms1 = mz_tol_da_ms1,
     mz_tol_da_ms2 = mz_tol_da_ms2,
     mz_tol_ppm_ms1 = mz_tol_ppm_ms1,
     mz_tol_ppm_ms2 = mz_tol_ppm_ms2,
-    custom_int_fun_ms1 = custom_int_fun_ms1,
-    custom_int_fun_ms2 = custom_int_fun_ms2,
     mz_fun_ms1 = mz_fun_ms1,
     mz_fun_ms2 = mz_fun_ms2,
     mz_weighted = mz_weighted,
     time_domain = time_domain
+  )
+  getFromNamespace(".process_spectra", "CentroidR")(
+    spectra = spectra,
+    cfg = cfg,
+    custom_int_fun_ms1 = custom_int_fun_ms1,
+    custom_int_fun_ms2 = custom_int_fun_ms2
   )
 }
 
@@ -81,10 +84,7 @@ run_process_spectra_batches <- function(
   time_domain = FALSE,
   intensity_exponent = 3
 ) {
-  getFromNamespace(".process_spectra_batches", "CentroidR")(
-    spectra = spectra,
-    outf = outf,
-    outd = outd,
+  cfg <- getFromNamespace(".default_centroid_cfg", "CentroidR")(
     min_datapoints_ms1 = min_datapoints_ms1,
     min_datapoints_ms2 = min_datapoints_ms2,
     mz_tol_da_ms1 = mz_tol_da_ms1,
@@ -99,6 +99,12 @@ run_process_spectra_batches <- function(
     time_domain = time_domain,
     intensity_exponent = intensity_exponent,
     batch_size = batch_size
+  )
+  getFromNamespace(".process_spectra_batches", "CentroidR")(
+    spectra = spectra,
+    outf = outf,
+    outd = outd,
+    cfg = cfg
   )
 }
 

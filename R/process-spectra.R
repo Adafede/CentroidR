@@ -47,25 +47,9 @@
 #' @noRd
 .process_spectra <- function(
   spectra,
-  mz_tol_da_ms1,
-  mz_tol_da_ms2,
-  mz_tol_ppm_ms1,
-  mz_tol_ppm_ms2,
-  custom_int_fun_ms1,
-  custom_int_fun_ms2,
-  mz_fun_ms1,
-  mz_fun_ms2,
-  mz_weighted,
-  time_domain,
-  intensity_exponent = 3,
-  centroid_method = "weighted",
-  intensity_method = "func",
-  deconvolve = FALSE,
-  valley_ratio = 0.2,
-  valley_hws = 2L,
-  baseline_subtract = FALSE,
-  domain_scaling = "legacy",
-  mz_ref = 100
+  cfg = .default_centroid_cfg(),
+  custom_int_fun_ms1 = base::max,
+  custom_int_fun_ms2 = base::max
 ) {
   ## Record input indices per level so empty MS1/MS2 restoration maps back to
   ## the right scan and non-MS1/MS2 levels (e.g. MS3) keep original order.
@@ -85,17 +69,17 @@
         ppm = tol_ppm,
         intensityFun = int_fun,
         mzFun = mz_fun,
-        weighted = mz_weighted,
-        timeDomain = time_domain,
-        intensity_exponent = intensity_exponent,
-        centroid_method = centroid_method,
-        intensity_method = intensity_method,
-        deconvolve = deconvolve,
-        valley_ratio = valley_ratio,
-        valley_hws = valley_hws,
-        baseline_subtract = baseline_subtract,
-        domain_scaling = domain_scaling,
-        mz_ref = mz_ref,
+        weighted = cfg$mz_weighted,
+        timeDomain = cfg$time_domain,
+        intensity_exponent = cfg$intensity_exponent,
+        centroid_method = cfg$centroid_method,
+        intensity_method = cfg$intensity_method,
+        deconvolve = cfg$deconvolve,
+        valley_ratio = cfg$valley_ratio,
+        valley_hws = cfg$valley_hws,
+        baseline_subtract = cfg$baseline_subtract,
+        domain_scaling = cfg$domain_scaling,
+        mz_ref = cfg$mz_ref,
         msLevel. = lvl
       ) |>
       Spectra::filterIntensity(intensity = c(.Machine$double.eps, Inf)) |>
@@ -104,17 +88,17 @@
 
   centroided_1 <- process_level(
     1L,
-    mz_tol_da_ms1,
-    mz_tol_ppm_ms1,
+    cfg$mz_tol_da_ms1,
+    cfg$mz_tol_ppm_ms1,
     custom_int_fun_ms1,
-    mz_fun_ms1
+    cfg$mz_fun_ms1
   )
   centroided_2 <- process_level(
     2L,
-    mz_tol_da_ms2,
-    mz_tol_ppm_ms2,
+    cfg$mz_tol_da_ms2,
+    cfg$mz_tol_ppm_ms2,
     custom_int_fun_ms2,
-    mz_fun_ms2
+    cfg$mz_fun_ms2
   )
   centroided <- Spectra::concatenateSpectra(centroided_1, centroided_2)
   res <- .keep_empty(spectra, centroided, order_map)
@@ -133,28 +117,7 @@
   spectra,
   outf,
   outd,
-  min_datapoints_ms1,
-  min_datapoints_ms2,
-  mz_tol_da_ms1,
-  mz_tol_da_ms2,
-  mz_tol_ppm_ms1,
-  mz_tol_ppm_ms2,
-  mz_fun_ms1,
-  mz_fun_ms2,
-  int_fun_ms1,
-  int_fun_ms2,
-  mz_weighted,
-  time_domain,
-  intensity_exponent,
-  centroid_method = "weighted",
-  intensity_method = "func",
-  deconvolve = FALSE,
-  valley_ratio = 0.2,
-  valley_hws = 2L,
-  baseline_subtract = FALSE,
-  domain_scaling = "legacy",
-  mz_ref = 100,
-  batch_size = 4096L
+  cfg = .default_centroid_cfg()
 ) {
   if (identical(.centroidr_log$appender, .appender_stdout)) {
     setup_logger(dir = outd)
@@ -172,15 +135,21 @@
     attr(fn, "centroidr_min_datapoints") <- as.integer(min_datapoints)
     fn
   }
-  custom_int_fun_ms1 <- make_int_fun(int_fun_ms1, min_datapoints_ms1)
-  custom_int_fun_ms2 <- make_int_fun(int_fun_ms2, min_datapoints_ms2)
+  custom_int_fun_ms1 <- make_int_fun(
+    cfg$int_fun_ms1,
+    cfg$min_datapoints_ms1
+  )
+  custom_int_fun_ms2 <- make_int_fun(
+    cfg$int_fun_ms2,
+    cfg$min_datapoints_ms2
+  )
   ## seq() below is only well defined for a non-empty input, and there is no
   ## work to do for an empty file anyway. Fail with a readable reason rather
   ## than letting seq() report an unrelated "wrong sign in 'by' argument".
   if (length(spectra) == 0L) {
     stop("Input contains no spectra to centroid.")
   }
-  batch_starts <- seq(1L, length(spectra), by = batch_size)
+  batch_starts <- seq(1L, length(spectra), by = cfg$batch_size)
   tmp_batch_dir <- tempfile(pattern = "tmp_", tmpdir = outd)
   dir.create(tmp_batch_dir, recursive = TRUE)
   on.exit(unlink(tmp_batch_dir, recursive = TRUE), add = TRUE)
@@ -189,7 +158,10 @@
     seq_along(batch_starts),
     function(i) {
       start_idx <- batch_starts[[i]]
-      idx <- start_idx:min(start_idx + batch_size - 1L, length(spectra))
+      idx <- start_idx:min(
+        start_idx + cfg$batch_size - 1L,
+        length(spectra)
+      )
       sp_batch <- spectra[idx] |>
         Spectra::setBackend(Spectra::MsBackendMemory(), BPPARAM = serial_param)
       .log_trace(
@@ -197,25 +169,9 @@
       )
       result <- .process_spectra(
         spectra = sp_batch,
-        mz_tol_da_ms1 = mz_tol_da_ms1,
-        mz_tol_da_ms2 = mz_tol_da_ms2,
-        mz_tol_ppm_ms1 = mz_tol_ppm_ms1,
-        mz_tol_ppm_ms2 = mz_tol_ppm_ms2,
+        cfg = cfg,
         custom_int_fun_ms1 = custom_int_fun_ms1,
-        custom_int_fun_ms2 = custom_int_fun_ms2,
-        mz_fun_ms1 = mz_fun_ms1,
-        mz_fun_ms2 = mz_fun_ms2,
-        mz_weighted = mz_weighted,
-        time_domain = time_domain,
-        intensity_exponent = intensity_exponent,
-        centroid_method = centroid_method,
-        intensity_method = intensity_method,
-        deconvolve = deconvolve,
-        valley_ratio = valley_ratio,
-        valley_hws = valley_hws,
-        baseline_subtract = baseline_subtract,
-        domain_scaling = domain_scaling,
-        mz_ref = mz_ref
+        custom_int_fun_ms2 = custom_int_fun_ms2
       )
       temp_file <- tempfile(
         pattern = "centroid_",

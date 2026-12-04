@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-c537e9955f3213d6bacb56a3cd51a437.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-496100900734993f27a0ae565c6adc01.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -235,6 +235,8 @@ window.Quarto = {
 <section id="centroidr-0.0.0.9005" class="level2">
 <h2 class="anchored" data-anchor-id="centroidr-0.0.0.9005">CentroidR 0.0.0.9005</h2>
 <ul>
+<li>Reduce memory allocation and runtime in <code>.peaks_combine()</code>, <code>.eval_intensity_gate()</code>, and <code>.fit_gaussian_peak()</code> via direct factor splitting, radix-sorted group maxima, and skipping unused trapezoidal fallback area integration when <code>intensity_method != "gaussian_area"</code>.</li>
+<li>Raise CI coverage floor to 99%, add executable examples in <code>centroid_one_file()</code>, and fix roxygen formatting for <code>valley_hws</code>.</li>
 <li>Switch default <code>domain_scaling</code> from <code>"legacy"</code> to <code>"tof"</code> (<code>mz_ref = 100</code>) and document analyzer presets for TOF, Orbitrap (<code>mz_ref = 200</code>), and FT-ICR (<code>mz_ref = 400</code>) in <code>centroid_one_file()</code>, <code>README.qmd</code>, and the user guide article (<code>vignettes/articles/centroiding-guide.qmd</code>).</li>
 <li>Emit a <code>WARN</code> log diagnostic when <code>intensity_method</code> is <code>"gaussian_area"</code> or <code>"trapezoid"</code> while <code>min_datapoints_ms1 == 1L</code> or <code>min_datapoints_ms2 == 1L</code>, because single-point peaks have zero m/z width and report heights rather than areas.</li>
 <li>Add <code>digest</code> to <code>inst/Dockerfile</code> and <code>CONTRIBUTING.md</code>.</li>

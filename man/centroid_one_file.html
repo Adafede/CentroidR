@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-c537e9955f3213d6bacb56a3cd51a437.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-496100900734993f27a0ae565c6adc01.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -258,6 +258,7 @@ window.Quarto = {
   <li><a href="#edam-ontology" id="toc-edam-ontology" class="nav-link" data-scroll-target="#edam-ontology">EDAM Ontology</a></li>
   <li><a href="#authors" id="toc-authors" class="nav-link" data-scroll-target="#authors">Author(s)</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#see-also" id="toc-see-also" class="nav-link" data-scroll-target="#see-also">See Also</a></li>
   <li><a href="#examples" id="toc-examples" class="nav-link" data-scroll-target="#examples">Examples</a></li>
   </ul></li>
   </ul>
@@ -474,12 +475,7 @@ numeric(1) in <code style="white-space: pre;">[0, 1]</code>. A group is split at
 <code id="valley_hws">valley_hws</code>
 </td>
 <td>
-<p>integer(1). Half-window size of the local maxima search (<code>MsCoreUtils::localMaxima()</code>) used for valley splitting. Must be at least</p>
-<ol>
-<li>
-<p>Default: 2L.</p>
-</li>
-</ol>
+integer(1). Half-window size of the local maxima search (<code>MsCoreUtils::localMaxima()</code>) used for valley splitting. Must be at least 1. Default: 2L.
 </td>
 </tr>
 <tr>
@@ -573,16 +569,69 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 <p>Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm for the resolution of spectra. <em>Analytical Chemistry</em> 58(6), 1162-1167. <a href="https://doi.org/10.1021/ac00297a041">doi:10.1021/ac00297a041</a></p>
 <p>Guo H. (2011). A simple algorithm for fitting a Gaussian function. <em>IEEE Signal Processing Magazine</em> 28(5), 134-137. <a href="https://doi.org/10.1109/MSP.2011.941846">doi:10.1109/MSP.2011.941846</a></p>
 </section>
+<section id="see-also" class="level3">
+<h3 class="anchored" data-anchor-id="see-also">See Also</h3>
+<p><code>Spectra::Spectra()</code></p>
+</section>
 <section id="examples" class="level3">
 <h3 class="anchored" data-anchor-id="examples">Examples</h3>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(<span class="st">"CentroidR"</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"raw_data.mzML"</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>tmp_dir <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">"centroidr_ex_"</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(tmp_dir)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>in_file <span class="ot">&lt;-</span> <span class="fu">file.path</span>(tmp_dir, <span class="st">"profile.mzML"</span>)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>sp <span class="ot">&lt;-</span> Spectra<span class="sc">::</span><span class="fu">Spectra</span>(<span class="fu">data.frame</span>(</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">msLevel =</span> <span class="dv">1</span>L,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">polarity =</span> <span class="dv">1</span>L,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">rtime =</span> <span class="dv">1</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz =</span> <span class="fu">I</span>(<span class="fu">list</span>(<span class="fu">c</span>(<span class="fl">100.000</span>, <span class="fl">100.001</span>, <span class="fl">100.002</span>, <span class="fl">100.003</span>, <span class="fl">100.004</span>))),</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity =</span> <span class="fu">I</span>(<span class="fu">list</span>(<span class="fu">c</span>(<span class="dv">10</span>, <span class="dv">40</span>, <span class="dv">100</span>, <span class="dv">40</span>, <span class="dv">10</span>)))</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>Spectra<span class="sc">::</span><span class="fu">export</span>(sp, <span class="at">backend =</span> Spectra<span class="sc">::</span><span class="fu">MsBackendMzR</span>(), <span class="at">file =</span> in_file)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> in_file,</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>,</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>INFO [2026-12-04 20:08:00] Processing mzML file: /tmp/RtmpSiahfI/centroidr_ex_13fc6bd39486/profile.mzML
+INFO [2026-12-04 20:08:00] min datapoints MS1 : 5
+INFO [2026-12-04 20:08:00] min datapoints MS2 : 1
+INFO [2026-12-04 20:08:00] m/z tolerance (Da, MS1) : 0.0025
+INFO [2026-12-04 20:08:00] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-04 20:08:00] m/z tolerance (ppm, MS1) : 5
+INFO [2026-12-04 20:08:00] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-04 20:08:00] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-04 20:08:00] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-04 20:08:00] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-04 20:08:00] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-04 20:08:00] m/z weighted : TRUE
+INFO [2026-12-04 20:08:00] Time domain : TRUE
+INFO [2026-12-04 20:08:00] Intensity exponent : 3
+INFO [2026-12-04 20:08:00] Centroid method : weighted
+INFO [2026-12-04 20:08:00] Intensity method : func
+INFO [2026-12-04 20:08:00] Deconvolve : FALSE
+INFO [2026-12-04 20:08:00] Valley ratio : 0.2
+INFO [2026-12-04 20:08:00] Valley hws : 2
+INFO [2026-12-04 20:08:00] Baseline subtract : FALSE
+INFO [2026-12-04 20:08:00] Domain scaling : tof
+INFO [2026-12-04 20:08:00] Reference m/z : 100
+INFO [2026-12-04 20:08:00] Batch size : 4096
+TRACE [2026-12-04 20:08:00] Starting centroiding process for: profile.mzML
+TRACE [2026-12-04 20:08:00] Processing batch 1 / 1</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>TRACE [2026-12-04 20:08:00] Exporting: profile_centroided.mzML
+TRACE [2026-12-04 20:08:00] Making a few fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-04 20:08:00] Made fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-04 20:08:00] Exported: profile_centroided.mzML
+SUCCESS [2026-12-04 20:08:00] Successfully centroided: profile_centroided.mzML</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">unlink</span>(tmp_dir, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 
 

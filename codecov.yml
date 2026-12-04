@@ -4,11 +4,11 @@ coverage:
   status:
     project:
       default:
-        target: 95%
+        target: 99%
         threshold: 1%
         informational: false
     patch:
       default:
-        target: 95%
+        target: 99%
         threshold: 1%
         informational: false

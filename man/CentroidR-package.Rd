@@ -44,7 +44,7 @@ multiplet tail deconvolution, and analyzer-specific m/z domain scaling.
 Useful links:
 \itemize{
   \item \url{https://github.com/adafede/CentroidR}
-  \item \url{https://adafede.github.io/CentroidR}
+  \item \url{https://adafede.github.io/CentroidR/}
   \item Report bugs at \url{https://github.com/adafede/CentroidR/issues}
 }
 

@@ -44,12 +44,12 @@ Note that `tinytest` is the only package in `Suggests`; do not add `testthat`,
 
 ### Check test coverage
 
-CI enforces a 95% coverage floor (`covr`). Run locally with:
+CI enforces a 99% coverage floor (`covr`). Run locally with:
 
 ```r
 cov <- covr::package_coverage()
 print(cov)
-stopifnot(covr::percent_coverage(cov) >= 95)
+stopifnot(covr::percent_coverage(cov) >= 99)
 ```
 
 ### Format and lint

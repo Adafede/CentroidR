@@ -2,7 +2,7 @@
 # CITATION.cff file created with {cffr} R package
 # See also: https://docs.ropensci.org/cffr/
 # ------------------------------------------------
-
+ 
 cff-version: 1.2.0
 message: 'To cite package "CentroidR" in publications use:'
 type: software
@@ -10,11 +10,10 @@ license: AGPL-3.0-or-later
 title: 'CentroidR: Centroid Profile Mass Spectrometry Data'
 version: 0.0.0.9005
 doi: 10.5281/zenodo.17250307
-abstract: CentroidR provides the infrastructure to centroid profile mass spectrometry
-  spectra (mzML) with independent MS1 and MS2 tolerances, 1D Morse-Smale topological
-  prominence valley splitting, weighted log-quadratic Gaussian and power-weighted
-  m/z centroiding, overlapping multiplet deconvolution, and analyzer-specific m/z
-  domain scaling.
+abstract: Infrastructure to centroid profile mass spectrometry spectra (mzML) with
+  independent MS1 and MS2 tolerances, 1D Morse-Smale topological prominence valley
+  splitting, weighted log-quadratic Gaussian and power-weighted m/z centroiding, overlapping
+  multiplet deconvolution, and analyzer-specific m/z domain scaling.
 authors:
 - family-names: Rutz
   given-names: Adriano
@@ -42,7 +41,7 @@ preferred-citation:
   doi: 10.5281/zenodo.17250307
 repository: https://adafede.r-universe.dev
 repository-code: https://github.com/adafede/CentroidR
-url: https://adafede.github.io/CentroidR
+url: https://adafede.github.io/CentroidR/
 contact:
 - family-names: Rutz
   given-names: Adriano
@@ -209,3 +208,4 @@ references:
   year: '2026'
   doi: 10.32614/CRAN.package.tinytest
   version: '>= 1.4.3'
+

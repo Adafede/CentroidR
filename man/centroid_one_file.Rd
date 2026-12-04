@@ -116,10 +116,8 @@ minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most
 (topological persistence of the 1D Morse-Smale complex). Default: 0.2.}
 
 \item{valley_hws}{integer(1). Half-window size of the local maxima search
-(\code{MsCoreUtils::localMaxima()}) used for valley splitting. Must be at least
-\enumerate{
-\item Default: 2L.
-}}
+(\code{MsCoreUtils::localMaxima()}) used for valley splitting. Must be
+at least 1. Default: 2L.}
 
 \item{baseline_subtract}{logical(1). If \code{TRUE}, the smaller of the two edge
 intensities of a group (if positive and below the group maximum) is
@@ -222,13 +220,23 @@ with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
 }
 
 \examples{
-\dontrun{
+tmp_dir <- tempfile("centroidr_ex_")
+dir.create(tmp_dir)
+in_file <- file.path(tmp_dir, "profile.mzML")
+sp <- Spectra::Spectra(data.frame(
+  msLevel = 1L,
+  polarity = 1L,
+  rtime = 1,
+  mz = I(list(c(100.000, 100.001, 100.002, 100.003, 100.004))),
+  intensity = I(list(c(10, 40, 100, 40, 10)))
+))
+Spectra::export(sp, backend = Spectra::MsBackendMzR(), file = in_file)
 centroid_one_file(
-  file = "raw_data.mzML",
+  file = in_file,
   pattern = "\\\\.mzML$",
   replacement = "_centroided.mzML"
 )
-}
+unlink(tmp_dir, recursive = TRUE)
 }
 \references{
 Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm
@@ -237,6 +245,9 @@ for the resolution of spectra. \emph{Analytical Chemistry} 58(6), 1162-1167.
 
 Guo H. (2011). A simple algorithm for fitting a Gaussian function. \emph{IEEE
 Signal Processing Magazine} 28(5), 134-137. \doi{10.1109/MSP.2011.941846}
+}
+\seealso{
+\code{\link[Spectra:Spectra]{Spectra::Spectra()}}
 }
 \author{
 Johannes Rainer, Adriano Rutz

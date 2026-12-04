@@ -52,7 +52,6 @@
 ^data-raw$
 ^dev$
 ^docs$
-^graphify-out/
 ^grateful-refs\.bib$
 ^inst/_targets$
 ^pkgdown$

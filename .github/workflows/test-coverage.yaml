@@ -48,8 +48,8 @@ jobs:
           )
           pct <- covr::percent_coverage(cov)
           message(sprintf("Total package coverage: %.2f%%", pct))
-          if (pct < 95) {
-            stop(sprintf("Coverage %.2f%% is below required 95%% floor.", pct), call. = FALSE)
+          if (pct < 99) {
+            stop(sprintf("Coverage %.2f%% is below required 99%% floor.", pct), call. = FALSE)
           }
           covr::to_cobertura(cov)
         shell: Rscript {0}

@@ -278,10 +278,7 @@ run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
     {
       if (!is.null(opt$file)) {
         isTRUE(centroid_one_file_cli(opt$file, opt))
-      } else if (!dir.exists(opt$directory)) {
-        message("Error: Directory does not exist: ", opt$directory)
-        FALSE
-      } else {
+      } else if (dir.exists(opt$directory)) {
         files <- list.files(
           opt$directory,
           pattern = "\\.mzML$",
@@ -293,6 +290,9 @@ run_cli <- function(args = commandArgs(trailingOnly = TRUE)) {
         } else {
           run_directory_cli(files, opt)
         }
+      } else {
+        message("Error: Directory does not exist: ", opt$directory)
+        FALSE
       }
     },
     error = function(e) {

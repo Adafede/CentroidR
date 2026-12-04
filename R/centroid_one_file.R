@@ -275,8 +275,45 @@ centroid_one_file <- function(
   ## then and stays on disk; what must not survive is a process-wide appender
   ## pointing at this run's output directory.
   on.exit(restore_logger(), add = TRUE)
-  .log_info(paste0("Processing mzML file: ", cfg$file))
+  .log_run_config(cfg)
 
+  tryCatch(
+    {
+      .log_trace(paste0(
+        "Starting centroiding process for: ",
+        basename(cfg$file)
+      ))
+      sp <- cfg$file |>
+        Spectra::Spectra(
+          backend = Spectra::MsBackendMzR(),
+          BPPARAM = BiocParallel::SerialParam()
+        ) |>
+        Spectra::dropNaSpectraVariables() |>
+        .ensure_required_spectra_vars()
+      .process_spectra_batches(
+        spectra = sp,
+        outf = outf,
+        outd = outd,
+        cfg = cfg
+      )
+    },
+    error = function(e) {
+      .log_error(
+        paste0(
+          "Error processing ",
+          basename(cfg$file),
+          ": ",
+          conditionMessage(e)
+        )
+      )
+      FALSE
+    }
+  )
+}
+
+#' @noRd
+.log_run_config <- function(cfg) {
+  .log_info(paste0("Processing mzML file: ", cfg$file))
   params <- .format_run_params(cfg)
   for (param_name in names(params)) {
     .log_info(paste0(param_name, " : ", params[[param_name]]))
@@ -299,51 +336,25 @@ centroid_one_file <- function(
       "intensity heights rather than integrated areas."
     ))
   }
+  invisible(NULL)
+}
 
-  tryCatch(
-    {
-      .log_trace(paste0(
-        "Starting centroiding process for: ",
-        basename(cfg$file)
-      ))
-      sp <- cfg$file |>
-        Spectra::Spectra(
-          backend = Spectra::MsBackendMzR(),
-          BPPARAM = BiocParallel::SerialParam()
-        ) |>
-        Spectra::dropNaSpectraVariables()
-      ## MsBackendMzR export requires these spectra variables.
-      req_cols <- list(
-        polarity = 0L,
-        basePeakIntensity = NA_real_,
-        collisionEnergy = NA_real_,
-        electronBeamEnergy = NA_real_,
-        isolationWindowLowerOffset = NA_real_,
-        isolationWindowUpperOffset = NA_real_
-      )
-      existing_cols <- colnames(sp@backend@spectraData)
-      for (col_name in names(req_cols)) {
-        if (!col_name %in% existing_cols) {
-          sp@backend@spectraData[[col_name]] <- req_cols[[col_name]]
-        }
-      }
-      .process_spectra_batches(
-        spectra = sp,
-        outf = outf,
-        outd = outd,
-        cfg = cfg
-      )
-    },
-    error = function(e) {
-      .log_error(
-        paste0(
-          "Error processing ",
-          basename(cfg$file),
-          ": ",
-          conditionMessage(e)
-        )
-      )
-      FALSE
-    }
+#' @noRd
+.ensure_required_spectra_vars <- function(sp) {
+  ## MsBackendMzR export requires these spectra variables.
+  req_cols <- list(
+    polarity = 0L,
+    basePeakIntensity = NA_real_,
+    collisionEnergy = NA_real_,
+    electronBeamEnergy = NA_real_,
+    isolationWindowLowerOffset = NA_real_,
+    isolationWindowUpperOffset = NA_real_
   )
+  existing_cols <- colnames(sp@backend@spectraData)
+  for (col_name in names(req_cols)) {
+    if (!col_name %in% existing_cols) {
+      sp@backend@spectraData[[col_name]] <- req_cols[[col_name]]
+    }
+  }
+  sp
 }

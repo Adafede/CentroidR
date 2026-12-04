@@ -366,3 +366,44 @@ singleton_mzfun <- combine(
   mzFun = function(m) m + 0.001
 )
 expect_equal(as.numeric(singleton_mzfun[, "mz"]), c(100.001, 200.001))
+
+## Weighted singletons bypass custom mzFun when intensity_exponent == 0 or
+## when all intensities are strictly positive.
+singleton_w_pos <- combine(
+  pk(c(100, 200), c(10, 20)),
+  tolerance = 0.0025,
+  ppm = 0,
+  weighted = TRUE,
+  intensity_exponent = 3,
+  mzFun = function(m) m + 1
+)
+expect_equal(as.numeric(singleton_w_pos[, "mz"]), c(100, 200))
+
+singleton_w_exp0 <- combine(
+  pk(c(100, 200), c(0, 20)),
+  tolerance = 0.0025,
+  ppm = 0,
+  weighted = TRUE,
+  intensity_exponent = 0,
+  mzFun = function(m) m + 1
+)
+expect_equal(as.numeric(singleton_w_exp0[, "mz"]), c(100, 200))
+
+## Non-finite gate outputs (NA/Inf) clamp singleton intensity to 0.
+singleton_na_gate <- combine(
+  pk(c(100, 200), c(10, 20)),
+  tolerance = 0.0025,
+  ppm = 0,
+  intensity_method = "trapezoid",
+  intensityFun = function(v) NA_real_
+)
+expect_identical(as.numeric(singleton_na_gate[, "intensity"]), c(0, 0))
+
+singleton_inf_gate <- combine(
+  pk(c(100, 200), c(10, 20)),
+  tolerance = 0.0025,
+  ppm = 0,
+  intensity_method = "trapezoid",
+  intensityFun = function(v) Inf
+)
+expect_identical(as.numeric(singleton_inf_gate[, "intensity"]), c(0, 0))

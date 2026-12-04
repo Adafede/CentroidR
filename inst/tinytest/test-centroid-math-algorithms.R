@@ -954,3 +954,55 @@ fit_coincident <- .fit_gaussian_peak(
   c(50, 100, 90, 40)
 )
 expect_false(fit_coincident$valid)
+
+## Exact grouping epsilon and split boundaries in .group_mz_domain():
+## 100.0025 - 100 > 0.0025 in float64, so + sqrt(.Machine$double.eps) keeps
+## the pair merged, while exact diff == tolerance + sqrt(eps) splits (>=).
+expect_identical(
+  .group_mz_domain(
+    c(100, 100.0025),
+    tolerance = 0.0025,
+    ppm = 0,
+    domain_scaling = "linear"
+  ),
+  c(1L, 1L)
+)
+expect_identical(
+  .group_mz_domain(
+    c(100, 100 + 0.0625 + sqrt(.Machine$double.eps)),
+    tolerance = 0.0625,
+    ppm = 0,
+    domain_scaling = "linear"
+  ),
+  c(1L, 2L)
+)
+
+## Upper boundary valley_ratio = 1 is valid in .validate_centroid_args().
+cfg_vr1 <- getFromNamespace(".validate_centroid_args", "CentroidR")(
+  file = "in.mzML",
+  pattern = "\\.mzML$",
+  replacement = "_out.mzML",
+  min_datapoints_ms1 = 5L,
+  min_datapoints_ms2 = 1L,
+  mz_tol_da_ms1 = 0.0025,
+  mz_tol_da_ms2 = 0.0025,
+  mz_tol_ppm_ms1 = 5,
+  mz_tol_ppm_ms2 = 5,
+  mz_fun_ms1 = base::mean,
+  mz_fun_ms2 = base::mean,
+  int_fun_ms1 = base::max,
+  int_fun_ms2 = base::max,
+  mz_weighted = TRUE,
+  time_domain = TRUE,
+  intensity_exponent = 3,
+  centroid_method = "weighted",
+  intensity_method = "func",
+  deconvolve = FALSE,
+  valley_ratio = 1,
+  valley_hws = 2L,
+  baseline_subtract = FALSE,
+  domain_scaling = "tof",
+  mz_ref = 100,
+  batch_size = 4096L
+)
+expect_identical(cfg_vr1$valley_ratio, 1)

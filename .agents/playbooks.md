@@ -33,7 +33,7 @@
    `centroidr_reset_logging()` after `centroid_one_file()`).
 3. Avoid quoting XML strings in single quotes (`'<mzML>'`) without embedded
    double quotes---`lintr` enforces `quotes_linter` double quotes.
-4. Run targeted tests, then `covr::package_coverage()` (`>= 95%`, target
+4. Run targeted tests, then `covr::package_coverage()` (`>= 99%`, target
    `100%`).
 
 ## 3. Update Documentation and Package Metadata

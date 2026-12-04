@@ -37,6 +37,7 @@ bad_cli_cases <- list(
   list("--mz-tol-da-ms1=", "Invalid numeric"),
   list("--deconvolve=maybe", "Invalid logical"),
   list("--unknown-flag=1", "Unknown option"),
+  list("positional.mzML", "Unrecognized argument"),
   list("-f", "Missing value")
 )
 for (tc in bad_cli_cases) {
@@ -92,8 +93,8 @@ capture_cli <- function(args) {
 
 run_cli_cases <- list(
   list(c("--file=a.mzML", "--directory=d", "-p", "a", "-r", "b"), 2L),
-  list(c("--file=a.mzML"), 2L),
-  list(c("--bad-flag=1"), 2L),
+  list("--file=a.mzML", 2L),
+  list("--bad-flag=1", 2L),
   list(c("-d", "d", "-p", "a", "-r", "b", "--workers=0"), 2L)
 )
 for (tc in run_cli_cases) {
@@ -281,7 +282,12 @@ help_defaults <- regmatches(
     perl = TRUE
   )
 )[[1L]]
-help_keys <- gsub("-", "_", sub("^--([a-z0-9-]+)=.*$", "\\1", help_defaults))
+help_keys <- gsub(
+  "-",
+  "_",
+  sub("^--([a-z0-9-]+)=.*$", "\\1", help_defaults),
+  fixed = TRUE
+)
 help_vals <- sub("^.*\\(default: ([^)]+)\\)$", "\\1", help_defaults)
 formal_default <- function(key) {
   v <- eval(formals(CentroidR::centroid_one_file)[[key]])

@@ -2,6 +2,12 @@
 
 ## CentroidR 0.0.0.9005
 
+- Reduce memory allocation and runtime in `.peaks_combine()`,
+  `.eval_intensity_gate()`, and `.fit_gaussian_peak()` via direct factor
+  splitting, radix-sorted group maxima, and skipping unused trapezoidal fallback
+  area integration when `intensity_method != "gaussian_area"`.
+- Raise CI coverage floor to 99%, add executable examples in
+  `centroid_one_file()`, and fix roxygen formatting for `valley_hws`.
 - Switch default `domain_scaling` from `"legacy"` to `"tof"` (`mz_ref = 100`)
   and document analyzer presets for TOF, Orbitrap (`mz_ref = 200`), and FT-ICR
   (`mz_ref = 400`) in `centroid_one_file()`, `README.qmd`, and the user guide

@@ -67,8 +67,8 @@
 #'   \eqn{h_r} are the highest maxima on each side up to the next deeper valley
 #'   (topological persistence of the 1D Morse-Smale complex). Default: 0.2.
 #' @param valley_hws integer(1). Half-window size of the local maxima search
-#'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be at least
-#'   1. Default: 2L.
+#'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be
+#'   at least 1. Default: 2L.
 #' @param baseline_subtract logical(1). If `TRUE`, the smaller of the two edge
 #'   intensities of a group (if positive and below the group maximum) is
 #'   subtracted before valley splitting and estimation. Default: FALSE.
@@ -173,16 +173,27 @@
 #' @concept EDAM:data_0943
 #' @concept EDAM:data_2536
 #' @concept EDAM:format_3244
+#' @seealso [Spectra::Spectra()]
 #' @export
 #' @author Johannes Rainer, Adriano Rutz
 #' @examples
-#' \dontrun{
+#' tmp_dir <- tempfile("centroidr_ex_")
+#' dir.create(tmp_dir)
+#' in_file <- file.path(tmp_dir, "profile.mzML")
+#' sp <- Spectra::Spectra(data.frame(
+#'   msLevel = 1L,
+#'   polarity = 1L,
+#'   rtime = 1,
+#'   mz = I(list(c(100.000, 100.001, 100.002, 100.003, 100.004))),
+#'   intensity = I(list(c(10, 40, 100, 40, 10)))
+#' ))
+#' Spectra::export(sp, backend = Spectra::MsBackendMzR(), file = in_file)
 #' centroid_one_file(
-#'   file = "raw_data.mzML",
+#'   file = in_file,
 #'   pattern = "\\.mzML$",
 #'   replacement = "_centroided.mzML"
 #' )
-#' }
+#' unlink(tmp_dir, recursive = TRUE)
 centroid_one_file <- function(
   file,
   pattern,

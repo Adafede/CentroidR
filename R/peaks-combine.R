@@ -21,7 +21,8 @@
           ints = int_raw[i],
           exponent = intensity_exponent,
           baseline_subtract = baseline_subtract,
-          mzFun = mzFun
+          mzFun = mzFun,
+          need_area = FALSE
         )$mz
       },
       numeric(1)
@@ -88,10 +89,10 @@
       return(out)
     }
     is_sum <- identical(agg_fun, base::sum)
+    idx_all <- unlist(peak_groups, use.names = FALSE)
+    vals <- int_raw[idx_all]
+    grp_id <- rep.int(seq_len(n_grp), lens)
     if (dp_gate > 0L) {
-      idx_all <- unlist(peak_groups, use.names = FALSE)
-      vals <- int_raw[idx_all]
-      grp_id <- rep.int(seq_len(n_grp), lens)
       pos_mask <- !is.na(vals) & vals > 0
       pos_counts <- tabulate(grp_id[pos_mask], nbins = n_grp)
       keep <- pos_counts >= dp_gate
@@ -103,39 +104,15 @@
         out[keep] <- as.numeric(sums[keep, 1L])
         return(out)
       }
-      k1 <- keep & lens == 1L
-      if (any(k1)) {
-        out[k1] <- int_raw[unlist(peak_groups[k1], use.names = FALSE)]
-      }
-      k2 <- keep & lens > 1L
-      if (any(k2)) {
-        out[k2] <- vapply(
-          peak_groups[k2],
-          function(i) max(int_raw[i]),
-          numeric(1)
-        )
-      }
+      o <- order(grp_id, vals, method = "radix")
+      out[keep] <- vals[o[cumsum(lens)]][keep]
       return(out)
     }
     if (is_sum) {
-      idx_all <- unlist(peak_groups, use.names = FALSE)
-      grp_id <- rep.int(seq_len(n_grp), lens)
-      return(as.numeric(
-        rowsum(int_raw[idx_all], grp_id, reorder = FALSE)[, 1L]
-      ))
+      return(as.numeric(rowsum(vals, grp_id, reorder = FALSE)[, 1L]))
     }
-    one <- lens == 1L
-    if (any(one)) {
-      out[one] <- int_raw[unlist(peak_groups[one], use.names = FALSE)]
-    }
-    if (!all(one)) {
-      out[!one] <- vapply(
-        peak_groups[!one],
-        function(i) max(int_raw[i]),
-        numeric(1)
-      )
-    }
-    return(out)
+    o <- order(grp_id, vals, method = "radix")
+    return(vals[o[cumsum(lens)]])
   }
   vapply(peak_groups, function(i) intensityFun(int_raw[i]), numeric(1))
 }
@@ -173,7 +150,8 @@
         mz = mz_raw[i],
         ints = int_raw[i],
         exponent = intensity_exponent,
-        baseline_subtract = baseline_subtract
+        baseline_subtract = baseline_subtract,
+        need_area = identical(intensity_method, "gaussian_area")
       )
       if (identical(intensity_method, "gaussian_area")) {
         fit$area
@@ -219,7 +197,8 @@
       int_raw = int_raw,
       exponent = intensity_exponent,
       baseline_subtract = baseline_subtract,
-      mzFun = mzFun
+      mzFun = mzFun,
+      need_area = identical(intensity_method, "gaussian_area")
     ),
     recursive = FALSE
   )
@@ -244,11 +223,11 @@
     },
     numeric(1)
   )
+  gates <- .eval_intensity_gate(peak_groups, int_raw, intensityFun)
   ints <- vapply(
     seq_len(n),
     function(j) {
-      idx <- peak_groups[[j]]
-      gate <- intensityFun(int_raw[idx])
+      gate <- gates[[j]]
       if (!is.finite(gate) || gate <= 0) {
         return(0)
       }
@@ -258,7 +237,7 @@
       } else if (identical(intensity_method, "gaussian_apex")) {
         dec_fits[[j]]$apex
       } else if (identical(intensity_method, "trapezoid")) {
-        .trapezoid_area(mz_raw[idx], ints_j, baseline_subtract)
+        .trapezoid_area(mz_raw[peak_groups[[j]]], ints_j, baseline_subtract)
       } else {
         intensityFun(ints_j)
       }
@@ -355,8 +334,8 @@
   }
   mz_raw <- x[, "mz"]
   int_raw <- x[, "intensity"]
-  bad <- !is.finite(mz_raw) | !is.finite(int_raw)
-  if (any(bad)) {
+  if (!all(is.finite(mz_raw)) || !all(is.finite(int_raw))) {
+    bad <- !is.finite(mz_raw) | !is.finite(int_raw)
     x <- x[!bad, , drop = FALSE]
     if (nrow(x) == 0L) {
       return(x)
@@ -394,7 +373,11 @@
       intensity_method = intensity_method
     ))
   }
-  grp_idx <- unname(split(seq_along(grps), grps))
+  n_g <- grps[[length(grps)]]
+  grp_f <- grps
+  attr(grp_f, "levels") <- as.character(seq_len(n_g))
+  class(grp_f) <- "factor"
+  grp_idx <- unname(split.default(seq_along(grps), grp_f))
   grp_lens <- lengths(grp_idx)
   min_split_len <- max(3L, as.integer(valley_hws) + 2L)
   big <- which(grp_lens >= min_split_len)
@@ -441,7 +424,8 @@
           ints = int_raw[i],
           exponent = intensity_exponent,
           baseline_subtract = baseline_subtract,
-          mzFun = mzFun
+          mzFun = mzFun,
+          need_area = identical(intensity_method, "gaussian_area")
         )
       })
       mzs[unsplit_idx] <- vapply(fits, `[[`, numeric(1), "mz")

@@ -17,8 +17,8 @@ Run checks cheapest-first:
   `Rscript -e 'res <- tinytest::run_test_file("inst/tinytest/<file>.R"); print(res); stopifnot(all(as.logical(res)))'`
 - Full test suite:
   `Rscript -e 'res <- tinytest::run_test_dir("inst/tinytest"); print(res); stopifnot(all(as.logical(res)))'`
-- Coverage (>= 95% enforced in CI):
-  `Rscript -e 'cov <- covr::package_coverage(); print(cov); stopifnot(covr::percent_coverage(cov) >= 95)'`
+- Coverage (>= 99% enforced in CI):
+  `Rscript -e 'cov <- covr::package_coverage(); print(cov); stopifnot(covr::percent_coverage(cov) >= 99)'`
 - Regenerate roxygen docs: `Rscript -e 'roxygen2::roxygenise()'`
 - Render README: `quarto render README.qmd --to gfm`
 - Spell check:
@@ -33,7 +33,8 @@ Run checks cheapest-first:
 - `R/CentroidR-package.R`: package docs and `.onLoad()` calling
   `mzR::pwiz.version()`.
 - `R/centroid_one_file.R`: exported `centroid_one_file()` orchestrating
-  validation, provenance logging, and batch execution.
+  validation, provenance logging (`.log_run_config()`), required variable
+  normalization (`.ensure_required_spectra_vars()`), and batch execution.
 - `R/validation.R`: scalar/parameter guards, `.default_centroid_cfg()`
   (defaulting `domain_scaling = "tof"` and `batch_size = 4096L`), and provenance
   parameter formatting.
@@ -84,7 +85,7 @@ Before finishing any change:
 1. `air format . --check`, `jarl check .`, and `lintr::lint_package()` report 0
    issues.
 2. Relevant `tinytest` files and full suite pass (`all(as.logical(res))`),
-   coverage remains >= 95% (currently 100.00%), and `R CMD check --no-manual`
+   coverage remains >= 99% (currently 100.00%), and `R CMD check --no-manual`
    ends with `Status: OK` (`0 errors | 0 warnings | 0 notes`).
 3. If public R API or defaults changed, `inst/scripts/centroiding.R`,
    `man/*.Rd`, `README.qmd`/`README.md`, and `NEWS.md` are synchronized.

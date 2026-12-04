@@ -139,7 +139,8 @@
   ints,
   exponent = 3,
   baseline_subtract = FALSE,
-  mzFun = base::mean
+  mzFun = base::mean,
+  need_area = TRUE
 ) {
   if (!all(is.finite(mz)) || !all(is.finite(ints))) {
     ok <- is.finite(mz) & is.finite(ints)
@@ -162,8 +163,9 @@
   base_applied <- bs$base_applied
 
   apex_i <- which.max(ints_adj)
-  if (n >= 3L && length(apex_i) == 1L && ints_adj[apex_i] > 0) {
-    core <- which(ints_adj >= 0.05 * ints_adj[apex_i] & ints_adj > 0)
+  apex_val <- ints_adj[apex_i]
+  if (n >= 3L && length(apex_i) == 1L && apex_val > 0) {
+    core <- which(ints_adj >= 0.05 * apex_val & ints_adj > 0)
     if (length(core) < 3L) {
       left_i <- max(1L, apex_i - 1L)
       right_i <- min(n, apex_i + 1L)
@@ -180,7 +182,7 @@
         x <- raw_x / h
         y <- log(i_c)
         ## Guo (2011): weights y^2 compensate the noise amplification of log(y).
-        w <- (i_c / max(i_c))^2
+        w <- (i_c / apex_val)^2
         wx <- w * x
         wx2 <- wx * x
         s0 <- sum(w)
@@ -212,7 +214,11 @@
               amp_est <- exp(c0 - c1^2 / (4 * c2))
               apex_est <- amp_est + base_applied
               sigma_est <- sqrt(-1 / (2 * c2)) * h
-              area_est <- amp_est * sigma_est * sqrt(2 * pi)
+              area_est <- if (need_area) {
+                amp_est * sigma_est * sqrt(2 * pi)
+              } else {
+                0
+              }
               return(list(
                 mz = mz_est,
                 amp = amp_est,
@@ -235,7 +241,11 @@
     amp = fallback_amp,
     apex = fallback_amp + base_applied,
     sigma = 0,
-    area = .trapezoid_area(mz, ints_adj, baseline_subtract = FALSE),
+    area = if (need_area) {
+      .trapezoid_area(mz, ints_adj, baseline_subtract = FALSE)
+    } else {
+      0
+    },
     valid = FALSE
   )
 }
@@ -274,16 +284,19 @@
   int_raw,
   exponent = 3,
   baseline_subtract = FALSE,
-  mzFun = base::mean
+  mzFun = base::mean,
+  need_area = TRUE
 ) {
   k_n <- length(segs)
+  init_need_area <- k_n < 2L && need_area
   fits <- lapply(segs, function(idx) {
     .fit_gaussian_peak(
       mz_raw[idx],
       int_raw[idx],
       exponent = exponent,
       baseline_subtract = baseline_subtract,
-      mzFun = mzFun
+      mzFun = mzFun,
+      need_area = init_need_area
     )
   })
   if (k_n < 2L) {
@@ -313,6 +326,7 @@
   ## one has no width estimate and subtracts nothing from its neighbors.
   has_tail <- vapply(fits, `[[`, logical(1), "valid")
   for (iter in 1:2) {
+    pass_need_area <- (iter == 2L) && need_area
     for (k in seq_len(k_n)) {
       m_sub <- m_sub_list[[k]]
       i_corr <- raw_sub_list[[k]]
@@ -325,9 +339,12 @@
         i_corr,
         exponent = exponent,
         baseline_subtract = baseline_subtract,
-        mzFun = mzFun
+        mzFun = mzFun,
+        need_area = pass_need_area
       )
-      fit_k$ints_corr <- i_corr[orig_pos_list[[k]]]
+      if (iter == 2L) {
+        fit_k$ints_corr <- i_corr[orig_pos_list[[k]]]
+      }
       mu0[k] <- fit_k$mz
       amp0[k] <- fit_k$amp
       sigmas[k] <- fit_k$sigma

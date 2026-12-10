@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://adafede.github.io/CentroidR/vignettes/articles/centroiding-guide.html</loc>
-    <lastmod>2026-12-04T20:17:52.658Z</lastmod>
-  </url>
-  <url>
     <loc>https://adafede.github.io/CentroidR/CITATION.html</loc>
-    <lastmod>2026-12-04T20:17:51.648Z</lastmod>
+    <lastmod>2026-12-10T10:17:15.526Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/CentroidR/LICENSE.html</loc>
-    <lastmod>2026-12-04T20:17:51.615Z</lastmod>
+    <lastmod>2026-12-10T10:17:15.473Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/CentroidR/vignettes/articles/centroiding-guide.html</loc>
+    <lastmod>2026-12-10T10:17:17.029Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/CentroidR/man/centroid_one_file.html</loc>
-    <lastmod>2026-12-04T20:17:51.737Z</lastmod>
-  </url>
-  <url>
-    <loc>https://adafede.github.io/CentroidR/NEWS.html</loc>
-    <lastmod>2026-12-04T20:17:51.608Z</lastmod>
+    <lastmod>2026-12-10T10:17:15.672Z</lastmod>
   </url>
   <url>
     <loc>https://adafede.github.io/CentroidR/index.html</loc>
-    <lastmod>2026-12-04T20:17:51.625Z</lastmod>
+    <lastmod>2026-12-10T10:17:15.490Z</lastmod>
+  </url>
+  <url>
+    <loc>https://adafede.github.io/CentroidR/NEWS.html</loc>
+    <lastmod>2026-12-10T10:17:15.462Z</lastmod>
   </url>
 </urlset>

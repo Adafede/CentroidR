@@ -219,14 +219,23 @@
               } else {
                 0
               }
-              return(list(
-                mz = mz_est,
-                amp = amp_est,
-                apex = apex_est,
-                sigma = sigma_est,
-                area = area_est,
-                valid = TRUE
-              ))
+              if (
+                is.finite(amp_est) &&
+                  amp_est > 0 &&
+                  is.finite(apex_est) &&
+                  is.finite(sigma_est) &&
+                  sigma_est > 0 &&
+                  is.finite(area_est)
+              ) {
+                return(list(
+                  mz = mz_est,
+                  amp = amp_est,
+                  apex = apex_est,
+                  sigma = sigma_est,
+                  area = area_est,
+                  valid = TRUE
+                ))
+              }
             }
           }
         }
@@ -379,6 +388,12 @@
     c("tof", "orbitrap", "fticr", "linear", "legacy")
   )
   if (domain_scaling == "legacy") {
+    if (timeDomain && any(mz_raw <= 0)) {
+      stop(
+        "`mz_raw` must be strictly positive when `timeDomain = TRUE`.",
+        call. = FALSE
+      )
+    }
     mz_vals <- if (timeDomain) sqrt(mz_raw) else mz_raw
     mz_base <- if (timeDomain) min(mz_vals) else 1
     return(MsCoreUtils::group(
@@ -394,6 +409,9 @@
     orbitrap = 1.5,
     fticr = 2.0
   )
+  if (alpha > 0 && any(mz_raw < 0)) {
+    stop("`mz_raw` must be non-negative for non-linear scaling.", call. = FALSE)
+  }
   ord <- integer()
   if (is.unsorted(mz_raw)) {
     ord <- order(mz_raw)

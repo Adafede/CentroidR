@@ -407,3 +407,15 @@ singleton_inf_gate <- combine(
   intensityFun = function(v) Inf
 )
 expect_identical(as.numeric(singleton_inf_gate[, "intensity"]), c(0, 0))
+
+## Weighted singletons with mixed zero/positive intensities apply custom mzFun
+## only to zero-weight points, matching the multi-point centroid path.
+singleton_w_mixed <- combine(
+  pk(c(100, 200), c(0, 50)),
+  tolerance = 0.0025,
+  ppm = 0,
+  weighted = TRUE,
+  intensity_exponent = 3,
+  mzFun = function(m) m + 1
+)
+expect_equal(as.numeric(singleton_w_mixed[, "mz"]), c(101, 200))

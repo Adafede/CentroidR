@@ -32,7 +32,11 @@
       Spectra::peaksData(orig_subset),
       function(pk) {
         pk[
-          which(is.finite(pk[, "intensity"]) & pk[, "intensity"] > 0),
+          which(
+            is.finite(pk[, "mz"]) &
+              is.finite(pk[, "intensity"]) &
+              pk[, "intensity"] > 0
+          ),
           ,
           drop = FALSE
         ]

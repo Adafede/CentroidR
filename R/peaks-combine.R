@@ -264,10 +264,9 @@
     identical(mzFun, stats::median) ||
     identical(mzFun, base::max) ||
     identical(mzFun, base::min)
+  weighted_mode <- weighted && !identical(centroid_method, "func")
   mz_id_ok <- std_mz_fun ||
-    (weighted &&
-      !identical(centroid_method, "func") &&
-      (intensity_exponent == 0 || all(int_raw > 0)))
+    (weighted_mode && (intensity_exponent == 0 || all(int_raw > 0)))
   base_fun <- attr(intensityFun, "centroidr_base_fun")
   min_dp <- attr(intensityFun, "centroidr_min_datapoints")
   std_int <- function(f) {
@@ -288,7 +287,12 @@
     }
   }
   if (!mz_id_ok) {
-    x[, "mz"] <- vapply(mz_raw, mzFun, numeric(1))
+    if (weighted_mode) {
+      zero_w <- which(int_raw <= 0)
+      x[zero_w, "mz"] <- vapply(mz_raw[zero_w], mzFun, numeric(1))
+    } else {
+      x[, "mz"] <- vapply(mz_raw, mzFun, numeric(1))
+    }
   }
   if (!is.null(min_dp) && min_dp > 1L) {
     x[, "intensity"] <- 0

@@ -1006,3 +1006,25 @@ cfg_vr1 <- getFromNamespace(".validate_centroid_args", "CentroidR")(
   batch_size = 4096L
 )
 expect_identical(cfg_vr1$valley_ratio, 1)
+
+## 10. Non-finite Gaussian fit overflow falls back instead of leaking Inf/NaN
+fit_ovf <- .fit_gaussian_peak(
+  c(100.0000, 100.000005, 100.0100),
+  c(100, 1000, 100)
+)
+expect_false(fit_ovf$valid)
+expect_true(all(is.finite(c(
+  fit_ovf$mz,
+  fit_ovf$amp,
+  fit_ovf$apex,
+  fit_ovf$area
+))))
+
+dec_ovf <- .deconvolve_subpeaks(
+  list(1:3, 4:6),
+  c(100.0000, 100.000005, 100.0100, 100.020, 100.022, 100.024),
+  c(100, 1000, 100, 10, 500, 10)
+)
+expect_false(dec_ovf[[1L]]$valid)
+expect_true(all(is.finite(c(dec_ovf[[2L]]$mz, dec_ovf[[2L]]$apex))))
+expect_true(all(is.finite(dec_ovf[[2L]]$ints_corr)))

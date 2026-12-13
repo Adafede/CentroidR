@@ -6,7 +6,9 @@
 #' @noRd
 .is_pos_int <- function(x) {
   ## A count of data points: whole and >= 1. NA and Inf fail (Inf %% 1 is NaN).
-  is.numeric(x) && length(x) == 1L && isTRUE(x >= 1 && x %% 1 == 0)
+  is.numeric(x) &&
+    length(x) == 1L &&
+    isTRUE(x >= 1 && x <= .Machine$integer.max && x %% 1 == 0)
 }
 
 #' @noRd

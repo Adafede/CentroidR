@@ -362,9 +362,10 @@ centroid_one_file <- function(
     isolationWindowUpperOffset = NA_real_
   )
   existing_cols <- colnames(sp@backend@spectraData)
+  n_rows <- nrow(sp@backend@spectraData)
   for (col_name in names(req_cols)) {
     if (!col_name %in% existing_cols) {
-      sp@backend@spectraData[[col_name]] <- req_cols[[col_name]]
+      sp@backend@spectraData[[col_name]] <- rep(req_cols[[col_name]], n_rows)
     }
   }
   sp

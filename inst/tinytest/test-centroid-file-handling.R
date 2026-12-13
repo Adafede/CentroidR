@@ -174,7 +174,7 @@ for (bad_tol in list(-0.001, NA_real_, NaN, Inf, -Inf)) {
 ## A threshold counts data points, so it has to be a whole number of at least
 ## one. Zero and negatives would centroid groups holding no data, and a
 ## fractional threshold such as 1.5 can never be reached.
-for (bad in list(0L, 0, -1L, -0.5, NA, 1.5, 2.5, Inf)) {
+for (bad in list(0L, 0, -1L, -0.5, NA, 1.5, 2.5, Inf, 1e12)) {
   for (k in c("min_datapoints_ms1", "min_datapoints_ms2", "batch_size")) {
     args <- base_args
     args[[k]] <- bad

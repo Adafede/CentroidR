@@ -648,3 +648,43 @@ for (eol_sep in c("\n", "\r\n")) {
   expect_true(all(check_mzml_index(d_path)))
 }
 unlink(digit_dir, recursive = TRUE)
+
+## 6. Boundary guards for 0-row metadata, non-finite restored m/z, and domain m/z
+.ensure_required_spectra_vars <- getFromNamespace(
+  ".ensure_required_spectra_vars",
+  "CentroidR"
+)
+sp_zero <- .ensure_required_spectra_vars(Spectra::Spectra())
+expect_equal(length(sp_zero), 0L)
+expect_true("basePeakIntensity" %in% Spectra::spectraVariables(sp_zero))
+
+sp_nonfin_orig <- make_test_spectra(
+  1L,
+  list(c(NaN, Inf, 150.0)),
+  list(c(100, 50, 25))
+)
+sp_nonfin_proc <- make_test_spectra(1L, list(numeric(0)), list(numeric(0)))
+sp_restored <- .keep_empty(sp_nonfin_orig, sp_nonfin_proc, order_map = 1L)
+pk_restored <- Spectra::peaksData(sp_restored)[[1L]]
+expect_true(all(is.finite(pk_restored[, "mz"])))
+expect_equal(as.numeric(pk_restored[, "mz"]), 150.0)
+
+expect_error(
+  .group_mz_domain(
+    c(0, 100),
+    tolerance = 0.01,
+    ppm = 0,
+    timeDomain = TRUE,
+    domain_scaling = "legacy"
+  ),
+  pattern = "strictly positive"
+)
+expect_error(
+  .group_mz_domain(
+    c(-1, 100),
+    tolerance = 0.01,
+    ppm = 0,
+    domain_scaling = "tof"
+  ),
+  pattern = "non-negative"
+)

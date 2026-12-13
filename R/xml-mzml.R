@@ -46,7 +46,14 @@
     if (!all(ok)) {
       stop("Malformed indexedmzML offset element: ", sub_lines[!ok][[1L]])
     }
-    shifted <- as.numeric(sub(spec$re, "\\2", sub_lines, perl = TRUE)) + shift
+    shifted <- as.numeric(sub(
+      spec$re,
+      "\\2",
+      sub_lines,
+      perl = TRUE,
+      useBytes = TRUE
+    )) +
+      shift
     if (any(!is.finite(shifted) | shifted < 0)) {
       stop("Invalid negative indexedmzML offset after shift")
     }
@@ -95,7 +102,7 @@
   run_shift <- nchar(run_attr, type = "bytes") -
     nchar(run_placeholder, type = "bytes")
   eol <- .detect_eol(in_path)
-  eol_bytes <- nchar(eol, type = "bytes")
+  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
   shift <- 0
   bytes_out <- 0
   checksum_end <- NA_real_
@@ -180,7 +187,7 @@
 #' Scan exact byte positions of `<spectrum>`, `<chromatogram>`, and `<indexList>`
 #' @noRd
 .scan_index_positions <- function(path, eol) {
-  eol_bytes <- nchar(eol, type = "bytes")
+  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
   offsets <- new.env(parent = emptyenv())
   index_list_pos <- NA_real_
   pos <- 0
@@ -224,7 +231,7 @@
 #' Stream-rewrite `<offset>` and `<indexListOffset>` with exact byte positions
 #' @noRd
 .rewrite_index_offsets <- function(path, tmp_out, pos_info, eol) {
-  eol_bytes <- nchar(eol, type = "bytes")
+  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
   con_in <- file(path, open = "rb")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(tmp_out, open = "wb")

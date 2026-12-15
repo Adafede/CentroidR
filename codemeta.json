@@ -79,7 +79,7 @@
       "@type": "SoftwareApplication",
       "identifier": "digest",
       "name": "digest",
-      "version": ">= 0.6.37",
+      "version": ">= 0.6.39",
       "provider": {
         "@id": "https://cran.r-project.org",
         "@type": "Organization",

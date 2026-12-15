@@ -1,4 +1,4 @@
-FROM bioconductor/bioconductor_docker:RELEASE_3_23-R-4.6.0
+FROM bioconductor/bioconductor_docker:RELEASE_3_24-R-4.6.2
 
 # Pre-install package dependencies in a cached layer before source copy
 RUN Rscript -e "BiocManager::install(c('BiocParallel', 'digest', 'MsCoreUtils', 'mzR', 'Spectra'), update = FALSE, ask = FALSE)"

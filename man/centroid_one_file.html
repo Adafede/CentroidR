@@ -595,38 +595,38 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-13 21:40:12] Processing mzML file: /tmp/RtmpCzK1l7/centroidr_ex_144c740dc5e6/profile.mzML
-INFO [2026-12-13 21:40:12] min datapoints MS1 : 5
-INFO [2026-12-13 21:40:12] min datapoints MS2 : 1
-INFO [2026-12-13 21:40:12] m/z tolerance (Da, MS1) : 0.0025
-INFO [2026-12-13 21:40:12] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-13 21:40:12] m/z tolerance (ppm, MS1) : 5
-INFO [2026-12-13 21:40:12] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-13 21:40:12] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-13 21:40:12] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-13 21:40:12] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-13 21:40:12] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-13 21:40:12] m/z weighted : TRUE
-INFO [2026-12-13 21:40:12] Time domain : TRUE
-INFO [2026-12-13 21:40:12] Intensity exponent : 3
-INFO [2026-12-13 21:40:12] Centroid method : weighted
-INFO [2026-12-13 21:40:12] Intensity method : func
-INFO [2026-12-13 21:40:12] Deconvolve : FALSE
-INFO [2026-12-13 21:40:12] Valley ratio : 0.2
-INFO [2026-12-13 21:40:12] Valley hws : 2
-INFO [2026-12-13 21:40:12] Baseline subtract : FALSE
-INFO [2026-12-13 21:40:12] Domain scaling : tof
-INFO [2026-12-13 21:40:12] Reference m/z : 100
-INFO [2026-12-13 21:40:12] Batch size : 4096
-TRACE [2026-12-13 21:40:12] Starting centroiding process for: profile.mzML
-TRACE [2026-12-13 21:40:12] Processing batch 1 / 1</code></pre>
+<pre><code>INFO [2026-12-15 11:14:38] Processing mzML file: /tmp/RtmpwtbDum/centroidr_ex_14c85a117391/profile.mzML
+INFO [2026-12-15 11:14:38] min datapoints MS1 : 5
+INFO [2026-12-15 11:14:38] min datapoints MS2 : 1
+INFO [2026-12-15 11:14:38] m/z tolerance (Da, MS1) : 0.0025
+INFO [2026-12-15 11:14:38] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-15 11:14:38] m/z tolerance (ppm, MS1) : 5
+INFO [2026-12-15 11:14:38] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-15 11:14:38] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-15 11:14:38] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-15 11:14:38] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-15 11:14:38] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-15 11:14:38] m/z weighted : TRUE
+INFO [2026-12-15 11:14:38] Time domain : TRUE
+INFO [2026-12-15 11:14:38] Intensity exponent : 3
+INFO [2026-12-15 11:14:38] Centroid method : weighted
+INFO [2026-12-15 11:14:38] Intensity method : func
+INFO [2026-12-15 11:14:38] Deconvolve : FALSE
+INFO [2026-12-15 11:14:38] Valley ratio : 0.2
+INFO [2026-12-15 11:14:38] Valley hws : 2
+INFO [2026-12-15 11:14:38] Baseline subtract : FALSE
+INFO [2026-12-15 11:14:38] Domain scaling : tof
+INFO [2026-12-15 11:14:38] Reference m/z : 100
+INFO [2026-12-15 11:14:38] Batch size : 4096
+TRACE [2026-12-15 11:14:38] Starting centroiding process for: profile.mzML
+TRACE [2026-12-15 11:14:38] Processing batch 1 / 1</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-13 21:40:12] Exporting: profile_centroided.mzML
-TRACE [2026-12-13 21:40:12] Making a few fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-13 21:40:12] Made fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-13 21:40:12] Exported: profile_centroided.mzML
-SUCCESS [2026-12-13 21:40:12] Successfully centroided: profile_centroided.mzML</code></pre>
+<pre><code>TRACE [2026-12-15 11:14:38] Exporting: profile_centroided.mzML
+TRACE [2026-12-15 11:14:38] Making a few fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-15 11:14:38] Made fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-15 11:14:38] Exported: profile_centroided.mzML
+SUCCESS [2026-12-15 11:14:38] Successfully centroided: profile_centroided.mzML</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>

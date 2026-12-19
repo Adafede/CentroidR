@@ -83,7 +83,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-496100900734993f27a0ae565c6adc01.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -595,38 +595,38 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-15 11:14:38] Processing mzML file: /tmp/RtmpwtbDum/centroidr_ex_14c85a117391/profile.mzML
-INFO [2026-12-15 11:14:38] min datapoints MS1 : 5
-INFO [2026-12-15 11:14:38] min datapoints MS2 : 1
-INFO [2026-12-15 11:14:38] m/z tolerance (Da, MS1) : 0.0025
-INFO [2026-12-15 11:14:38] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-15 11:14:38] m/z tolerance (ppm, MS1) : 5
-INFO [2026-12-15 11:14:38] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-15 11:14:38] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-15 11:14:38] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-15 11:14:38] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-15 11:14:38] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-15 11:14:38] m/z weighted : TRUE
-INFO [2026-12-15 11:14:38] Time domain : TRUE
-INFO [2026-12-15 11:14:38] Intensity exponent : 3
-INFO [2026-12-15 11:14:38] Centroid method : weighted
-INFO [2026-12-15 11:14:38] Intensity method : func
-INFO [2026-12-15 11:14:38] Deconvolve : FALSE
-INFO [2026-12-15 11:14:38] Valley ratio : 0.2
-INFO [2026-12-15 11:14:38] Valley hws : 2
-INFO [2026-12-15 11:14:38] Baseline subtract : FALSE
-INFO [2026-12-15 11:14:38] Domain scaling : tof
-INFO [2026-12-15 11:14:38] Reference m/z : 100
-INFO [2026-12-15 11:14:38] Batch size : 4096
-TRACE [2026-12-15 11:14:38] Starting centroiding process for: profile.mzML
-TRACE [2026-12-15 11:14:38] Processing batch 1 / 1</code></pre>
+<pre><code>INFO [2026-12-19 11:49:23] Processing mzML file: /tmp/Rtmpt3yK6P/centroidr_ex_13c14c8cee1a/profile.mzML
+INFO [2026-12-19 11:49:23] min datapoints MS1 : 5
+INFO [2026-12-19 11:49:23] min datapoints MS2 : 1
+INFO [2026-12-19 11:49:23] m/z tolerance (Da, MS1) : 0.0025
+INFO [2026-12-19 11:49:23] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-19 11:49:23] m/z tolerance (ppm, MS1) : 5
+INFO [2026-12-19 11:49:23] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-19 11:49:23] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-19 11:49:23] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-19 11:49:23] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-19 11:49:23] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-19 11:49:23] m/z weighted : TRUE
+INFO [2026-12-19 11:49:23] Time domain : TRUE
+INFO [2026-12-19 11:49:23] Intensity exponent : 3
+INFO [2026-12-19 11:49:23] Centroid method : weighted
+INFO [2026-12-19 11:49:23] Intensity method : func
+INFO [2026-12-19 11:49:23] Deconvolve : FALSE
+INFO [2026-12-19 11:49:23] Valley ratio : 0.2
+INFO [2026-12-19 11:49:23] Valley hws : 2
+INFO [2026-12-19 11:49:23] Baseline subtract : FALSE
+INFO [2026-12-19 11:49:23] Domain scaling : tof
+INFO [2026-12-19 11:49:23] Reference m/z : 100
+INFO [2026-12-19 11:49:23] Batch size : 4096
+TRACE [2026-12-19 11:49:23] Starting centroiding process for: profile.mzML
+TRACE [2026-12-19 11:49:23] Processing batch 1 / 1</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-15 11:14:38] Exporting: profile_centroided.mzML
-TRACE [2026-12-15 11:14:38] Making a few fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-15 11:14:38] Made fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-15 11:14:38] Exported: profile_centroided.mzML
-SUCCESS [2026-12-15 11:14:38] Successfully centroided: profile_centroided.mzML</code></pre>
+<pre><code>TRACE [2026-12-19 11:49:23] Exporting: profile_centroided.mzML
+TRACE [2026-12-19 11:49:23] Making a few fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-19 11:49:23] Made fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-19 11:49:23] Exported: profile_centroided.mzML
+SUCCESS [2026-12-19 11:49:23] Successfully centroided: profile_centroided.mzML</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>

@@ -10,8 +10,8 @@ experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](h
 [![Codecov test
 coverage](https://codecov.io/gh/adafede/CentroidR/graph/badge.svg)](https://app.codecov.io/gh/adafede/CentroidR)
 [![r-universe
-badge](https://adafede.r-universe.dev/CentroidR/badges/version?&color=blue&style=classic.png)](https://adafede.r-universe.dev/CentroidR)
-[![Docker](https://badgen.net/badge/docker/centroidr?icon&label.png)](https://hub.docker.com/r/adafede/centroidr/)
+badge](https://adafede.r-universe.dev/CentroidR/badges/version?&color=blue&style=classic)](https://adafede.r-universe.dev/CentroidR)
+[![Docker](https://badgen.net/badge/docker/centroidr?icon&label)](https://hub.docker.com/r/adafede/centroidr/)
 [![DOI](https://zenodo.org/badge/921724027.svg)](https://doi.org/10.5281/zenodo.17250307)
 <!-- badges: end -->
 
@@ -23,7 +23,7 @@ supports independent MS1 and MS2 tolerances, 1D Morse-Smale topological
 prominence valley splitting, optional local edge-baseline subtraction,
 power-weighted or apex-centered log-quadratic Gaussian m/z estimation, 2-pass
 Gauss-Seidel multiplet tail subtraction, and analyzer-specific m/z domain
-scaling (`legacy`, `linear`, `tof`, `orbitrap`, `fticr`).
+scaling (`tof`, `orbitrap`, `fticr`, `linear`, `legacy`).
 
 ## Requirements
 

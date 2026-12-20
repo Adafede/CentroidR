@@ -35,8 +35,7 @@ sp <- make_test_spectra(
 processed <- run_process_spectra(
   spectra = sp,
   custom_int_fun_ms1 = custom_int,
-  custom_int_fun_ms2 = custom_int,
-  time_domain = FALSE
+  custom_int_fun_ms2 = custom_int
 )
 
 expect_equal(length(processed), 3L)
@@ -100,45 +99,6 @@ expect_equal(
   3L
 )
 
-## indexedmzML 1.1.2: every <offset> is the byte position of the element it
-## names, <indexListOffset> is the byte position of <indexList>, and
-## <fileChecksum> is the SHA-1 of the bytes up to the end of its open tag. The run id
-## rewrite changes the byte length of the header, so the index must follow.
-check_mzml_index <- function(path) {
-  bytes <- readBin(path, "raw", file.size(path))
-  at <- function(pos, tag) {
-    n <- nchar(tag, type = "bytes")
-    rawToChar(bytes[pos + seq_len(n)]) == tag
-  }
-  lines <- readLines(path, warn = FALSE)
-  offs <- as.numeric(sub(
-    ".*>([0-9]+)</offset>.*",
-    "\\1",
-    grepv("<offset ", lines, fixed = TRUE)
-  ))
-  list_off <- as.numeric(sub(
-    ".*<indexListOffset>([0-9]+)</indexListOffset>.*",
-    "\\1",
-    grepv("<indexListOffset>", lines, fixed = TRUE)
-  ))
-  c(
-    n_offsets = length(offs) > 0L,
-    offsets = all(vapply(
-      offs,
-      function(o) at(o, "<spectrum ") || at(o, "<chromatogram "),
-      logical(1)
-    )),
-    index_list = length(list_off) == 1L && at(list_off, "<indexList "),
-    checksum = {
-      tag <- charToRaw("<fileChecksum>")
-      end <- grepRaw(tag, bytes, fixed = TRUE) + length(tag) - 1L
-      identical(
-        rawToChar(bytes[end + seq_len(40L)]),
-        digest::digest(path, algo = "sha1", file = TRUE, length = end)
-      )
-    }
-  )
-}
 in_idx <- check_mzml_index(fix_infile)
 expect_true(all(in_idx[c("n_offsets", "offsets", "index_list")]))
 ## On Windows, mzR writes CRLF in text mode while hashing the pre-translation

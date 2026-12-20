@@ -2,7 +2,7 @@
 ## Spectra object into chunks, centroides each chunk separately, and joins the
 ## exported chunks back together.
 ##
-## The internal batch_size argument defaults to 4096, which is far too large to
+## The public batch_size argument defaults to 4096, which is far too large to
 ## exercise the chunk boundaries in a test, so these tests call the internal
 ## function directly with a small batch size. Every chunk boundary is then a real
 ## boundary, which is where an off-by-one in the chunk index would show up as a

@@ -100,7 +100,7 @@
   baseline_subtract,
   domain_scaling,
   mz_ref,
-  batch_size = 4096L
+  batch_size
 ) {
   stopifnot(
     .is_scalar_chr(file),

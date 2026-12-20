@@ -317,8 +317,7 @@ interleaved_sp <- make_test_spectra(
 proc_sp <- run_process_spectra(
   interleaved_sp,
   mz_tol_ppm_ms1 = 0,
-  mz_tol_ppm_ms2 = 0,
-  time_domain = FALSE
+  mz_tol_ppm_ms2 = 0
 )
 
 expect_equal(Spectra::rtime(proc_sp), c(1.0, 1.2, 2.0, 2.4, 3.0))

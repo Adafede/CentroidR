@@ -2,6 +2,11 @@
 
 ## CentroidR 0.0.0.9005
 
+- Harden peak math, deconvolution, path guards, and streaming mzML indexing:
+  stream SHA-1 `<fileChecksum>` for files exceeding 2 GiB, share split-valley
+  points symmetrically with sum conservation, isolate per-worker CLI logs,
+  remove duplicate metadata aggregation, and default unknown spectrum polarity
+  to `-1L`.
 - Reduce memory allocation and runtime in `.peaks_combine()`,
   `.eval_intensity_gate()`, and `.fit_gaussian_peak()` via direct factor
   splitting, radix-sorted group maxima, and skipping unused trapezoidal fallback
@@ -63,9 +68,9 @@
   equals `"legacy"` with `time_domain = FALSE`.
 - Valley splitting uses the same edge-baseline rule as the estimators under
   `baseline_subtract = TRUE`.
-- Document the effective tolerance of the default `domain_scaling = "legacy"`
-  with `time_domain = TRUE`, which is about twice the nominal Da and ppm values
-  and depends on the lowest m/z of each spectrum.
+- Document the effective tolerance of `domain_scaling = "legacy"` with
+  `time_domain = TRUE`, which is about twice the nominal Da and ppm values and
+  depends on the lowest m/z of each spectrum.
 - Replace immediate-neighbor valley scoring in `.split_peak_group()` with a 1D
   Morse-Smale topological prominence (watershed basin) saddle ratio so small
   noise ripples inside a valley no longer prevent splitting two well-separated
@@ -82,7 +87,7 @@
 - Add `deconvolve = TRUE` to perform 2-pass Gauss-Seidel Gaussian tail
   subtraction across split multiplet sub-peaks before estimating centroids and
   abundances.
-- Add `domain_scaling = c("legacy", "linear", "tof", "orbitrap", "fticr")` and
+- Add `domain_scaling = c("tof", "orbitrap", "fticr", "linear", "legacy")` and
   `mz_ref` for exact local Jacobian mass-analyzer spacing laws
   ($\Delta m \propto m^\alpha$ with $\alpha \in \{0, 0.5, 1.5, 2.0\}$) directly
   in $m/z$ space without $2 \times$ ppm distortion or sensitivity to `min(mz)`.
@@ -100,8 +105,7 @@
   the input `file` (returning `FALSE`), preserve valid zero-valued spectrum
   metadata (such as `rtime = 0`), preserve MS3+ and missing-level scans
   unmodified in original acquisition order, isolate batch temporary files per
-  run, skip redundant single-batch re-export, and escape XML attribute values in
-  `.fix_xml()`.
+  run, and skip redundant single-batch re-export.
 - Remove package startup banner (`.onAttach()`).
 - Enforce non-zero CLI exit codes (`1` on runtime/input failure, `2` on invalid
   options or usage) and strict option parsing in `inst/scripts/centroiding.R`.

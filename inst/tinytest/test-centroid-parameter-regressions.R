@@ -40,7 +40,6 @@ peaks_exp1 <- centroid_profile(
   mz = c(100, 110),
   intensity = c(10, 1),
   intensity_exponent = 1,
-  time_domain = FALSE,
   mz_tol_da_ms1 = 15,
   mz_tol_da_ms2 = 15
 )
@@ -49,7 +48,6 @@ peaks_exp7 <- centroid_profile(
   mz = c(100, 110),
   intensity = c(10, 1),
   intensity_exponent = 7,
-  time_domain = FALSE,
   mz_tol_da_ms1 = 15,
   mz_tol_da_ms2 = 15
 )

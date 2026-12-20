@@ -1,6 +1,13 @@
 .git
 .github
 .agent-work
+.agents
+AGENTS.md
+.claude
+.zed
+.DS_Store
+benchmarks
+altdoc/freeze.rds
 docs
 _quarto
 README_files

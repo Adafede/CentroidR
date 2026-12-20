@@ -62,3 +62,6 @@ POLISH_LOG.md
 
 # local benchmarks
 benchmarks/
+
+# local agent tool state
+.claude/

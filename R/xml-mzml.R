@@ -82,6 +82,31 @@
   }
 }
 
+#' Locate the byte offset immediately after `<fileChecksum>` in a chunk
+#' @noRd
+.find_checksum_end <- function(
+  chunk,
+  line_bytes,
+  bytes_out,
+  checksum_tag = "<fileChecksum>"
+) {
+  tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
+  if (length(tag_line) == 0L) {
+    return(NA_real_)
+  }
+  i <- tag_line[[1L]]
+  bytes_out +
+    sum(line_bytes[seq_len(i - 1L)]) +
+    as.numeric(regexpr(
+      checksum_tag,
+      chunk[[i]],
+      fixed = TRUE,
+      useBytes = TRUE
+    )) +
+    nchar(checksum_tag, type = "bytes") -
+    1
+}
+
 #' Stream-rewrite an mzML file written by mzR
 #'
 #' Normalizes non-`xs:double` ProteoWizard/mzR literals (`value="nan"`,
@@ -156,23 +181,13 @@
       )
       shift <- shift + length(run_hit) * run_shift
     }
-    if (shift != 0) {
+    if (shift != 0 && !has_var_shift) {
       chunk <- .shift_index_offsets(chunk, shift)
     }
-    tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
     line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
-    if (length(tag_line) > 0L) {
-      i <- tag_line[[1L]]
-      checksum_end <- bytes_out +
-        sum(line_bytes[seq_len(i - 1L)]) +
-        as.numeric(regexpr(
-          checksum_tag,
-          chunk[[i]],
-          fixed = TRUE,
-          useBytes = TRUE
-        )) +
-        nchar(checksum_tag, type = "bytes") -
-        1
+    chunk_chk <- .find_checksum_end(chunk, line_bytes, bytes_out, checksum_tag)
+    if (!is.na(chunk_chk)) {
+      checksum_end <- chunk_chk
     }
     bytes_out <- bytes_out + sum(line_bytes)
     writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
@@ -188,7 +203,14 @@
 #' @noRd
 .scan_index_positions <- function(path, eol) {
   eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
-  offsets <- new.env(parent = emptyenv())
+  offsets <- list(
+    spectrum = new.env(parent = emptyenv()),
+    chromatogram = new.env(parent = emptyenv())
+  )
+  tag_specs <- list(
+    list(kind = "spectrum", tag = "<spectrum "),
+    list(kind = "chromatogram", tag = "<chromatogram ")
+  )
   index_list_pos <- NA_real_
   pos <- 0
   con <- file(path, open = "rb")
@@ -200,17 +222,19 @@
     }
     line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
     line_starts <- pos + c(0, cumsum(line_bytes[-length(line_bytes)]))
-    for (tag in c("<spectrum ", "<chromatogram ")) {
-      hits <- grep(tag, chunk, fixed = TRUE, useBytes = TRUE)
+    for (spec in tag_specs) {
+      hits <- grep(spec$tag, chunk, fixed = TRUE, useBytes = TRUE)
       for (i in hits) {
         line <- chunk[[i]]
-        m <- regexpr('id="([^"]+)"', line, perl = TRUE, useBytes = TRUE)
+        m <- regexpr('\\sid="([^"]+)"', line, perl = TRUE, useBytes = TRUE)
         if (m > 0L) {
           id_attr <- regmatches(line, m)
-          id_val <- sub('^id="([^"]+)"$', "\\1", id_attr)
-          col <- as.numeric(regexpr(tag, line, fixed = TRUE, useBytes = TRUE)) -
+          id_val <- sub('^\\sid="([^"]+)"$', "\\1", id_attr)
+          col <- as.numeric(
+            regexpr(spec$tag, line, fixed = TRUE, useBytes = TRUE)
+          ) -
             1
-          offsets[[id_val]] <- line_starts[[i]] + col
+          offsets[[spec$kind]][[id_val]] <- line_starts[[i]] + col
         }
       }
     }
@@ -240,6 +264,9 @@
   bytes_out <- 0
   checksum_end <- NA_real_
   checksum_tag <- "<fileChecksum>"
+  cur_index <- NULL
+  idx_open_re <- '<index\\s+name="([^"]+)"'
+  idx_close_tag <- "</index>"
   off_re <- '^(\\s*<offset [^>]*idRef="([^"]+)"[^>]*>)([0-9]+)(</offset>.*)$'
   ilo_re <- "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
 
@@ -248,18 +275,43 @@
     if (length(chunk) == 0L) {
       break
     }
-    off_hits <- grep("<offset ", chunk, fixed = TRUE, useBytes = TRUE)
-    for (i in off_hits) {
+    idx_lines <- sort(unique(c(
+      grep("<index ", chunk, fixed = TRUE, useBytes = TRUE),
+      grep(idx_close_tag, chunk, fixed = TRUE, useBytes = TRUE),
+      grep("<offset ", chunk, fixed = TRUE, useBytes = TRUE)
+    )))
+    for (i in idx_lines) {
       line <- chunk[[i]]
+      if (grepl(idx_open_re, line, perl = TRUE, useBytes = TRUE)) {
+        cur_index <- sub(
+          paste0("^.*", idx_open_re, ".*$"),
+          "\\1",
+          line,
+          perl = TRUE,
+          useBytes = TRUE
+        )
+      }
       if (grepl(off_re, line, perl = TRUE, useBytes = TRUE)) {
         id_ref <- sub(off_re, "\\2", line, perl = TRUE, useBytes = TRUE)
-        if (exists(id_ref, envir = pos_info$offsets, inherits = FALSE)) {
+        bucket <- if (
+          !is.null(cur_index) && cur_index %in% names(pos_info$offsets)
+        ) {
+          pos_info$offsets[[cur_index]]
+        } else {
+          NULL
+        }
+        if (
+          !is.null(bucket) && exists(id_ref, envir = bucket, inherits = FALSE)
+        ) {
           chunk[[i]] <- paste0(
             sub(off_re, "\\1", line, perl = TRUE, useBytes = TRUE),
-            sprintf("%.0f", pos_info$offsets[[id_ref]]),
+            sprintf("%.0f", bucket[[id_ref]]),
             sub(off_re, "\\4", line, perl = TRUE, useBytes = TRUE)
           )
         }
+      }
+      if (grepl(idx_close_tag, line, fixed = TRUE, useBytes = TRUE)) {
+        cur_index <- NULL
       }
     }
     ilo_hits <- grep("<indexListOffset>", chunk, fixed = TRUE, useBytes = TRUE)
@@ -275,20 +327,10 @@
         }
       }
     }
-    tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
     line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
-    if (length(tag_line) > 0L) {
-      i <- tag_line[[1L]]
-      checksum_end <- bytes_out +
-        sum(line_bytes[seq_len(i - 1L)]) +
-        as.numeric(regexpr(
-          checksum_tag,
-          chunk[[i]],
-          fixed = TRUE,
-          useBytes = TRUE
-        )) +
-        nchar(checksum_tag, type = "bytes") -
-        1
+    chunk_chk <- .find_checksum_end(chunk, line_bytes, bytes_out, checksum_tag)
+    if (!is.na(chunk_chk)) {
+      checksum_end <- chunk_chk
     }
     bytes_out <- bytes_out + sum(line_bytes)
     writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
@@ -322,7 +364,8 @@
     !is.numeric(checksum_end) ||
       length(checksum_end) != 1L ||
       !is.finite(checksum_end) ||
-      checksum_end < 0
+      checksum_end < 0 ||
+      checksum_end > .Machine$integer.max
   ) {
     stop("Invalid checksum byte offset for ", path)
   }

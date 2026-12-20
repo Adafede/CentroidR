@@ -1028,3 +1028,226 @@ dec_ovf <- .deconvolve_subpeaks(
 expect_false(dec_ovf[[1L]]$valid)
 expect_true(all(is.finite(c(dec_ovf[[2L]]$mz, dec_ovf[[2L]]$apex))))
 expect_true(all(is.finite(dec_ovf[[2L]]$ints_corr)))
+
+## 11. Phase 2 invariants and regression tests
+
+## 11a. Flat plateau with valley_ratio = 1 must not split
+flat_plat <- c(100, 100, 100, 100, 100, 100, 100)
+expect_equal(
+  length(.split_peak_group(
+    seq_along(flat_plat),
+    flat_plat,
+    valley_ratio = 1,
+    hws = 1L
+  )),
+  1L
+)
+
+## 11b. 4-peak baseline invariance (baseline subtracted once at outer group)
+mz_4 <- seq(500.000, 500.060, by = 0.001)
+int_4 <- 1000 *
+  exp(-0.5 * ((mz_4 - 500.010) / 0.002)^2) +
+  600 * exp(-0.5 * ((mz_4 - 500.022) / 0.002)^2) +
+  1200 * exp(-0.5 * ((mz_4 - 500.036) / 0.002)^2) +
+  800 * exp(-0.5 * ((mz_4 - 500.050) / 0.002)^2)
+segs_4_nobg <- .split_peak_group(
+  seq_along(int_4),
+  int_4,
+  valley_ratio = 0.25,
+  hws = 1L,
+  baseline_subtract = FALSE
+)
+segs_4_bg <- .split_peak_group(
+  seq_along(int_4),
+  int_4 + 400,
+  valley_ratio = 0.25,
+  hws = 1L,
+  baseline_subtract = TRUE
+)
+expect_equal(length(segs_4_nobg), 4L)
+expect_identical(segs_4_bg, segs_4_nobg)
+
+## 11c. Intensity scaling (1e+-110, 1e102, 1e+-200) and non-finite fallback
+.intensity_weights <- getFromNamespace(".intensity_weights", "CentroidR")
+.weighted_centroid <- getFromNamespace(".weighted_centroid", "CentroidR")
+expect_equal(.intensity_weights(numeric(0), 3), numeric(0))
+expect_equal(.intensity_weights(c(10, 20), 0), c(1, 1))
+expect_equal(
+  .weighted_centroid(c(1e308, 1e308), c(2, 2), 3, FALSE, stats::median),
+  1e308
+)
+for (sc in c(1e-200, 1e-110, 1e102, 1e110, 1e200)) {
+  w_ref <- .peak_group_mzs(
+    list(seq_along(mz_pts)),
+    mz_pts,
+    int_pts,
+    weighted = TRUE,
+    intensity_exponent = 3,
+    mzFun = base::mean
+  )
+  w_sc <- .peak_group_mzs(
+    list(seq_along(mz_pts)),
+    mz_pts,
+    int_pts * sc,
+    weighted = TRUE,
+    intensity_exponent = 3,
+    mzFun = base::mean
+  )
+  expect_equal(w_sc, w_ref, tolerance = 1e-12)
+  fit_sc <- .fit_gaussian_peak(mz_pts, int_pts * sc, exponent = 3)
+  expect_true(fit_sc$valid)
+  expect_equal(fit_sc$mz, fit_g$mz, tolerance = 1e-10)
+  expect_equal(fit_sc$apex / sc, fit_g$apex, tolerance = 1e-8)
+  expect_equal(fit_sc$sigma, fit_g$sigma, tolerance = 1e-10)
+  expect_equal(fit_sc$area / sc, fit_g$area, tolerance = 1e-8)
+}
+expect_equal(
+  .peak_group_mzs(
+    list(1:2),
+    c(1e308, 1e308),
+    c(1, 1),
+    weighted = TRUE,
+    intensity_exponent = 3,
+    mzFun = stats::median
+  ),
+  1e308
+)
+
+## 11d. m/z shift invariance in .fit_gaussian_peak()
+fit_shift <- .fit_gaussian_peak(mz_pts + 1e5, int_pts, exponent = 3)
+expect_true(fit_shift$valid)
+expect_equal(fit_shift$mz - 1e5, fit_g$mz, tolerance = 1e-6)
+expect_equal(fit_shift$apex, fit_g$apex, tolerance = 1e-6)
+expect_equal(fit_shift$sigma, fit_g$sigma, tolerance = 1e-6)
+expect_equal(fit_shift$area, fit_g$area, tolerance = 1e-6)
+
+## 11e. Sharp 3-point Gaussian (flank = 0.5 and 0.01)
+for (flank in c(0.5, 0.01)) {
+  fit_3 <- .fit_gaussian_peak(
+    c(300.000, 300.002, 300.004),
+    c(flank, 1, flank) * 1000
+  )
+  expect_true(fit_3$valid)
+  expect_equal(fit_3$mz, 300.002, tolerance = 1e-12)
+  expect_equal(fit_3$apex, 1000, tolerance = 1e-9)
+}
+
+## 11f. Spike-neighbor deconvolution (left & right): invalid spike must not
+## extend into or corrupt the valid Gaussian neighbor.
+sp_mz <- seq(99.990, 100.020, by = 0.001)
+sp_g <- 1e4 * exp(-0.5 * ((sp_mz - 100.005) / 0.002)^2)
+sp_g[sp_mz < 99.997 | sp_mz > 100.013] <- 0
+sp_left_int <- sp_g
+sp_left_int[5:6] <- c(3000, 2000)
+dec_left_sp <- .deconvolve_subpeaks(
+  list(5:6, 7:length(sp_mz)),
+  sp_mz,
+  sp_left_int,
+  exponent = 3
+)
+expect_false(dec_left_sp[[1L]]$valid)
+expect_true(dec_left_sp[[2L]]$valid)
+expect_equal(dec_left_sp[[2L]]$mz, 100.005, tolerance = 1e-5)
+expect_equal(dec_left_sp[[2L]]$apex, 1e4, tolerance = 10)
+expect_equal(
+  dec_left_sp[[1L]]$apex,
+  3000 - 1e4 * exp(-0.5 * ((sp_mz[5L] - 100.005) / 0.002)^2),
+  tolerance = 1e-3
+)
+
+sp_right_int <- sp_g
+sp_right_int[25:26] <- c(2000, 3000)
+dec_right_sp <- .deconvolve_subpeaks(
+  list(1:24, 25:26),
+  sp_mz,
+  sp_right_int,
+  exponent = 3
+)
+expect_true(dec_right_sp[[1L]]$valid)
+expect_false(dec_right_sp[[2L]]$valid)
+expect_equal(dec_right_sp[[1L]]$mz, 100.005, tolerance = 1e-5)
+expect_equal(dec_right_sp[[1L]]$apex, 1e4, tolerance = 10)
+expect_equal(
+  dec_right_sp[[2L]]$apex,
+  3000 - 1e4 * exp(-0.5 * ((sp_mz[26L] - 100.005) / 0.002)^2),
+  tolerance = 1e-3
+)
+
+## 11g. Noisy-valley deconvolve baseline: baseline subtracted ONCE on outer span
+nv_mz <- seq(500.000, 500.030, by = 0.001)
+nv_g1 <- 5000 * exp(-0.5 * ((nv_mz - 500.008) / 0.0022)^2)
+nv_g2 <- 3000 * exp(-0.5 * ((nv_mz - 500.021) / 0.0022)^2)
+nv_clean <- nv_g1 + nv_g2
+nv_bg <- nv_clean + 400
+nv_segs <- .split_peak_group(
+  seq_along(nv_bg),
+  nv_bg,
+  valley_ratio = 0.3,
+  hws = 1L,
+  baseline_subtract = TRUE
+)
+expect_equal(length(nv_segs), 2L)
+nv_dec_clean <- .deconvolve_subpeaks(
+  nv_segs,
+  nv_mz,
+  nv_clean,
+  baseline_subtract = FALSE
+)
+nv_dec_bg <- .deconvolve_subpeaks(
+  nv_segs,
+  nv_mz,
+  nv_bg,
+  baseline_subtract = TRUE
+)
+expect_equal(
+  vapply(nv_dec_bg, `[[`, numeric(1), "apex") - 400,
+  vapply(nv_dec_clean, `[[`, numeric(1), "apex"),
+  tolerance = 5
+)
+expect_equal(
+  vapply(nv_dec_bg, `[[`, numeric(1), "area"),
+  vapply(nv_dec_clean, `[[`, numeric(1), "area"),
+  tolerance = 0.5
+)
+
+## 11h. Fallback on extended segment uses original segs[[k]] strictly
+fb_ext_mz <- c(100.000, 100.002, 100.004, 100.006, 100.008)
+fb_ext_int <- c(100, 1000, 100, 5, 200)
+fb_ext_dec <- .deconvolve_subpeaks(
+  list(1:3, 4:5),
+  fb_ext_mz,
+  fb_ext_int,
+  exponent = 2
+)
+expect_true(fb_ext_dec[[1L]]$valid)
+expect_false(fb_ext_dec[[2L]]$valid)
+expect_equal(
+  fb_ext_dec[[2L]]$mz,
+  .weighted_centroid(fb_ext_mz[4:5], fb_ext_int[4:5], 2, FALSE, base::mean),
+  tolerance = 1e-6
+)
+
+## 11i. Cross-mode min_datapoints parity under deconvolve = TRUE
+gated_sum <- function(x) {
+  if (sum(x > 0, na.rm = TRUE) >= 5L) sum(x) else 0
+}
+attr(gated_sum, "centroidr_base_fun") <- base::sum
+attr(gated_sum, "centroidr_min_datapoints") <- 5L
+pm_res <- combine_1(
+  mz_dbl,
+  int_dbl,
+  intensity_fun = gated_sum,
+  centroid_method = "weighted",
+  intensity_method = "func",
+  deconvolve = TRUE
+)
+pm_apex <- combine_1(
+  mz_dbl,
+  int_dbl,
+  intensity_fun = gated_sum,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE
+)
+expect_equal(nrow(pm_res), 2L)
+expect_equal(pm_res[, "intensity"] > 0, pm_apex[, "intensity"] > 0)

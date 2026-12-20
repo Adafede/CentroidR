@@ -302,4 +302,33 @@ expect_equal(
   info = "outf == file must return FALSE rather than skipping with TRUE"
 )
 centroidr_reset_logging()
+## Directory input, empty output path, and directory output path return FALSE
+expect_equal(
+  CentroidR::centroid_one_file(
+    file = self_dir,
+    pattern = "self",
+    replacement = "out"
+  ),
+  FALSE,
+  info = "directory input must return FALSE"
+)
+expect_equal(
+  CentroidR::centroid_one_file(
+    file = self_in,
+    pattern = ".*",
+    replacement = ""
+  ),
+  FALSE,
+  info = "empty output path must return FALSE"
+)
+expect_equal(
+  CentroidR::centroid_one_file(
+    file = self_in,
+    pattern = "/raw_sample\\.mzML$",
+    replacement = ""
+  ),
+  FALSE,
+  info = "directory output path must return FALSE"
+)
+centroidr_reset_logging()
 unlink(self_dir, recursive = TRUE)

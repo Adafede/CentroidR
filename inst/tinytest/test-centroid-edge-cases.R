@@ -423,6 +423,10 @@ expect_error(
   .write_file_checksum(nul_xml, -1),
   pattern = "Invalid checksum byte offset"
 )
+expect_error(
+  .write_file_checksum(nul_xml, .Machine$integer.max + 1),
+  pattern = "Invalid checksum byte offset"
+)
 
 bad_off_xml <- file.path(xml_dir, "bad_offset_val.mzML")
 base_idx_xml(bad_off_xml, offset_val = "abc")
@@ -657,6 +661,64 @@ unlink(digit_dir, recursive = TRUE)
 sp_zero <- .ensure_required_spectra_vars(Spectra::Spectra())
 expect_equal(length(sp_zero), 0L)
 expect_true("basePeakIntensity" %in% Spectra::spectraVariables(sp_zero))
+sp_no_pol <- make_test_spectra(
+  1L,
+  list(c(100, 100.001)),
+  list(c(10, 50))
+)
+sp_no_pol@backend@spectraData$polarity <- NULL
+sp_pol_fixed <- .ensure_required_spectra_vars(sp_no_pol)
+expect_identical(Spectra::polarity(sp_pol_fixed), -1L)
+
+## 7. spotid=, spectrum/chromatogram ID collision, -nan, and negative run_shift
+col_dir <- tempfile("xml_collision_")
+dir.create(col_dir)
+col_lines <- c(
+  '<?xml version="1.0" encoding="utf-8"?>',
+  "<indexedmzML>",
+  '  <run id="Experiment_1">',
+  '    <spectrum spotid="wrong_id" id="dup=1" index="0" defaultArrayLength="0">',
+  '      <cvParam cvRef="MS" accession="MS:1000045" name="t" value="-nan"/>',
+  "    </spectrum>",
+  '    <chromatogram id="dup=1" index="0" defaultArrayLength="0"></chromatogram>',
+  "  </run>",
+  '  <indexList count="3">',
+  '    <index name="spectrum">',
+  '      <offset idRef="dup=1">0</offset>',
+  "    </index>",
+  '    <index name="chromatogram">',
+  '      <offset idRef="dup=1">0</offset>',
+  "    </index>",
+  '    <index name="other">',
+  '      <offset idRef="dup=1">0</offset>',
+  "    </index>",
+  "  </indexList>",
+  "  <indexListOffset>0</indexListOffset>",
+  sprintf("  <fileChecksum>%s</fileChecksum>", strrep("0", 40L)),
+  "</indexedmzML>"
+)
+col_path <- file.path(col_dir, "a.mzML")
+con_col <- file(col_path, open = "wb")
+writeLines(col_lines, con_col, sep = "\n", useBytes = TRUE)
+close(con_col)
+.fix_xml(col_path)
+col_fixed <- readLines(col_path, warn = FALSE)
+expect_false(any(grepl('value="-nan"', col_fixed, fixed = TRUE)))
+expect_true(any(grepl('value="NaN"', col_fixed, fixed = TRUE)))
+col_offs <- as.numeric(sub(
+  ".*>([0-9]+)</offset>.*",
+  "\\1",
+  grepv("<offset ", col_fixed, fixed = TRUE)
+))
+col_bytes <- readBin(col_path, "raw", file.size(col_path))
+at_tag <- function(pos, tag) {
+  rawToChar(col_bytes[pos + seq_len(nchar(tag, type = "bytes"))]) == tag
+}
+expect_true(at_tag(col_offs[[1L]], "<spectrum "))
+expect_true(at_tag(col_offs[[2L]], "<chromatogram "))
+expect_equal(col_offs[[3L]], 0)
+expect_true(col_offs[[1L]] != col_offs[[2L]])
+unlink(col_dir, recursive = TRUE)
 
 sp_nonfin_orig <- make_test_spectra(
   1L,

@@ -36,11 +36,23 @@
       int_sub <- int_raw[idx_all]
       if (all(is.finite(mz_sub)) && all(is.finite(int_sub))) {
         grp_id <- rep.int(seq_along(peak_groups), lens)
-        w_sub <- .intensity_weights(int_sub, intensity_exponent)
+        pos_sub <- .clamp_nonneg(int_sub)
+        if (intensity_exponent == 0) {
+          w_sub <- rep.int(1, length(pos_sub))
+        } else {
+          o <- order(grp_id, pos_sub, method = "radix")
+          grp_max <- pos_sub[o[cumsum(lens)]]
+          scale_sub <- grp_max[grp_id]
+          w_sub <- numeric(length(pos_sub))
+          nz <- which(pos_sub > 0)
+          if (length(nz) > 0L) {
+            w_sub[nz] <- (pos_sub[nz] / scale_sub[nz])^intensity_exponent
+          }
+        }
         sums <- rowsum(cbind(w_sub, mz_sub * w_sub), grp_id, reorder = FALSE)
         w_sum <- sums[, 1L]
         res <- sums[, 2L] / w_sum
-        zero_w <- which(!is.finite(w_sum) | w_sum == 0)
+        zero_w <- which(!is.finite(w_sum) | w_sum == 0 | !is.finite(res))
         if (length(zero_w) > 0L) {
           res[zero_w] <- vapply(
             peak_groups[zero_w],
@@ -216,7 +228,7 @@
           mz = mz_raw[idx],
           ints = dec_fits[[j]]$ints_corr,
           exponent = intensity_exponent,
-          baseline_subtract = baseline_subtract,
+          baseline_subtract = FALSE,
           mzFun = mzFun
         )
       }
@@ -224,6 +236,7 @@
     numeric(1)
   )
   gates <- .eval_intensity_gate(peak_groups, int_raw, intensityFun)
+  base_int_fun <- attr(intensityFun, "centroidr_base_fun") %||% intensityFun
   ints <- vapply(
     seq_len(n),
     function(j) {
@@ -237,9 +250,13 @@
       } else if (identical(intensity_method, "gaussian_apex")) {
         dec_fits[[j]]$apex
       } else if (identical(intensity_method, "trapezoid")) {
-        .trapezoid_area(mz_raw[peak_groups[[j]]], ints_j, baseline_subtract)
+        .trapezoid_area(
+          mz_raw[peak_groups[[j]]],
+          ints_j,
+          baseline_subtract = FALSE
+        )
       } else {
-        intensityFun(ints_j)
+        base_int_fun(ints_j)
       }
     },
     numeric(1)

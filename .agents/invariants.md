@@ -118,11 +118,10 @@ Do not violate these invariants when modifying `CentroidR`.
   `<index name="...">`), hashes `<fileChecksum>` inline via
   `.emit_chunk_with_checksum()` (flushing right after `<fileChecksum>` and
   calling `digest::digest(out_path, algo = "sha1", file = TRUE)` with
-  `length = Inf` so files exceeding 2 GiB hash cleanly in streaming chunks;
-  `.write_file_checksum()` keeps its `checksum_end <= .Machine$integer.max`
-  guard for direct callers), streams in `65536`-line chunks in binary mode
-  (`"rb"`/`"wb"`) preserving the input file's EOL (`"\n"` vs `"\r\n"`), and
-  swaps atomically via `.replace_file()`.
+  `length = Inf` so files exceeding 2 GiB hash cleanly in streaming chunks),
+  streams in `65536`-line chunks in binary mode (`"rb"`/`"wb"`) preserving the
+  input file's EOL (`"\n"` vs `"\r\n"`), and swaps atomically via
+  `.replace_file()`.
 
 ## Logging and Package Hooks
 

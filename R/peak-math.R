@@ -67,7 +67,7 @@
     return(list(idx))
   }
   left_pos <- seq_len(split_at)
-  right_pos <- (split_at + 1L):length(idx)
+  right_pos <- split_at:length(idx)
   c(
     .split_peak_group_rec(idx[left_pos], ints[left_pos], valley_ratio, hws),
     .split_peak_group_rec(idx[right_pos], ints[right_pos], valley_ratio, hws)

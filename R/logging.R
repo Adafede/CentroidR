@@ -52,8 +52,16 @@
 #' @return NULL
 #' @noRd
 setup_logger <- function(dir, filename = "centroiding.log") {
+  log_path <- getOption("centroidr.log_file")
+  target <- if (
+    is.character(log_path) && length(log_path) == 1L && nzchar(log_path)
+  ) {
+    log_path
+  } else {
+    file.path(dir, filename)
+  }
   .centroidr_log$threshold <- 600L
-  .centroidr_log$appender <- .log_appender(file.path(dir, filename))
+  .centroidr_log$appender <- .log_appender(target)
   invisible(NULL)
 }
 

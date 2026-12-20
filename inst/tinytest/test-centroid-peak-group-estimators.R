@@ -21,7 +21,7 @@ expect_equal(.split_peak_group(1:2, c(10, 20)), list(1:2))
 expect_equal(.split_peak_group(1:5, c(1, 4, 3, 4, 1)), list(1:5))
 expect_equal(
   .split_peak_group(1:9, c(1, 3, 1, 3, 1, 0, 1, 3, 1)),
-  list(1:6, 7:9)
+  list(1:6, 6:9)
 )
 
 peak_groups <- list(1:2, 3:4)

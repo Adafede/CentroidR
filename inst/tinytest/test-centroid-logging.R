@@ -82,7 +82,23 @@ expect_true(file.exists(file.path(alt_dir, "custom.log")))
 expect_false(file.exists(file.path(alt_dir, "centroiding.log")))
 expect_true(logged(alt_log, "marker in custom log"))
 
-unlink(c(log_dir, trace_dir, alt_dir), recursive = TRUE)
+## centroidr.log_file option redirects setup_logger() for isolated worker logs.
+worker_dir <- tempfile("logdir_worker_")
+dir.create(worker_dir)
+worker_log_path <- file.path(worker_dir, "worker_000001.log")
+old_log_opt <- options(centroidr.log_file = worker_log_path)
+setup_logger(dir = alt_dir)
+.log_info("marker in worker log")
+options(old_log_opt)
+centroidr_reset_logging()
+expect_true(file.exists(worker_log_path))
+expect_false(file.exists(file.path(alt_dir, "centroiding.log")))
+expect_true(logged(
+  readLines(worker_log_path, warn = FALSE),
+  "marker in worker log"
+))
+
+unlink(c(log_dir, trace_dir, alt_dir, worker_dir), recursive = TRUE)
 
 ## A full run records the parameters it actually used
 

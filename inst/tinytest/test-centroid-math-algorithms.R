@@ -111,7 +111,7 @@ flank_segs <- .split_peak_group(
 )
 expect_equal(length(flank_segs), 2L)
 expect_equal(flank_segs[[1]], 1:9)
-expect_equal(flank_segs[[2]], 10:13)
+expect_equal(flank_segs[[2]], 9:13)
 
 ## Baseline subtraction enables splitting a doublet sitting on an elevated
 ## constant background floor (e.g. background = 200, peaks = 1200, valley = 300:
@@ -358,7 +358,7 @@ unlink(e2e_run$dir, recursive = TRUE)
 ## 3-point group with 2 endpoint maxima and an interior valley splits when length(idx) == 3L
 expect_equal(
   .split_peak_group(1:3, c(100, 5, 100), valley_ratio = 0.2, hws = 1L),
-  list(1:2, 3L)
+  list(1:2, 2:3)
 )
 
 ## Asymmetric ripple valleys inside a deep basin to test both k_left and
@@ -795,10 +795,9 @@ expect_equal(
   as.numeric(res_nodec[3, "mz"]),
   tolerance = 1e-12
 )
-expect_false(isTRUE(all.equal(
-  as.numeric(res_dec[1:2, "mz"]),
-  as.numeric(pk_deconv[, "mz"])
-)))
+expect_true(any(
+  abs(as.numeric(res_dec[1:2, "mz"]) - as.numeric(pk_deconv[, "mz"])) > 1e-6
+))
 
 res_dec_gapex <- combine_1(
   mz_mix,

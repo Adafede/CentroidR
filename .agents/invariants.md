@@ -23,18 +23,35 @@ Do not violate these invariants when modifying `CentroidR`.
   intensities `ints_corr`, clamped below at `0` (not `1e-6`).
 - **Non-negative intensity weights**: `centroid_one_file()` requires
   `is.numeric(intensity_exponent)`, length 1, `!is.na()`, and `>= 0`.
-  `.intensity_weights()` uses `pmax(0, ints)^exponent` so negative intensities
-  never produce `NaN`.
-- **1D Morse-Smale prominence splitting**: `.split_peak_group()` applies
-  `.subtract_baseline()`, finds local maxima with half-window `hws`, and splits
-  at the valley minimizing `valley / min(left_barrier, right_barrier)` when that
-  ratio is `<= valley_ratio`. The `min_datapoints` gate (points with `ints > 0`)
-  lives in the gated `intensityFun` built by `.process_spectra_batches()`,
-  evaluated vectorized for `base::max`/`base::sum` in `.eval_intensity_gate()`,
-  and enforced uniformly on all-singleton spectra by `.combine_singletons()`.
-- **Tails only from valid fits**: `.deconvolve_subpeaks()` subtracts a
-  sub-peak's Gaussian tail only while its `.fit_gaussian_peak()` result has
-  `valid = TRUE`. Invalid fits report `sigma = 0`, `amp = max(0, ints_adj)`.
+  `.intensity_weights()` and `.peak_group_mzs()` normalize positive intensities
+  by the group maximum before raising to `exponent` (preserving `exponent == 0`
+  as all `1`s) so negative intensities never produce `NaN` and extreme scales do
+  not overflow or underflow; non-finite weighted means fall back to `mzFun`.
+- **Apex-centered log-quadratic Gaussian fit**: `.fit_gaussian_peak()` centers
+  `y = log(i_c / apex_val)`, computes `amp = apex_val * exp(c0 - c1^2 / 4 c2)`,
+  and checks `det_a > 1e-12 * s0 * s2 * s4` (scale-free PSD check) so sharp
+  3-point peaks are retained while coincident m/z values fall back cleanly.
+- **1D Morse-Smale prominence splitting**: `.split_peak_group()` subtracts the
+  outer group baseline once and recurses via `.split_peak_group_rec()`, finding
+  local maxima with half-window `hws` and splitting at the valley minimizing
+  `valley / min(left_barrier, right_barrier)` when `peak_floor > 0`,
+  `v_val < peak_floor` (preventing flat-plateau splits at `valley_ratio = 1`),
+  and that ratio is `<= valley_ratio`. The `min_datapoints` gate (points with
+  `ints > 0`) lives in the gated `intensityFun` built by
+  `.process_spectra_batches()`, evaluated vectorized for `base::max`/`base::sum`
+  in `.eval_intensity_gate()`, and enforced uniformly on all-singleton spectra
+  by `.combine_singletons()`.
+- **Outer-group baseline and neighbor extension in deconvolution**:
+  `.deconvolve_subpeaks()` subtracts the outer multiplet baseline once on
+  `grp_min:grp_max` (adding `grp_base` back to `fit_k$apex`), extends segment
+  `k` into neighbor `k +/- 1` only when `has_tail[k +/- 1]` is `TRUE`,
+  recomputes invalid-fit fallbacks strictly on the original `segs[[k]]` points,
+  and subtracts Gaussian tails only while a sub-peak has `valid = TRUE`. Invalid
+  fits report `sigma = 0`, `amp = max(0, ints_adj)`. In
+  `.combine_deconvolved_groups()`, `.weighted_centroid()` and
+  `.trapezoid_area()` receive `baseline_subtract = FALSE` (no double
+  subtraction) and the `"func"` branch calls the unwrapped `centroidr_base_fun`
+  so gating uses raw counts.
 - **Grouping parity and default scaling**: `domain_scaling` defaults to `"tof"`
   (`mz_ref = 100`) in `centroid_one_file()`, `.default_centroid_cfg()`,
   `.group_mz_domain()`, `.peaks_combine()`, and `inst/scripts/centroiding.R`.
@@ -51,18 +68,19 @@ Do not violate these invariants when modifying `CentroidR`.
 
 ## Spectra, I/O, and XML (`R/centroid_one_file.R`, `R/process-spectra.R`, `R/xml-mzml.R`)
 
-- **No self-overwrite**: After verifying `file.exists(file)`,
-  `centroid_one_file()` compares `normalizePath(outf, mustWork = FALSE)` with
-  `normalizePath(file, mustWork = FALSE)`; if identical, log an error and return
-  `FALSE` without touching the input file.
+- **No self-overwrite or directory/empty paths**: `centroid_one_file()` rejects
+  missing or directory inputs (`!file.exists(file) || dir.exists(file)`), empty
+  or directory output paths (`!nzchar(outf) || dir.exists(outf)`), and
+  self-overwrite (`normalizePath(outf) == normalizePath(file)`) by logging an
+  error and returning `FALSE` before the existing-output skip check.
 - **Existing output skip**: If `file.exists(outf)` (and `outf != file`), skip
   processing cleanly and return `TRUE`.
 - **Metadata preservation**: Never drop spectrum metadata columns whose values
   equal `0` (for example `rtime = 0` or `polarity = 0`). When ensuring required
   downstream export columns (`basePeakIntensity`, `collisionEnergy`,
   `electronBeamEnergy`, `isolationWindowLowerOffset`,
-  `isolationWindowUpperOffset`, plus `polarity = 0L` fallback), initialize
-  missing numeric columns with `NA_real_`.
+  `isolationWindowUpperOffset`, plus `polarity = -1L` unknown-polarity
+  fallback), initialize missing numeric columns with `NA_real_`.
 - **MS3+ and non-MS1/MS2 scan preservation**: `.process_spectra()` centroids MS1
   (`msLevel == 1L`) and MS2 (`msLevel == 2L`) separately with their own
   tolerances while preserving spectra of any other `msLevel` (MS3+ or `NA`)
@@ -88,8 +106,11 @@ Do not violate these invariants when modifying `CentroidR`.
   converts `basename(outf)` to an NCName with `.run_id()` for `<run id="...">`,
   normalizes `nan`/`-nan`/`inf`/`-inf` to valid `xs:double` literals, shifts
   every indexedmzML `<offset>` and `<indexListOffset>` by the run id byte delta
-  (calling `.recompute_index_offsets()` if length-changing `-nan` literals
-  occurred), rewrites the SHA-1 `<fileChecksum>` with `.write_file_checksum()`,
+  (skipping pass-1 offset shifting and calling `.recompute_index_offsets()` if
+  length-changing `-nan` literals occurred, matching anchored `\sid="..."`
+  separately under `offsets$spectrum` vs `offsets$chromatogram` keyed by
+  `<index name="...">`), rewrites the SHA-1 `<fileChecksum>` with
+  `.write_file_checksum()` (guarding `checksum_end <= .Machine$integer.max`),
   streams in `65536`-line chunks in binary mode (`"rb"`/`"wb"`) preserving the
   input file's EOL (`"\n"` vs `"\r\n"`), and swaps atomically via
   `.replace_file()`.

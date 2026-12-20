@@ -36,7 +36,13 @@ Do not violate these invariants when modifying `CentroidR`.
   local maxima with half-window `hws` and splitting at the valley minimizing
   `valley / min(left_barrier, right_barrier)` when `peak_floor > 0`,
   `v_val < peak_floor` (preventing flat-plateau splits at `valley_ratio = 1`),
-  and that ratio is `<= valley_ratio`. The `min_datapoints` gate (points with
+  and that ratio is `<= valley_ratio`. Splitting shares the valley index
+  symmetrically (`seq_len(split_at)` and `split_at:length(idx)`), yielding exact
+  reflection symmetry and 100% trapezoidal area conservation (full valley value
+  at the shared boundary for continuous integration); on un-deconvolved hard
+  splits with `intensity_method = "func"` and `base::sum`, `.peaks_combine()`
+  subtracts half the shared valley intensity from each adjacent kept segment so
+  discrete sums are also conserved. The `min_datapoints` gate (points with
   `ints > 0`) lives in the gated `intensityFun` built by
   `.process_spectra_batches()`, evaluated vectorized for `base::max`/`base::sum`
   in `.eval_intensity_gate()`, and enforced uniformly on all-singleton spectra
@@ -109,11 +115,14 @@ Do not violate these invariants when modifying `CentroidR`.
   (skipping pass-1 offset shifting and calling `.recompute_index_offsets()` if
   length-changing `-nan` literals occurred, matching anchored `\sid="..."`
   separately under `offsets$spectrum` vs `offsets$chromatogram` keyed by
-  `<index name="...">`), rewrites the SHA-1 `<fileChecksum>` with
-  `.write_file_checksum()` (guarding `checksum_end <= .Machine$integer.max`),
-  streams in `65536`-line chunks in binary mode (`"rb"`/`"wb"`) preserving the
-  input file's EOL (`"\n"` vs `"\r\n"`), and swaps atomically via
-  `.replace_file()`.
+  `<index name="...">`), hashes `<fileChecksum>` inline via
+  `.emit_chunk_with_checksum()` (flushing right after `<fileChecksum>` and
+  calling `digest::digest(out_path, algo = "sha1", file = TRUE)` with
+  `length = Inf` so files exceeding 2 GiB hash cleanly in streaming chunks;
+  `.write_file_checksum()` keeps its `checksum_end <= .Machine$integer.max`
+  guard for direct callers), streams in `65536`-line chunks in binary mode
+  (`"rb"`/`"wb"`) preserving the input file's EOL (`"\n"` vs `"\r\n"`), and
+  swaps atomically via `.replace_file()`.
 
 ## Logging and Package Hooks
 
@@ -135,7 +144,9 @@ Do not violate these invariants when modifying `CentroidR`.
   `parse_cli_args()` and `run_cli()`.
 - **Exit statuses and strict parsing**:
   - `0L`: `--help` or successful processing (with `--workers` parallelizing
-    `--directory` runs via `BiocParallel::SnowParam()` and `--batch-size`
+    `--directory` runs via `BiocParallel::SnowParam()`, giving each worker an
+    isolated temp log via `options(centroidr.log_file = ...)` appended
+    sequentially in file order to `centroiding.log`, and `--batch-size`
     forwarded to `centroid_one_file()`).
   - `1L`: missing file, missing/empty directory, or `centroid_one_file()`
     returning `FALSE`/erroring.

@@ -256,8 +256,15 @@ centroid_one_file <- function(
   )
   outd <- dirname(outf)
 
-  if (!file.exists(cfg$file)) {
-    .log_error(paste0("Input file does not exist: ", cfg$file))
+  if (!file.exists(cfg$file) || dir.exists(cfg$file)) {
+    .log_error(paste0(
+      "Input file does not exist or is a directory: ",
+      cfg$file
+    ))
+    return(FALSE)
+  }
+  if (!nzchar(outf) || dir.exists(outf)) {
+    .log_error(paste0("Output path is empty or a directory: ", outf))
     return(FALSE)
   }
   if (
@@ -354,7 +361,7 @@ centroid_one_file <- function(
 .ensure_required_spectra_vars <- function(sp) {
   ## MsBackendMzR export requires these spectra variables.
   req_cols <- list(
-    polarity = 0L,
+    polarity = -1L,
     basePeakIntensity = NA_real_,
     collisionEnergy = NA_real_,
     electronBeamEnergy = NA_real_,

@@ -9,11 +9,15 @@
   if (length(idx) < 3L) {
     return(list(idx))
   }
-  ints_raw <- int_raw[idx]
-  if (!all(is.finite(ints_raw))) {
-    ints_raw[!is.finite(ints_raw)] <- 0
+  ints <- .subtract_baseline(int_raw[idx], baseline_subtract)$ints
+  .split_peak_group_rec(idx, ints, valley_ratio, hws)
+}
+
+#' @noRd
+.split_peak_group_rec <- function(idx, ints, valley_ratio, hws) {
+  if (length(idx) < 3L) {
+    return(list(idx))
   }
-  ints <- .subtract_baseline(ints_raw, baseline_subtract)$ints
   maxima <- which(MsCoreUtils::localMaxima(ints, hws = hws))
   if (length(maxima) < 2L) {
     return(list(idx))
@@ -50,7 +54,7 @@
     right_max <- max(max_ints[(j + 1L):k_right])
 
     peak_floor <- min(left_max, right_max)
-    if (peak_floor <= 0) {
+    if (peak_floor <= 0 || v_val >= peak_floor) {
       next
     }
     score <- v_val / peak_floor
@@ -62,21 +66,11 @@
   if (is.na(split_at)) {
     return(list(idx))
   }
+  left_pos <- seq_len(split_at)
+  right_pos <- (split_at + 1L):length(idx)
   c(
-    .split_peak_group(
-      idx[seq_len(split_at)],
-      int_raw,
-      valley_ratio,
-      hws,
-      baseline_subtract
-    ),
-    .split_peak_group(
-      idx[(split_at + 1L):length(idx)],
-      int_raw,
-      valley_ratio,
-      hws,
-      baseline_subtract
-    )
+    .split_peak_group_rec(idx[left_pos], ints[left_pos], valley_ratio, hws),
+    .split_peak_group_rec(idx[right_pos], ints[right_pos], valley_ratio, hws)
   )
 }
 
@@ -108,7 +102,18 @@
 
 #' @noRd
 .intensity_weights <- function(ints, exponent) {
-  .clamp_nonneg(ints)^exponent
+  pos <- .clamp_nonneg(ints)
+  if (length(pos) == 0L) {
+    return(numeric(0))
+  }
+  if (exponent == 0) {
+    return(rep.int(1, length(pos)))
+  }
+  max_i <- max(pos)
+  if (!is.finite(max_i) || max_i == 0) {
+    return(numeric(length(pos)))
+  }
+  (pos / max_i)^exponent
 }
 
 #' @noRd
@@ -130,7 +135,11 @@
   ints_adj <- .subtract_baseline(ints, baseline_subtract)$ints
   w <- .intensity_weights(ints_adj, exponent)
   w_sum <- sum(w)
-  if (!is.finite(w_sum) || w_sum == 0) mzFun(mz) else sum(mz * w) / w_sum
+  if (!is.finite(w_sum) || w_sum == 0) {
+    return(mzFun(mz))
+  }
+  res <- sum(mz * w) / w_sum
+  if (!is.finite(res)) mzFun(mz) else res
 }
 
 #' @noRd
@@ -164,7 +173,7 @@
 
   apex_i <- which.max(ints_adj)
   apex_val <- ints_adj[apex_i]
-  if (n >= 3L && length(apex_i) == 1L && apex_val > 0) {
+  if (n >= 3L && apex_val > 0) {
     core <- which(ints_adj >= 0.05 * apex_val & ints_adj > 0)
     if (length(core) < 3L) {
       left_i <- max(1L, apex_i - 1L)
@@ -180,7 +189,7 @@
       h <- max(abs(raw_x))
       if (is.finite(h) && h > 0) {
         x <- raw_x / h
-        y <- log(i_c)
+        y <- log(i_c / apex_val)
         ## Guo (2011): weights y^2 compensate the noise amplification of log(y).
         w <- (i_c / apex_val)^2
         wx <- w * x
@@ -198,10 +207,9 @@
         m01 <- s1 * s4 - s2 * s3
         m02 <- s1 * s3 - s2^2
         det_a <- s0 * m00 - s1 * m01 + s2 * m02
-        ## x is scaled to [-1, 1] and w to (0, 1] with w >= 0.05^2 on the core,
-        ## so det(A) of the 3x3 normal matrix is far above 1e-12 for distinct
-        ## m/z; the threshold only rejects coincident m/z values.
-        if (is.finite(det_a) && abs(det_a) > 1e-12) {
+        ## Scale-free PSD check against s0 * s2 * s4 rejects coincident m/z
+        ## values while keeping sharp 3-point peaks whose flanks are small.
+        if (is.finite(det_a) && det_a > 1e-12 * s0 * s2 * s4) {
           k1 <- t1 * s4 - t2 * s3
           k2 <- s1 * t2 - s2 * t1
           c0 <- (t0 * m00 - s1 * k1 + s2 * (t1 * s3 - t2 * s2)) / det_a
@@ -211,7 +219,7 @@
             delta <- -c1 / (2 * c2) * h
             mz_est <- m0 + delta
             if (is.finite(mz_est) && mz_est >= min(m_c) && mz_est <= max(m_c)) {
-              amp_est <- exp(c0 - c1^2 / (4 * c2))
+              amp_est <- apex_val * exp(c0 - c1^2 / (4 * c2))
               apex_est <- amp_est + base_applied
               sigma_est <- sqrt(-1 / (2 * c2)) * h
               area_est <- if (need_area) {
@@ -297,36 +305,42 @@
   need_area = TRUE
 ) {
   k_n <- length(segs)
-  init_need_area <- k_n < 2L && need_area
-  fits <- lapply(segs, function(idx) {
-    .fit_gaussian_peak(
-      mz_raw[idx],
-      int_raw[idx],
-      exponent = exponent,
-      baseline_subtract = baseline_subtract,
-      mzFun = mzFun,
-      need_area = init_need_area
-    )
-  })
   if (k_n < 2L) {
-    for (k in seq_len(k_n)) {
-      fits[[k]]$ints_corr <- int_raw[segs[[k]]]
-    }
+    fits <- lapply(segs, function(idx) {
+      f <- .fit_gaussian_peak(
+        mz_raw[idx],
+        int_raw[idx],
+        exponent = exponent,
+        baseline_subtract = baseline_subtract,
+        mzFun = mzFun,
+        need_area = need_area
+      )
+      f$ints_corr <- int_raw[idx]
+      f
+    })
     return(fits)
   }
   all_grp <- unlist(segs, use.names = FALSE)
   grp_min <- min(all_grp)
   grp_max <- max(all_grp)
-  ext_idx_list <- lapply(segs, function(idx) {
-    sort(unique(c(
-      max(grp_min, min(idx) - 1L),
-      idx,
-      min(grp_max, max(idx) + 1L)
-    )))
+  int_work <- int_raw
+  grp_base <- 0
+  if (baseline_subtract) {
+    grp_span <- grp_min:grp_max
+    bs <- .subtract_baseline(int_raw[grp_span], baseline_subtract = TRUE)
+    int_work[grp_span] <- bs$ints
+    grp_base <- bs$base_applied
+  }
+  fits <- lapply(segs, function(idx) {
+    .fit_gaussian_peak(
+      mz_raw[idx],
+      int_work[idx],
+      exponent = exponent,
+      baseline_subtract = FALSE,
+      mzFun = mzFun,
+      need_area = FALSE
+    )
   })
-  m_sub_list <- lapply(ext_idx_list, function(eidx) mz_raw[eidx])
-  raw_sub_list <- lapply(ext_idx_list, function(eidx) int_raw[eidx])
-  orig_pos_list <- Map(match, segs, ext_idx_list)
 
   mu0 <- vapply(fits, `[[`, numeric(1), "mz")
   amp0 <- vapply(fits, `[[`, numeric(1), "amp")
@@ -337,8 +351,24 @@
   for (iter in 1:2) {
     pass_need_area <- (iter == 2L) && need_area
     for (k in seq_len(k_n)) {
-      m_sub <- m_sub_list[[k]]
-      i_corr <- raw_sub_list[[k]]
+      idx <- segs[[k]]
+      left_ext <- if (k > 1L && has_tail[k - 1L]) {
+        max(grp_min, min(idx) - 1L)
+      } else {
+        integer(0L)
+      }
+      right_ext <- if (k < k_n && has_tail[k + 1L]) {
+        min(grp_max, max(idx) + 1L)
+      } else {
+        integer(0L)
+      }
+      eidx <- if (length(left_ext) > 0L || length(right_ext) > 0L) {
+        sort(unique(c(left_ext, idx, right_ext)))
+      } else {
+        idx
+      }
+      m_sub <- mz_raw[eidx]
+      i_corr <- int_work[eidx]
       for (j in setdiff(which(has_tail), k)) {
         tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
         i_corr <- .clamp_nonneg(i_corr - tail_j)
@@ -347,12 +377,32 @@
         m_sub,
         i_corr,
         exponent = exponent,
-        baseline_subtract = baseline_subtract,
+        baseline_subtract = FALSE,
         mzFun = mzFun,
         need_area = pass_need_area
       )
+      extended <- length(eidx) > length(idx)
+      orig_pos <- if (extended) match(idx, eidx) else seq_along(idx)
+      if (!fit_k$valid && extended) {
+        orig_mz <- m_sub[orig_pos]
+        orig_corr <- i_corr[orig_pos]
+        fallback_amp <- max(0, orig_corr)
+        fit_k <- list(
+          mz = .weighted_centroid(orig_mz, orig_corr, exponent, FALSE, mzFun),
+          amp = fallback_amp,
+          apex = fallback_amp,
+          sigma = 0,
+          area = if (pass_need_area) {
+            .trapezoid_area(orig_mz, orig_corr, baseline_subtract = FALSE)
+          } else {
+            0
+          },
+          valid = FALSE
+        )
+      }
+      fit_k$apex <- fit_k$apex + grp_base
       if (iter == 2L) {
-        fit_k$ints_corr <- i_corr[orig_pos_list[[k]]]
+        fit_k$ints_corr <- i_corr[orig_pos]
       }
       mu0[k] <- fit_k$mz
       amp0[k] <- fit_k$amp

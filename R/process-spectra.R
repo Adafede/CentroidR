@@ -58,25 +58,39 @@
   ## Record input indices per level so empty MS1/MS2 restoration maps back to
   ## the right scan and non-MS1/MS2 levels (e.g. MS3) keep original order.
   ms_levels <- Spectra::msLevel(spectra)
-  idx_1 <- which(!is.na(ms_levels) & ms_levels == 1L)
-  idx_2 <- which(!is.na(ms_levels) & ms_levels == 2L)
+  level_specs <- list(
+    list(
+      idx = which(!is.na(ms_levels) & ms_levels == 1L),
+      lvl = 1L,
+      tol_da = cfg$mz_tol_da_ms1,
+      tol_ppm = cfg$mz_tol_ppm_ms1,
+      int_fun = custom_int_fun_ms1,
+      mz_fun = cfg$mz_fun_ms1
+    ),
+    list(
+      idx = which(!is.na(ms_levels) & ms_levels == 2L),
+      lvl = 2L,
+      tol_da = cfg$mz_tol_da_ms2,
+      tol_ppm = cfg$mz_tol_ppm_ms2,
+      int_fun = custom_int_fun_ms2,
+      mz_fun = cfg$mz_fun_ms2
+    )
+  )
+  active_specs <- Filter(function(s) length(s$idx) > 0L, level_specs)
   other_idx <- which(is.na(ms_levels) | !(ms_levels %in% c(1L, 2L)))
-  has_1 <- length(idx_1) > 0L
-  has_2 <- length(idx_2) > 0L
-  if (!has_1 && !has_2) {
+  if (length(active_specs) == 0L) {
     return(spectra[other_idx])
   }
-  order_map <- c(idx_1, idx_2)
+  order_map <- unlist(lapply(active_specs, `[[`, "idx"), use.names = FALSE)
   serial_param <- BiocParallel::SerialParam()
-
-  process_level <- function(idx, lvl, tol_da, tol_ppm, int_fun, mz_fun) {
-    spectra[idx] |>
+  processed_levels <- lapply(active_specs, function(s) {
+    spectra[s$idx] |>
       Spectra::addProcessing(
         .peaks_combine,
-        tolerance = tol_da,
-        ppm = tol_ppm,
-        intensityFun = int_fun,
-        mzFun = mz_fun,
+        tolerance = s$tol_da,
+        ppm = s$tol_ppm,
+        intensityFun = s$int_fun,
+        mzFun = s$mz_fun,
         weighted = cfg$mz_weighted,
         timeDomain = cfg$time_domain,
         intensity_exponent = cfg$intensity_exponent,
@@ -88,49 +102,15 @@
         baseline_subtract = cfg$baseline_subtract,
         domain_scaling = cfg$domain_scaling,
         mz_ref = cfg$mz_ref,
-        msLevel. = lvl
+        msLevel. = s$lvl
       ) |>
       Spectra::filterIntensity(intensity = c(.Machine$double.eps, Inf)) |>
       Spectra::applyProcessing(BPPARAM = serial_param)
-  }
-
-  centroided <- if (has_1 && has_2) {
-    Spectra::concatenateSpectra(
-      process_level(
-        idx_1,
-        1L,
-        cfg$mz_tol_da_ms1,
-        cfg$mz_tol_ppm_ms1,
-        custom_int_fun_ms1,
-        cfg$mz_fun_ms1
-      ),
-      process_level(
-        idx_2,
-        2L,
-        cfg$mz_tol_da_ms2,
-        cfg$mz_tol_ppm_ms2,
-        custom_int_fun_ms2,
-        cfg$mz_fun_ms2
-      )
-    )
-  } else if (has_1) {
-    process_level(
-      idx_1,
-      1L,
-      cfg$mz_tol_da_ms1,
-      cfg$mz_tol_ppm_ms1,
-      custom_int_fun_ms1,
-      cfg$mz_fun_ms1
-    )
+  })
+  centroided <- if (length(processed_levels) == 1L) {
+    processed_levels[[1L]]
   } else {
-    process_level(
-      idx_2,
-      2L,
-      cfg$mz_tol_da_ms2,
-      cfg$mz_tol_ppm_ms2,
-      custom_int_fun_ms2,
-      cfg$mz_fun_ms2
-    )
+    do.call(Spectra::concatenateSpectra, processed_levels)
   }
   res <- .keep_empty(spectra, centroided, order_map)
   full_order <- c(order_map, other_idx)

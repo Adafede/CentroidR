@@ -47,8 +47,7 @@ Run checks cheapest-first:
   singleton fast-path/gating (`.combine_singletons()`), spectrum-level peak
   grouping, metadata aggregation, and `.peaks_combine()`.
 - `R/xml-mzml.R`: `.run_id()`, `.shift_index_offsets()`,
-  `.recompute_index_offsets()`, `.write_file_checksum()`, and streaming
-  `.fix_xml()`.
+  `.recompute_index_offsets()`, and streaming `.fix_xml()`.
 - `R/process-spectra.R`: `.keep_empty()`, `.process_spectra()`, and
   `.process_spectra_batches()`.
 - `inst/scripts/centroiding.R`: zero-dependency CLI (`run_cli()`,

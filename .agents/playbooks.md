@@ -7,7 +7,8 @@
    zeros, negative values, `NA`), and keep roxygen `@param` / `@details` in
    `R/centroid_one_file.R` accurate.
 2. Keep `inst/scripts/centroiding.R` in lockstep:
-   - `print_cli_help()` (wrap lines `<= 80` chars to keep `lintr` happy)
+   - `print_cli_help()` (wrap lines `<= 80` chars for `air`; `lintr` allows
+     `<= 120`)
    - `parse_cli_args()` (`int_keys` / `num_keys` / `lgl_keys` / `chr_keys`)
    - `centroid_one_file_cli()` argument passthrough
 3. Add targeted unit and boundary tests in

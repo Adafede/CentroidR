@@ -82,29 +82,46 @@
   }
 }
 
-#' Locate the byte offset immediately after `<fileChecksum>` in a chunk
+#' Write a chunk of lines, hashing up to `<fileChecksum>` inline when present
+#'
+#' Flushes immediately after writing the `<fileChecksum>` open tag and calls
+#' `digest::digest(out_path, algo = "sha1", file = TRUE)` with `length = Inf`
+#' so files exceeding 2 GiB (`.Machine$integer.max`) are hashed accurately in
+#' streaming C chunks without an extra seek/readback pass.
+#'
+#' @return logical(1). `TRUE` if `<fileChecksum>` was written inline.
 #' @noRd
-.find_checksum_end <- function(
-  chunk,
-  line_bytes,
-  bytes_out,
-  checksum_tag = "<fileChecksum>"
-) {
-  tag_line <- grep(checksum_tag, chunk, fixed = TRUE, useBytes = TRUE)
-  if (length(tag_line) == 0L) {
-    return(NA_real_)
+.emit_chunk_with_checksum <- function(chunk, con_out, out_path, eol) {
+  chk_tag <- "<fileChecksum>"
+  chk_hits <- grep(chk_tag, chunk, fixed = TRUE, useBytes = TRUE)
+  if (length(chk_hits) == 0L) {
+    writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
+    return(FALSE)
   }
-  i <- tag_line[[1L]]
-  bytes_out +
-    sum(line_bytes[seq_len(i - 1L)]) +
-    as.numeric(regexpr(
-      checksum_tag,
-      chunk[[i]],
-      fixed = TRUE,
+  i <- chk_hits[[1L]]
+  line <- chunk[[i]]
+  chk_re <- "^(.*<fileChecksum>)([0-9a-fA-F]{40})(</fileChecksum>.*)$"
+  if (!grepl(chk_re, line, perl = TRUE, useBytes = TRUE)) {
+    stop("Malformed indexedmzML <fileChecksum> element in ", out_path)
+  }
+  prefix <- sub(chk_re, "\\1", line, perl = TRUE, useBytes = TRUE)
+  suffix <- sub(chk_re, "\\3", line, perl = TRUE, useBytes = TRUE)
+  if (i > 1L) {
+    writeLines(chunk[seq_len(i - 1L)], con_out, sep = eol, useBytes = TRUE)
+  }
+  writeBin(charToRaw(prefix), con_out)
+  flush(con_out)
+  sha1 <- digest::digest(out_path, algo = "sha1", file = TRUE)
+  writeBin(charToRaw(paste0(sha1, suffix, eol)), con_out)
+  if (i < length(chunk)) {
+    writeLines(
+      chunk[(i + 1L):length(chunk)],
+      con_out,
+      sep = eol,
       useBytes = TRUE
-    )) +
-    nchar(checksum_tag, type = "bytes") -
-    1
+    )
+  }
+  TRUE
 }
 
 #' Stream-rewrite an mzML file written by mzR
@@ -119,20 +136,16 @@
 #' input line endings so byte offsets and `<fileChecksum>` remain exact on both
 #' LF and CRLF files.
 #'
-#' @return list with `checksum_end` (numeric(1)) and `has_var_shift`
-#'   (logical(1)), invisibly.
+#' @return list with `has_var_shift` (logical(1)) and `eol` (character(1)),
+#'   invisibly.
 #' @noRd
 .rewrite_xml_stream <- function(in_path, out_path, run_attr) {
   run_placeholder <- '<run id="Experiment_1"'
   run_shift <- nchar(run_attr, type = "bytes") -
     nchar(run_placeholder, type = "bytes")
   eol <- .detect_eol(in_path)
-  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
   shift <- 0
-  bytes_out <- 0
-  checksum_end <- NA_real_
   has_var_shift <- FALSE
-  checksum_tag <- "<fileChecksum>"
   eq_literals <- list(
     c('value="nan"', 'value="NaN"'),
     c('value="inf"', 'value="INF"'),
@@ -184,16 +197,13 @@
     if (shift != 0 && !has_var_shift) {
       chunk <- .shift_index_offsets(chunk, shift)
     }
-    line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
-    chunk_chk <- .find_checksum_end(chunk, line_bytes, bytes_out, checksum_tag)
-    if (!is.na(chunk_chk)) {
-      checksum_end <- chunk_chk
+    if (has_var_shift) {
+      writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
+    } else {
+      .emit_chunk_with_checksum(chunk, con_out, out_path, eol)
     }
-    bytes_out <- bytes_out + sum(line_bytes)
-    writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
   }
   invisible(list(
-    checksum_end = checksum_end,
     has_var_shift = has_var_shift,
     eol = eol
   ))
@@ -255,15 +265,11 @@
 #' Stream-rewrite `<offset>` and `<indexListOffset>` with exact byte positions
 #' @noRd
 .rewrite_index_offsets <- function(path, tmp_out, pos_info, eol) {
-  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
   con_in <- file(path, open = "rb")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(tmp_out, open = "wb")
   on.exit(close(con_out), add = TRUE)
 
-  bytes_out <- 0
-  checksum_end <- NA_real_
-  checksum_tag <- "<fileChecksum>"
   cur_index <- NULL
   idx_open_re <- '<index\\s+name="([^"]+)"'
   idx_close_tag <- "</index>"
@@ -327,15 +333,9 @@
         }
       }
     }
-    line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
-    chunk_chk <- .find_checksum_end(chunk, line_bytes, bytes_out, checksum_tag)
-    if (!is.na(chunk_chk)) {
-      checksum_end <- chunk_chk
-    }
-    bytes_out <- bytes_out + sum(line_bytes)
-    writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
+    .emit_chunk_with_checksum(chunk, con_out, tmp_out, eol)
   }
-  checksum_end
+  invisible(NULL)
 }
 
 #' Recompute exact indexedmzML byte offsets after variable-length XML edits
@@ -344,9 +344,9 @@
   pos_info <- .scan_index_positions(path, eol)
   tmp2 <- tempfile(tmpdir = dirname(path))
   on.exit(unlink(tmp2), add = TRUE)
-  checksum_end <- .rewrite_index_offsets(path, tmp2, pos_info, eol)
+  .rewrite_index_offsets(path, tmp2, pos_info, eol)
   .replace_file(tmp2, path)
-  checksum_end
+  invisible(NULL)
 }
 
 #' Write the indexedmzML SHA-1 file checksum
@@ -401,12 +401,8 @@
   on.exit(unlink(temp_file), add = TRUE)
   run_attr <- sprintf('<run id="%s"', .run_id(run_id_name))
   info <- .rewrite_xml_stream(file_path, temp_file, run_attr)
-  checksum_end <- info$checksum_end
   if (info$has_var_shift) {
-    checksum_end <- .recompute_index_offsets(temp_file, info$eol)
-  }
-  if (!is.na(checksum_end)) {
-    .write_file_checksum(temp_file, checksum_end)
+    .recompute_index_offsets(temp_file, info$eol)
   }
   .replace_file(temp_file, file_path)
 }

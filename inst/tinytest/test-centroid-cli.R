@@ -194,6 +194,18 @@ expect_identical(
 centroidr_reset_logging()
 expect_true(file.exists(file.path(par_dir, "centroided_a.mzML")))
 expect_true(file.exists(file.path(par_dir, "centroided_b.mzML")))
+par_log_path <- file.path(par_dir, "centroiding.log")
+expect_true(file.exists(par_log_path))
+par_log <- readLines(par_log_path, warn = FALSE)
+starts_a <- grep("Processing mzML file:.*profile_a\\.mzML", par_log)
+starts_b <- grep("Processing mzML file:.*profile_b\\.mzML", par_log)
+expect_equal(length(starts_a), 1L)
+expect_equal(length(starts_b), 1L)
+expect_true(starts_a < starts_b)
+block_a <- par_log[seq.int(starts_a, starts_b - 1L)]
+block_b <- par_log[seq.int(starts_b, length(par_log))]
+expect_false(any(grepl("profile_b\\.mzML", block_a)))
+expect_false(any(grepl("profile_a\\.mzML", block_b)))
 
 ## Invalid --batch-size=0 fails validation in centroid_one_file() (exit 1L)
 expect_identical(

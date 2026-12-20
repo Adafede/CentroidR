@@ -285,7 +285,7 @@ expect_equal(
     valley_ratio = 0.2,
     hws = 1L
   ),
-  list(1:3, 4:5)
+  list(1:3, 3:5)
 )
 expect_equal(
   .subtract_baseline(c(10, Inf, 50, 10), baseline_subtract = TRUE)$ints,
@@ -426,6 +426,25 @@ expect_error(
 expect_error(
   .write_file_checksum(nul_xml, .Machine$integer.max + 1),
   pattern = "Invalid checksum byte offset"
+)
+
+valid_chk_xml <- file.path(xml_dir, "valid_chk.mzML")
+base_idx_xml(valid_chk_xml, checksum_body = strrep("0", 40L))
+chk_raw <- readBin(valid_chk_xml, "raw", file.size(valid_chk_xml))
+chk_end <- grepRaw(tag, chk_raw, fixed = TRUE) + length(tag) - 1L
+expect_silent(.write_file_checksum(valid_chk_xml, chk_end))
+chk_after <- readBin(valid_chk_xml, "raw", file.size(valid_chk_xml))
+expect_identical(
+  rawToChar(chk_after[chk_end + seq_len(40L)]),
+  digest::digest(valid_chk_xml, algo = "sha1", file = TRUE, length = chk_end)
+)
+bad_direct_xml <- file.path(xml_dir, "bad_direct_chk.mzML")
+base_idx_xml(bad_direct_xml, checksum_body = strrep("z", 40L))
+bad_raw <- readBin(bad_direct_xml, "raw", file.size(bad_direct_xml))
+bad_end <- grepRaw(tag, bad_raw, fixed = TRUE) + length(tag) - 1L
+expect_error(
+  .write_file_checksum(bad_direct_xml, bad_end),
+  pattern = "Malformed indexedmzML <fileChecksum>"
 )
 
 bad_off_xml <- file.path(xml_dir, "bad_offset_val.mzML")

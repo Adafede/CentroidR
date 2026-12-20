@@ -478,6 +478,31 @@
         intensity_exponent = intensity_exponent,
         baseline_subtract = baseline_subtract
       )
+      if (
+        did_split &&
+          !deconvolve &&
+          identical(intensity_method, "func") &&
+          length(peak_groups) > 1L &&
+          identical(
+            attr(intensityFun, "centroidr_base_fun") %||% intensityFun,
+            base::sum
+          )
+      ) {
+        for (k in seq_len(length(peak_groups) - 1L)) {
+          g_cur <- peak_groups[[k]]
+          g_nxt <- peak_groups[[k + 1L]]
+          shared <- g_cur[[length(g_cur)]]
+          if (shared == g_nxt[[1L]]) {
+            half_v <- 0.5 * int_raw[[shared]]
+            if (ints[[k]] > 0) {
+              ints[[k]] <- ints[[k]] - half_v
+            }
+            if (ints[[k + 1L]] > 0) {
+              ints[[k + 1L]] <- ints[[k + 1L]] - half_v
+            }
+          }
+        }
+      }
     }
   }
   if (any(is_split)) {
@@ -502,14 +527,7 @@
 
   if (ncol(x) > 2L) {
     meta <- x[, !colnames(x) %in% c("mz", "intensity"), drop = FALSE]
-    cols <- as.list(as.data.frame(meta, stringsAsFactors = FALSE))
-    meta_final <- list2DF(lapply(cols, function(col) {
-      vals <- lapply(peak_groups, function(i) {
-        u <- unique(col[i])
-        if (length(u) == 1L) u else NA
-      })
-      do.call(c, vals)
-    }))
+    meta_final <- do.call(rbind, .peak_group_metadata(peak_groups, meta))
     rownames(meta_final) <- peak_names
     cbind(mz = mzs, intensity = ints, meta_final)
   } else {

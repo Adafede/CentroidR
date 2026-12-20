@@ -223,21 +223,46 @@ centroid_one_file_cli <- function(file, opt) {
 run_directory_cli <- function(files, opt) {
   workers <- opt$workers %||% 1L
   if (workers > 1L && length(files) > 1L) {
+    log_dir <- tempfile("centroidr_logs_")
+    dir.create(log_dir, recursive = TRUE)
+    on.exit(unlink(log_dir, recursive = TRUE), add = TRUE)
+    tasks <- lapply(seq_along(files), function(idx) {
+      f <- files[[idx]]
+      outf <- sub(opt$pattern, opt$replacement, f)
+      list(
+        args = cli_call_args(f, opt),
+        out_log = file.path(dirname(outf), "centroiding.log"),
+        worker_log = file.path(log_dir, sprintf("worker_%06d.log", idx))
+      )
+    })
     bp <- BiocParallel::SnowParam(
       workers = min(workers, length(files)),
       progressbar = FALSE
     )
     on.exit(BiocParallel::bpstop(bp), add = TRUE)
-    all(vapply(
-      BiocParallel::bplapply(
-        files,
-        centroid_one_file_cli,
-        opt = opt,
-        BPPARAM = bp
-      ),
-      isTRUE,
-      logical(1)
-    ))
+    res <- BiocParallel::bplapply(
+      tasks,
+      function(task) {
+        old_opt <- options(centroidr.log_file = task$worker_log)
+        on.exit(options(old_opt), add = TRUE)
+        do.call(CentroidR::centroid_one_file, task$args)
+      },
+      BPPARAM = bp
+    )
+    for (task in tasks) {
+      if (file.exists(task$worker_log) && dir.exists(dirname(task$out_log))) {
+        lines <- readLines(task$worker_log, warn = FALSE)
+        if (length(lines) > 0L) {
+          cat(
+            paste0(lines, "\n"),
+            file = task$out_log,
+            sep = "",
+            append = TRUE
+          )
+        }
+      }
+    }
+    all(vapply(res, isTRUE, logical(1)))
   } else {
     all(vapply(files, centroid_one_file_cli, logical(1), opt = opt))
   }

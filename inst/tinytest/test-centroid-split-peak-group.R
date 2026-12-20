@@ -62,17 +62,13 @@ two_peaks <- c(1, 5, 20, 60, 100, 60, 20, 5, 1, 5, 20, 60, 100, 60, 20, 5, 1)
 segs <- .split_peak_group(seq_along(two_peaks), two_peaks)
 expect_equal(length(segs), 2L)
 expect_equal(segs[[1]], 1:9)
-expect_equal(segs[[2]], 10:17)
+expect_equal(segs[[2]], 9:17)
 
-## Each half peaks at the intended apex: segment 1 is symmetric around index 5,
-## and segment 2 matches the exact weighted centroid near index 13.
+## Symmetric valley sharing gives exact reflection symmetry around index 9:
+## both halves peak at their exact symmetric centers (indices 5 and 13).
 expect_equal(peak_centroid(two_peaks, segs[[1]]), 5, tolerance = 1e-12)
-expect_equal(
-  peak_centroid(two_peaks, segs[[2]]),
-  stats::weighted.mean(10:17, two_peaks[10:17]^3),
-  tolerance = 1e-12
-)
-expect_true(abs(peak_centroid(two_peaks, segs[[2]]) - 13) < 1e-3)
+expect_equal(peak_centroid(two_peaks, segs[[2]]), 13, tolerance = 1e-12)
+expect_equal(length(segs[[1]]), length(segs[[2]]))
 
 ## Two symmetric peaks separated by a valley at half the apex height.
 ## Apexes are at indices 3 and 7 with intensity 100, so the valley ratio is 50/100.
@@ -105,24 +101,23 @@ mixed <- c(2, 10, 1, 1, 0, 2, 2, 1, 50, 1)
 mixed_segs <- .split_peak_group(seq_along(mixed), mixed)
 expect_equal(length(mixed_segs), 2L)
 expect_equal(mixed_segs[[1]], 1:5)
-expect_equal(mixed_segs[[2]], 6:10)
+expect_equal(mixed_segs[[2]], 5:10)
 
 ## At valley_ratio 0.5 the second, shallower valley also qualifies. The function
-## picks the single deepest qualifying valley (index 5) and recurses, so the
-## first split is still at the deepest valley; the recursive call on the
-## remaining segment then finds the second valley and splits there too.
+## picks the single deepest qualifying valley (index 5) and recurses, sharing
+## each qualifying valley symmetrically between adjacent segments.
 mixed_wide <- .split_peak_group(seq_along(mixed), mixed, valley_ratio = 0.5)
 expect_equal(length(mixed_wide), 3L)
 expect_equal(mixed_wide[[1]], 1:5)
-expect_equal(mixed_wide[[2]], 6:8)
-expect_equal(mixed_wide[[3]], 9:10)
+expect_equal(mixed_wide[[2]], 5:8)
+expect_equal(mixed_wide[[3]], 8:10)
 
 ## Just below the shallow valley's ratio only the deep valley qualifies, so the
 ## group stays in two pieces and the extra valley is left untouched.
 mixed_tight <- .split_peak_group(seq_along(mixed), mixed, valley_ratio = 0.2)
 expect_equal(length(mixed_tight), 2L)
 expect_equal(mixed_tight[[1]], 1:5)
-expect_equal(mixed_tight[[2]], 6:10)
+expect_equal(mixed_tight[[2]], 5:10)
 
 ## valley_ratio boundary
 
@@ -142,7 +137,7 @@ boundary_segs <- .split_peak_group(
 )
 expect_equal(length(boundary_segs), 2L)
 expect_equal(boundary_segs[[1]], 1:5)
-expect_equal(boundary_segs[[2]], 6:9)
+expect_equal(boundary_segs[[2]], 5:9)
 
 ## One hundredth below the ratio does not split.
 expect_equal(
@@ -165,9 +160,12 @@ expect_equal(
   2L
 )
 
-## The two halves peak at the intended apexes (indices 3 and 7).
-expect_true(abs(peak_centroid(deep, 1:5) - 3) < 0.5)
-expect_equal(peak_centroid(deep, 6:9), 7)
+## The two halves peak symmetrically around the shared valley index 5.
+expect_equal(
+  3 - peak_centroid(deep, 1:5),
+  peak_centroid(deep, 5:9) - 7,
+  tolerance = 1e-12
+)
 
 ## hws controls how wide a local maximum must be
 
@@ -195,15 +193,129 @@ zero_segs <- .split_peak_group(seq_along(zero_floor), zero_floor)
 expect_equal(length(zero_segs), 1L)
 expect_equal(zero_segs[[1]], 1:8)
 
-## The returned segments always partition the input indices exactly once
+## Returned segments cover every index in order, sharing only the single
+## valley index between adjacent segments.
+
+check_shared_cover <- function(segs, n) {
+  expect_equal(sort(unique(unlist(segs))), seq_len(n))
+  if (length(segs) > 1L) {
+    for (k in seq_len(length(segs) - 1L)) {
+      expect_equal(
+        segs[[k]][[length(segs[[k]])]],
+        segs[[k + 1L]][[1L]]
+      )
+    }
+  }
+  expect_equal(length(unlist(segs)), n + length(segs) - 1L)
+}
 
 all_segs <- .split_peak_group(seq_along(two_peaks), two_peaks)
-expect_equal(sort(unlist(all_segs)), seq_along(two_peaks))
-expect_equal(length(unlist(all_segs)), length(unique(unlist(all_segs))))
+check_shared_cover(all_segs, length(two_peaks))
 
 deep_segs <- .split_peak_group(seq_along(deep), deep, valley_ratio = 0.9)
-expect_equal(sort(unlist(deep_segs)), seq_along(deep))
-expect_equal(length(unlist(deep_segs)), length(unique(unlist(deep_segs))))
+check_shared_cover(deep_segs, length(deep))
+
+## Reflection symmetry and exact 100% trapezoid area conservation (0% loss)
+## plus exact discrete sum conservation on hard splits (deconvolve = FALSE).
+.peaks_combine <- getFromNamespace(".peaks_combine", "CentroidR")
+.trapezoid_area <- getFromNamespace(".trapezoid_area", "CentroidR")
+
+sym_mz <- seq(200.000, 200.008, by = 0.001)
+sym_int <- c(0, 50, 100, 50, 20, 50, 100, 50, 0)
+sym_total_area <- .trapezoid_area(sym_mz, sym_int)
+
+sym_trap <- .peaks_combine(
+  cbind(mz = sym_mz, intensity = sym_int),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L
+)
+expect_equal(nrow(sym_trap), 2L)
+expect_equal(
+  as.numeric(sym_trap[1L, "intensity"]),
+  as.numeric(sym_trap[2L, "intensity"]),
+  tolerance = 1e-10
+)
+expect_equal(
+  sum(sym_trap[, "intensity"]),
+  sym_total_area,
+  tolerance = 1e-12
+)
+center_mz <- 200.004
+expect_equal(
+  center_mz - as.numeric(sym_trap[1L, "mz"]),
+  as.numeric(sym_trap[2L, "mz"]) - center_mz,
+  tolerance = 1e-12
+)
+
+## On a binary-exact grid symmetry and area conservation hold to machine epsilon.
+sym_exact_mz <- 200 + (0:8) / 1024
+sym_exact_trap <- .peaks_combine(
+  cbind(mz = sym_exact_mz, intensity = sym_int),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L
+)
+expect_identical(
+  as.numeric(sym_exact_trap[1L, "intensity"]),
+  as.numeric(sym_exact_trap[2L, "intensity"])
+)
+expect_identical(
+  sum(sym_exact_trap[, "intensity"]),
+  .trapezoid_area(sym_exact_mz, sym_int)
+)
+
+## Non-uniform asymmetric grid with 3 peaks still conserves 100% trapezoid area.
+nu_mz <- c(300.000, 300.001, 300.004, 300.006, 300.007, 300.011, 300.013)
+nu_int <- c(10, 120, 15, 90, 10, 150, 5)
+nu_trap <- .peaks_combine(
+  cbind(mz = nu_mz, intensity = nu_int),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L
+)
+expect_equal(nrow(nu_trap), 3L)
+expect_equal(
+  sum(nu_trap[, "intensity"]),
+  .trapezoid_area(nu_mz, nu_int),
+  tolerance = 1e-12
+)
+
+## Discrete base::sum also conserves 100% total intensity and symmetry on hard
+## splits via half-valley attribution.
+sym_sum <- .peaks_combine(
+  cbind(mz = sym_mz, intensity = sym_int),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::sum,
+  spectrumMsLevel = 1L,
+  intensity_method = "func",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L
+)
+expect_equal(nrow(sym_sum), 2L)
+expect_equal(
+  as.numeric(sym_sum[1L, "intensity"]),
+  as.numeric(sym_sum[2L, "intensity"]),
+  tolerance = 1e-12
+)
+expect_equal(sum(sym_sum[, "intensity"]), sum(sym_int), tolerance = 1e-12)
 
 ## Splitting uses the same edge-baseline rule as centroid and area estimation
 ## (.subtract_baseline): a floor that is not below the group maximum is not
@@ -221,5 +333,5 @@ expect_equal(
 )
 expect_equal(
   .split_peak_group(1:3, spl_edges, valley_ratio = 0.2, hws = 1L),
-  list(1:2, 3L)
+  list(1:2, 2:3)
 )

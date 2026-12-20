@@ -127,8 +127,7 @@ process_ms1 <- function(ms, tol_da, tol_ppm = 0) {
     mz_tol_ppm_ms1 = tol_ppm,
     mz_tol_ppm_ms2 = tol_ppm,
     custom_int_fun_ms1 = max_fun,
-    custom_int_fun_ms2 = max_fun,
-    time_domain = FALSE
+    custom_int_fun_ms2 = max_fun
   )
 }
 
@@ -222,8 +221,7 @@ out2_wide_ms1 <- run_process_spectra(
   mz_tol_ppm_ms1 = 0,
   mz_tol_ppm_ms2 = 0,
   custom_int_fun_ms1 = max_fun,
-  custom_int_fun_ms2 = max_fun,
-  time_domain = FALSE
+  custom_int_fun_ms2 = max_fun
 )
 expect_equal(nrow(Spectra::peaksData(out2_wide_ms1)[[1]]), 1L)
 expect_equal(
@@ -244,8 +242,7 @@ out2_wide_ms2 <- run_process_spectra(
   mz_tol_ppm_ms1 = 0,
   mz_tol_ppm_ms2 = 0,
   custom_int_fun_ms1 = max_fun,
-  custom_int_fun_ms2 = max_fun,
-  time_domain = FALSE
+  custom_int_fun_ms2 = max_fun
 )
 expect_equal(length(out2_wide_ms2), 1L)
 expect_equal(nrow(Spectra::peaksData(out2_wide_ms2)[[1]]), 1L)

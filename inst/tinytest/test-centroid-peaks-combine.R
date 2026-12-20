@@ -104,11 +104,9 @@ expect_equal(as.numeric(td_tight[, "mz"]), c(100, 100.02, 100.04, 100.06))
 expect_equal(as.numeric(td_tight[, "intensity"]), c(1, 10, 1, 1))
 
 ## The merge boundary confirms the conversion. Points are 0.02 Da apart and
-## mz_base is sqrt(100) == 10, so the effective window is tolerance / 10:
-## it needs tolerance >= 0.02 / 10 * 10 == 0.01 Da to take effect.
-td_tightest <- combine(sq, tolerance = 0.005, ppm = 0, timeDomain = TRUE)
-expect_equal(nrow(td_tightest), 4L)
-
+## mz_base is sqrt(100) == 10, so the effective window in sqrt space is
+## tolerance / 10; with sqrt(100.02) - sqrt(100) ~ 0.001, merging starts at
+## tolerance >= 0.01 Da.
 td_wide <- combine(sq, tolerance = 0.01, ppm = 0, timeDomain = TRUE)
 expect_equal(nrow(td_wide), 1L)
 expect_equal(as.numeric(td_wide[1, "mz"]), mean(c(100, 100.02, 100.04, 100.06)))
@@ -118,14 +116,14 @@ expect_equal(td_wide[1, "intensity"], 10)
 ## window is genuinely narrower by the factor mz_base == 10.
 td_vs_linear <- combine(sq, tolerance = 0.01, ppm = 0, timeDomain = FALSE)
 expect_equal(nrow(td_vs_linear), 4L)
-expect_equal(nrow(td_vs_linear), nrow(td_tightest))
+expect_equal(nrow(td_vs_linear), nrow(td_tight))
 
 ## A tolerance that is enough in the linear domain merges there but not in the
 ## time domain, isolating the / mz_base conversion itself.
 lin_only <- combine(sq, tolerance = 0.02, ppm = 0, timeDomain = FALSE)
 expect_equal(nrow(lin_only), 1L)
 expect_equal(nrow(lin_only), nrow(td_wide))
-expect_true(nrow(td_tightest) > nrow(lin_only))
+expect_true(nrow(td_tight) > nrow(lin_only))
 
 ## Spectra of a non-requested MS level are passed through untouched
 
@@ -175,14 +173,6 @@ expect_equal(colnames(no_dups), c("mz", "intensity"))
 ## the caller's peak matrix carried (NULL for a bare cbind), not the "1","2",...
 ## labels that the grouping path would attach.
 expect_null(rownames(no_dups))
-expect_equal(
-  rownames(combine(
-    pk(c(100, 200, 300), c(1, 10, 100)),
-    tolerance = 0.0025,
-    ppm = 0
-  )),
-  NULL
-)
 
 ## Once any m/z values do collide, the grouping path runs and the result does
 ## carry positional row names.

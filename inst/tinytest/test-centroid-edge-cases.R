@@ -18,42 +18,7 @@ source(
 .peak_group_mzs <- getFromNamespace(".peak_group_mzs", "CentroidR")
 .keep_empty <- getFromNamespace(".keep_empty", "CentroidR")
 .fix_xml <- getFromNamespace(".fix_xml", "CentroidR")
-.write_file_checksum <- getFromNamespace(".write_file_checksum", "CentroidR")
 .replace_file <- getFromNamespace(".replace_file", "CentroidR")
-
-check_mzml_index <- function(path) {
-  bytes <- readBin(path, "raw", file.size(path))
-  at <- function(pos, tag) {
-    n <- nchar(tag, type = "bytes")
-    rawToChar(bytes[pos + seq_len(n)]) == tag
-  }
-  lines <- readLines(path, warn = FALSE)
-  offs <- as.numeric(sub(
-    ".*>([0-9]+)</offset>.*",
-    "\\1",
-    grepv("<offset ", lines, fixed = TRUE)
-  ))
-  list_off <- as.numeric(sub(
-    ".*<indexListOffset>([0-9]+)</indexListOffset>.*",
-    "\\1",
-    grepv("<indexListOffset>", lines, fixed = TRUE)
-  ))
-  tag <- charToRaw("<fileChecksum>")
-  end <- grepRaw(tag, bytes, fixed = TRUE) + length(tag) - 1L
-  c(
-    n_offsets = length(offs) > 0L,
-    offsets = all(vapply(
-      offs,
-      function(o) at(o, "<spectrum ") || at(o, "<chromatogram "),
-      logical(1)
-    )),
-    index_list = length(list_off) == 1L && at(list_off, "<indexList "),
-    checksum = identical(
-      rawToChar(bytes[end + seq_len(40L)]),
-      digest::digest(path, algo = "sha1", file = TRUE, length = end)
-    )
-  )
-}
 
 ## 1. Empty scans end-to-end and internal handling
 
@@ -111,8 +76,7 @@ mixed_empty <- make_test_spectra(
 mixed_proc <- run_process_spectra(
   mixed_empty,
   custom_int_fun_ms1 = base::max,
-  custom_int_fun_ms2 = base::max,
-  time_domain = FALSE
+  custom_int_fun_ms2 = base::max
 )
 expect_equal(Spectra::msLevel(mixed_proc), c(1L, 2L, 3L, 1L, 2L))
 expect_equal(Spectra::rtime(mixed_proc), c(1, 2, 3, 4, 5))
@@ -416,34 +380,6 @@ writeBin(raw_bytes, con_nul)
 close(con_nul)
 expect_error(
   .fix_xml(nul_xml),
-  pattern = "Malformed indexedmzML <fileChecksum>"
-)
-
-expect_error(
-  .write_file_checksum(nul_xml, -1),
-  pattern = "Invalid checksum byte offset"
-)
-expect_error(
-  .write_file_checksum(nul_xml, .Machine$integer.max + 1),
-  pattern = "Invalid checksum byte offset"
-)
-
-valid_chk_xml <- file.path(xml_dir, "valid_chk.mzML")
-base_idx_xml(valid_chk_xml, checksum_body = strrep("0", 40L))
-chk_raw <- readBin(valid_chk_xml, "raw", file.size(valid_chk_xml))
-chk_end <- grepRaw(tag, chk_raw, fixed = TRUE) + length(tag) - 1L
-expect_silent(.write_file_checksum(valid_chk_xml, chk_end))
-chk_after <- readBin(valid_chk_xml, "raw", file.size(valid_chk_xml))
-expect_identical(
-  rawToChar(chk_after[chk_end + seq_len(40L)]),
-  digest::digest(valid_chk_xml, algo = "sha1", file = TRUE, length = chk_end)
-)
-bad_direct_xml <- file.path(xml_dir, "bad_direct_chk.mzML")
-base_idx_xml(bad_direct_xml, checksum_body = strrep("z", 40L))
-bad_raw <- readBin(bad_direct_xml, "raw", file.size(bad_direct_xml))
-bad_end <- grepRaw(tag, bad_raw, fixed = TRUE) + length(tag) - 1L
-expect_error(
-  .write_file_checksum(bad_direct_xml, bad_end),
   pattern = "Malformed indexedmzML <fileChecksum>"
 )
 

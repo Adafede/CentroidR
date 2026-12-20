@@ -119,7 +119,7 @@ references:
     orcid: https://orcid.org/0000-0001-6419-907X
   year: '2025'
   doi: 10.32614/CRAN.package.digest
-  version: '>= 0.6.37'
+  version: '>= 0.6.39'
 - type: software
   title: 'MsCoreUtils: Core Utils for Mass Spectrometry Data'
   notes: Imports

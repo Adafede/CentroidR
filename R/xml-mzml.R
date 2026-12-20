@@ -349,52 +349,6 @@
   invisible(NULL)
 }
 
-#' Write the indexedmzML SHA-1 file checksum
-#'
-#' indexedmzML 1.1.2: `<fileChecksum>` holds the SHA-1 of the file from its
-#' first byte to the end of the `<fileChecksum>` open tag. The 40 hex digits
-#' that follow the tag are overwritten in place.
-#'
-#' @param path character(1). indexedmzML file.
-#' @param checksum_end numeric(1). Byte length up to the end of the open tag.
-#' @return NULL, invisibly.
-#' @noRd
-.write_file_checksum <- function(path, checksum_end) {
-  if (
-    !is.numeric(checksum_end) ||
-      length(checksum_end) != 1L ||
-      !is.finite(checksum_end) ||
-      checksum_end < 0 ||
-      checksum_end > .Machine$integer.max
-  ) {
-    stop("Invalid checksum byte offset for ", path)
-  }
-  con <- file(path, open = "r+b")
-  on.exit(close(con), add = TRUE)
-  seek(con, where = checksum_end, rw = "read")
-  raw_tail <- readBin(con, what = "raw", n = 55L)
-  if (
-    length(raw_tail) < 55L ||
-      any(raw_tail == as.raw(0L)) ||
-      !grepl(
-        "^[0-9a-fA-F]{40}</fileChecksum>$",
-        rawToChar(raw_tail),
-        perl = TRUE
-      )
-  ) {
-    stop("Malformed indexedmzML <fileChecksum> element in ", path)
-  }
-  sha1 <- digest::digest(
-    path,
-    algo = "sha1",
-    file = TRUE,
-    length = checksum_end
-  )
-  seek(con, where = checksum_end, rw = "write")
-  writeBin(charToRaw(sha1), con)
-  invisible(NULL)
-}
-
 #' @noRd
 .fix_xml <- function(file_path, run_id_name = basename(file_path)) {
   temp_file <- tempfile(tmpdir = dirname(file_path))

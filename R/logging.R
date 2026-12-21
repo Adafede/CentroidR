@@ -13,6 +13,12 @@
   env
 })
 
+#' Check whether the default console logger is active
+#' @noRd
+.is_default_logger <- function() {
+  identical(.centroidr_log$appender, .appender_stdout)
+}
+
 #' Emit a formatted log line when within the active threshold
 #' @noRd
 .log_emit <- function(level_name, level_num, msg) {
@@ -49,9 +55,13 @@
 #'
 #' @param dir character(1). Directory for saving the log file.
 #' @param filename character(1). Log file name. Default: "centroiding.log".
-#' @return NULL
+#' @return list containing the prior `appender` and `threshold`, invisibly.
 #' @noRd
 setup_logger <- function(dir, filename = "centroiding.log") {
+  prev <- list(
+    appender = .centroidr_log$appender,
+    threshold = .centroidr_log$threshold
+  )
   log_path <- getOption("centroidr.log_file")
   target <- if (
     is.character(log_path) && length(log_path) == 1L && nzchar(log_path)
@@ -62,21 +72,29 @@ setup_logger <- function(dir, filename = "centroiding.log") {
   }
   .centroidr_log$threshold <- 600L
   .centroidr_log$appender <- .log_appender(target)
-  invisible(NULL)
+  invisible(prev)
 }
 
-#' Return the logger to the console appender
+#' Restore a prior logger state or reset to the console appender
 #'
 #' `setup_logger()` installs a process-wide appender that outlives the run, so
-#' the logger is restored once the run is over. That keeps a finished run from
-#' capturing messages that other code logs later on, and keeps the appender
-#' from pointing at a directory that may since have been removed.
+#' callers restore the previous state (or reset to stdout at INFO when `state`
+#' is `NULL`) once the run is over. That keeps a finished run from capturing
+#' messages that other code logs later on, and keeps the appender from pointing
+#' at a directory that may since have been removed.
 #'
+#' @param state list or NULL. Previous state returned by `setup_logger()`, or
+#'   `NULL` to reset to the default console appender at INFO threshold.
 #' @return NULL, invisibly.
 #' @noRd
-restore_logger <- function() {
-  .centroidr_log$appender <- .appender_stdout
-  .centroidr_log$threshold <- 400L
+restore_logger <- function(state = NULL) {
+  if (is.null(state)) {
+    .centroidr_log$appender <- .appender_stdout
+    .centroidr_log$threshold <- 400L
+  } else {
+    .centroidr_log$appender <- state$appender
+    .centroidr_log$threshold <- state$threshold
+  }
   invisible(NULL)
 }
 

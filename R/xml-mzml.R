@@ -19,6 +19,12 @@
   }
 }
 
+.INDEX_OFFSET_TAG <- "<offset "
+.INDEX_OFFSET_RE <- "^(\\s*<offset [^>]*>)([0-9]+)(</offset>.*)$"
+.INDEX_LIST_OFFSET_TAG <- "<indexListOffset>"
+.INDEX_LIST_OFFSET_RE <-
+  "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+
 #' Add a byte shift to indexedmzML `<offset>` and `<indexListOffset>` values
 #'
 #' @param lines character. Lines of an indexedmzML file.
@@ -27,14 +33,8 @@
 #' @noRd
 .shift_index_offsets <- function(lines, shift) {
   specs <- list(
-    list(
-      tag = "<offset ",
-      re = "^(\\s*<offset [^>]*>)([0-9]+)(</offset>.*)$"
-    ),
-    list(
-      tag = "<indexListOffset>",
-      re = "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
-    )
+    list(tag = .INDEX_OFFSET_TAG, re = .INDEX_OFFSET_RE),
+    list(tag = .INDEX_LIST_OFFSET_TAG, re = .INDEX_LIST_OFFSET_RE)
   )
   for (spec in specs) {
     i <- grep(spec$tag, lines, fixed = TRUE, useBytes = TRUE)
@@ -273,8 +273,7 @@
   cur_index <- NULL
   idx_open_re <- '<index\\s+name="([^"]+)"'
   idx_close_tag <- "</index>"
-  off_re <- '^(\\s*<offset [^>]*idRef="([^"]+)"[^>]*>)([0-9]+)(</offset>.*)$'
-  ilo_re <- "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+  off_id_re <- '\\bidRef="([^"]+)"'
 
   repeat {
     chunk <- readLines(con_in, n = 65536L, warn = FALSE)
@@ -284,7 +283,7 @@
     idx_lines <- sort(unique(c(
       grep("<index ", chunk, fixed = TRUE, useBytes = TRUE),
       grep(idx_close_tag, chunk, fixed = TRUE, useBytes = TRUE),
-      grep("<offset ", chunk, fixed = TRUE, useBytes = TRUE)
+      grep(.INDEX_OFFSET_TAG, chunk, fixed = TRUE, useBytes = TRUE)
     )))
     for (i in idx_lines) {
       line <- chunk[[i]]
@@ -297,8 +296,20 @@
           useBytes = TRUE
         )
       }
-      if (grepl(off_re, line, perl = TRUE, useBytes = TRUE)) {
-        id_ref <- sub(off_re, "\\2", line, perl = TRUE, useBytes = TRUE)
+      if (grepl(.INDEX_OFFSET_TAG, line, fixed = TRUE, useBytes = TRUE)) {
+        if (
+          !grepl(.INDEX_OFFSET_RE, line, perl = TRUE, useBytes = TRUE) ||
+            !grepl(off_id_re, line, perl = TRUE, useBytes = TRUE)
+        ) {
+          stop("Malformed indexedmzML offset element: ", line)
+        }
+        id_ref <- sub(
+          paste0("^.*", off_id_re, ".*$"),
+          "\\1",
+          line,
+          perl = TRUE,
+          useBytes = TRUE
+        )
         bucket <- if (
           !is.null(cur_index) && cur_index %in% names(pos_info$offsets)
         ) {
@@ -310,9 +321,9 @@
           !is.null(bucket) && exists(id_ref, envir = bucket, inherits = FALSE)
         ) {
           chunk[[i]] <- paste0(
-            sub(off_re, "\\1", line, perl = TRUE, useBytes = TRUE),
+            sub(.INDEX_OFFSET_RE, "\\1", line, perl = TRUE, useBytes = TRUE),
             sprintf("%.0f", bucket[[id_ref]]),
-            sub(off_re, "\\4", line, perl = TRUE, useBytes = TRUE)
+            sub(.INDEX_OFFSET_RE, "\\3", line, perl = TRUE, useBytes = TRUE)
           )
         }
       }
@@ -320,17 +331,41 @@
         cur_index <- NULL
       }
     }
-    ilo_hits <- grep("<indexListOffset>", chunk, fixed = TRUE, useBytes = TRUE)
-    if (length(ilo_hits) > 0L && is.finite(pos_info$index_list_pos)) {
+    ilo_hits <- grep(
+      .INDEX_LIST_OFFSET_TAG,
+      chunk,
+      fixed = TRUE,
+      useBytes = TRUE
+    )
+    if (length(ilo_hits) > 0L) {
+      if (is.na(pos_info$index_list_pos)) {
+        stop(
+          "Malformed indexedmzML offset element: missing <indexList> for ",
+          "<indexListOffset>"
+        )
+      }
       for (i in ilo_hits) {
         line <- chunk[[i]]
-        if (grepl(ilo_re, line, perl = TRUE, useBytes = TRUE)) {
-          chunk[[i]] <- paste0(
-            sub(ilo_re, "\\1", line, perl = TRUE, useBytes = TRUE),
-            sprintf("%.0f", pos_info$index_list_pos),
-            sub(ilo_re, "\\3", line, perl = TRUE, useBytes = TRUE)
-          )
+        if (!grepl(.INDEX_LIST_OFFSET_RE, line, perl = TRUE, useBytes = TRUE)) {
+          stop("Malformed indexedmzML offset element: ", line)
         }
+        chunk[[i]] <- paste0(
+          sub(
+            .INDEX_LIST_OFFSET_RE,
+            "\\1",
+            line,
+            perl = TRUE,
+            useBytes = TRUE
+          ),
+          sprintf("%.0f", pos_info$index_list_pos),
+          sub(
+            .INDEX_LIST_OFFSET_RE,
+            "\\3",
+            line,
+            perl = TRUE,
+            useBytes = TRUE
+          )
+        )
       }
     }
     .emit_chunk_with_checksum(chunk, con_out, tmp_out, eol)

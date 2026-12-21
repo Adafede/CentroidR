@@ -1027,7 +1027,7 @@ expect_false(dec_ovf[[1L]]$valid)
 expect_true(all(is.finite(c(dec_ovf[[2L]]$mz, dec_ovf[[2L]]$apex))))
 expect_true(all(is.finite(dec_ovf[[2L]]$ints_corr)))
 
-## 11. Phase 2 invariants and regression tests
+## 11. Additional boundary and regression tests
 
 ## 11a. Flat plateau with valley_ratio = 1 must not split
 flat_plat <- c(100, 100, 100, 100, 100, 100, 100)
@@ -1249,3 +1249,209 @@ pm_apex <- combine_1(
 )
 expect_equal(nrow(pm_res), 2L)
 expect_equal(pm_res[, "intensity"] > 0, pm_apex[, "intensity"] > 0)
+
+## 11j. Un-deconvolved split multiplet subtracts outer baseline once
+ub_mz <- seq(200.000, 200.008, by = 0.001)
+ub_clean <- c(0, 50, 100, 50, 20, 50, 100, 50, 0)
+ub_floor <- 400
+ub_bg <- ub_clean + ub_floor
+ub_trap_clean <- .peaks_combine(
+  cbind(mz = ub_mz, intensity = ub_clean),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L,
+  baseline_subtract = FALSE
+)
+ub_trap_bg <- .peaks_combine(
+  cbind(mz = ub_mz, intensity = ub_bg),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L,
+  baseline_subtract = TRUE
+)
+expect_equal(nrow(ub_trap_bg), 2L)
+expect_equal(
+  as.numeric(ub_trap_bg[, "intensity"]),
+  as.numeric(ub_trap_clean[, "intensity"]),
+  tolerance = 1e-12
+)
+expect_equal(
+  sum(ub_trap_bg[, "intensity"]),
+  .trapezoid_area(ub_mz, ub_bg, baseline_subtract = TRUE),
+  tolerance = 1e-12
+)
+
+## Split + unsplit mix with gaussian_apex restores grp_base on split peaks only
+ub_mix_mz <- c(ub_mz, 300.000, 300.001, 300.002)
+ub_mix_int <- c(ub_bg, 20, 120, 20)
+ub_apex_bg <- .peaks_combine(
+  cbind(mz = ub_mix_mz, intensity = ub_mix_int),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L,
+  baseline_subtract = TRUE
+)
+ub_apex_clean <- .peaks_combine(
+  cbind(mz = ub_mz, intensity = ub_clean),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L,
+  baseline_subtract = FALSE
+)
+expect_equal(nrow(ub_apex_bg), 3L)
+expect_equal(
+  as.numeric(ub_apex_bg[1:2, "intensity"]) - ub_floor,
+  as.numeric(ub_apex_clean[, "intensity"]),
+  tolerance = 1e-8
+)
+expect_equal(as.numeric(ub_apex_bg[3L, "intensity"]), 120, tolerance = 1e-6)
+
+## Un-deconvolved split with intensity_method = "func" stays on raw scale
+ub_func_bg <- .peaks_combine(
+  cbind(mz = ub_mz, intensity = ub_bg),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "func",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L,
+  baseline_subtract = TRUE
+)
+expect_equal(as.numeric(ub_func_bg[, "intensity"]), c(500, 500))
+
+## Deconvolved split with baseline_subtract = TRUE and intensity_method = "func"
+## restores parent grp_base to stay on raw scale (matching gaussian_apex/unsplit)
+dec_func_bg <- .peaks_combine(
+  cbind(mz = nv_mz, intensity = nv_bg),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "func",
+  deconvolve = TRUE,
+  valley_ratio = 0.3,
+  valley_hws = 1L,
+  baseline_subtract = TRUE
+)
+dec_func_clean <- .peaks_combine(
+  cbind(mz = nv_mz, intensity = nv_clean),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "func",
+  deconvolve = TRUE,
+  valley_ratio = 0.3,
+  valley_hws = 1L,
+  baseline_subtract = FALSE
+)
+expect_equal(
+  as.numeric(dec_func_bg[, "intensity"]) - 400,
+  as.numeric(dec_func_clean[, "intensity"]),
+  tolerance = 5
+)
+expect_equal(
+  dec_withbg[[1L]]$grp_base,
+  min(int_dbl[c(1L, length(int_dbl))]) + 500
+)
+expect_equal(single_dec[[1L]]$grp_base, 0)
+
+## 11k. Default hot-path with dp_gate and negative intensities, non-func
+## singleton fast path, and column-wise metadata aggregation
+gated_max <- function(x) {
+  if (sum(x > 0, na.rm = TRUE) >= 2L) max(x) else 0
+}
+attr(gated_max, "centroidr_base_fun") <- base::max
+attr(gated_max, "centroidr_min_datapoints") <- 2L
+hot_neg <- .peaks_combine(
+  cbind(
+    mz = c(100, 100.001, 200, 200.001, 300, 300.001),
+    intensity = c(-5, -2, 0, 10, 10, 50)
+  ),
+  tolerance = 0.01,
+  ppm = 0,
+  intensityFun = gated_max,
+  spectrumMsLevel = 1L
+)
+expect_equal(as.numeric(hot_neg[, "intensity"]), c(0, 0, 50))
+
+sg_trap_pos <- .peaks_combine(
+  cbind(mz = c(100, 200), intensity = c(10, 20)),
+  tolerance = 0.001,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid"
+)
+expect_equal(as.numeric(sg_trap_pos[, "intensity"]), c(10, 20))
+
+meta_df_pc <- data.frame(
+  mz = c(100, 100.001, 200, 200.001),
+  intensity = c(10, 50, 20, 60),
+  charge = c(1L, 1L, 2L, 3L),
+  adduct = factor(c("H+", "H+", "Na+", "K+")),
+  stringsAsFactors = FALSE
+)
+meta_pc_res <- .peaks_combine(
+  meta_df_pc,
+  tolerance = 0.01,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L
+)
+expect_equal(meta_pc_res$charge, c(1L, NA_integer_))
+expect_true(is.factor(meta_pc_res$adduct))
+expect_equal(as.character(meta_pc_res$adduct), c("H+", NA_character_))
+
+## 11l. Un-deconvolved split baseline gates out sub-peak with raw int_raw
+ub_gated_sum <- function(x) {
+  if (sum(x > 0, na.rm = TRUE) >= 6L) max(x) else 0
+}
+attr(ub_gated_sum, "centroidr_base_fun") <- base::max
+attr(ub_gated_sum, "centroidr_min_datapoints") <- 6L
+ub_gated_res <- .peaks_combine(
+  cbind(mz = c(ub_mz, 200.009, 200.010), intensity = c(ub_bg, 400, 400)),
+  tolerance = 0.02,
+  ppm = 0,
+  intensityFun = ub_gated_sum,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = FALSE,
+  valley_ratio = 0.25,
+  valley_hws = 1L,
+  baseline_subtract = TRUE
+)
+expect_equal(nrow(ub_gated_res), 2L)
+expect_equal(as.numeric(ub_gated_res[1L, "intensity"]), 0)
+expect_true(ub_gated_res[2L, "intensity"] > 0)
+
+## 11m. Non-concave / degenerate .solve_log_quadratic() edge cases
+.solve_log_quadratic <- getFromNamespace(".solve_log_quadratic", "CentroidR")
+expect_null(.solve_log_quadratic(c(100, 100, 100), c(10, 100, 10), 100, 100))

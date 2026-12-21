@@ -8,73 +8,196 @@
 #
 # Wraps CentroidR::centroid_one_file() without external option-parsing packages.
 
-print_cli_help <- function() {
-  cat(
-    "Usage: centroiding.R [options]\n\n",
-    "Options:\n",
-    "  -f CHARACTER, --file=CHARACTER\n",
-    "      Path to the input file [exclusive with --directory]\n",
-    "  -d CHARACTER, --directory=CHARACTER\n",
-    "      Path to a directory of mzML files [exclusive with --file]\n",
-    "  -p CHARACTER, --pattern=CHARACTER\n",
-    "      Pattern to replace in file path [required]\n",
-    "  -r CHARACTER, --replacement=CHARACTER\n",
-    "      Replacement string [required]\n",
-    "  --min-datapoints-ms1=INTEGER\n",
-    "      Minimum datapoints (MS1). (default: 5)\n",
-    "  --min-datapoints-ms2=INTEGER\n",
-    "      Minimum datapoints (MS2). (default: 1)\n",
-    "  --mz-tol-da-ms1=NUMERIC\n",
-    "      m/z tolerance in Dalton (MS1). (default: 0.0025)\n",
-    "  --mz-tol-da-ms2=NUMERIC\n",
-    "      m/z tolerance in Dalton (MS2). (default: 0.0025)\n",
-    "  --mz-tol-ppm-ms1=NUMERIC\n",
-    "      m/z tolerance in ppm (MS1). (default: 5)\n",
-    "  --mz-tol-ppm-ms2=NUMERIC\n",
-    "      m/z tolerance in ppm (MS2). (default: 5)\n",
-    "  --mz-fun-ms1=CHARACTER\n",
-    "      Function to aggregate m/z values (MS1). (default: mean)\n",
-    "  --mz-fun-ms2=CHARACTER\n",
-    "      Function to aggregate m/z values (MS2). (default: mean)\n",
-    "  --int-fun-ms1=CHARACTER\n",
-    "      Function to aggregate intensity values (MS1). (default: max)\n",
-    "  --int-fun-ms2=CHARACTER\n",
-    "      Function to aggregate intensity values (MS2). (default: max)\n",
-    "  --mz-weighted=LOGICAL\n",
-    "      Weight m/z aggregation by intensity. (default: TRUE)\n",
-    "  --time-domain=LOGICAL\n",
-    "      Group in sqrt(mz) domain (legacy scaling only). (default: TRUE)\n",
-    "  --intensity-exponent=NUMERIC\n",
-    "      Exponent applied to intensities when weighting m/z. (default: 3)\n",
-    "  --centroid-method=CHARACTER\n",
-    "      Centroid m/z estimator: weighted, gaussian, func.\n",
-    "      (default: weighted)\n",
-    "  --intensity-method=CHARACTER\n",
-    "      Intensity estimator: func, gaussian_apex, gaussian_area,\n",
-    "      trapezoid. (default: func)\n",
-    "  --deconvolve=LOGICAL\n",
-    "      Apply Gaussian tail deconvolution on split peaks.\n",
-    "      (default: FALSE)\n",
-    "  --valley-ratio=NUMERIC\n",
-    "      Max valley-to-peak prominence ratio for splitting. (default: 0.2)\n",
-    "  --valley-hws=INTEGER\n",
-    "      Half-window size for local maxima detection. (default: 2)\n",
-    "  --baseline-subtract=LOGICAL\n",
-    "      Subtract group edge baseline before centroiding.\n",
-    "      (default: FALSE)\n",
-    "  --domain-scaling=CHARACTER\n",
-    "      Analyzer scaling: tof, orbitrap, fticr, linear, legacy.\n",
-    "      (default: tof)\n",
-    "  --mz-ref=NUMERIC\n",
-    "      Reference m/z for analyzer scaling. (default: 100)\n",
-    "  --batch-size=INTEGER\n",
-    "      Maximum spectra processed per memory batch. (default: 4096)\n",
-    "  --workers=INTEGER\n",
-    "      Worker processes for --directory runs. (default: 1)\n",
-    "  -h, --help\n",
-    "      Show this help message and exit\n",
-    sep = ""
+.cli_option_specs <- function() {
+  list(
+    list(
+      key = "file",
+      short = "-f",
+      type = "CHARACTER",
+      desc = "Path to the input file [exclusive with --directory]"
+    ),
+    list(
+      key = "directory",
+      short = "-d",
+      type = "CHARACTER",
+      desc = "Path to a directory of mzML files [exclusive with --file]"
+    ),
+    list(
+      key = "pattern",
+      short = "-p",
+      type = "CHARACTER",
+      desc = "Pattern to replace in file path [required]"
+    ),
+    list(
+      key = "replacement",
+      short = "-r",
+      type = "CHARACTER",
+      desc = "Replacement string [required]"
+    ),
+    list(
+      key = "min-datapoints-ms1",
+      type = "INTEGER",
+      desc = "Minimum datapoints (MS1). (default: 5)"
+    ),
+    list(
+      key = "min-datapoints-ms2",
+      type = "INTEGER",
+      desc = "Minimum datapoints (MS2). (default: 1)"
+    ),
+    list(
+      key = "mz-tol-da-ms1",
+      type = "NUMERIC",
+      desc = "m/z tolerance in Dalton (MS1). (default: 0.0025)"
+    ),
+    list(
+      key = "mz-tol-da-ms2",
+      type = "NUMERIC",
+      desc = "m/z tolerance in Dalton (MS2). (default: 0.0025)"
+    ),
+    list(
+      key = "mz-tol-ppm-ms1",
+      type = "NUMERIC",
+      desc = "m/z tolerance in ppm (MS1). (default: 5)"
+    ),
+    list(
+      key = "mz-tol-ppm-ms2",
+      type = "NUMERIC",
+      desc = "m/z tolerance in ppm (MS2). (default: 5)"
+    ),
+    list(
+      key = "mz-fun-ms1",
+      type = "CHARACTER",
+      desc = "Function to aggregate m/z values (MS1). (default: mean)"
+    ),
+    list(
+      key = "mz-fun-ms2",
+      type = "CHARACTER",
+      desc = "Function to aggregate m/z values (MS2). (default: mean)"
+    ),
+    list(
+      key = "int-fun-ms1",
+      type = "CHARACTER",
+      desc = "Function to aggregate intensity values (MS1). (default: max)"
+    ),
+    list(
+      key = "int-fun-ms2",
+      type = "CHARACTER",
+      desc = "Function to aggregate intensity values (MS2). (default: max)"
+    ),
+    list(
+      key = "mz-weighted",
+      type = "LOGICAL",
+      desc = "Weight m/z aggregation by intensity. (default: TRUE)"
+    ),
+    list(
+      key = "time-domain",
+      type = "LOGICAL",
+      desc = "Group in sqrt(mz) domain (legacy scaling only). (default: TRUE)"
+    ),
+    list(
+      key = "intensity-exponent",
+      type = "NUMERIC",
+      desc = "Exponent applied to intensities when weighting m/z. (default: 3)"
+    ),
+    list(
+      key = "centroid-method",
+      type = "CHARACTER",
+      desc = paste(
+        "Centroid m/z estimator: weighted, gaussian, func.",
+        "(default: weighted)"
+      )
+    ),
+    list(
+      key = "intensity-method",
+      type = "CHARACTER",
+      desc = paste(
+        "Intensity estimator: func, gaussian_apex, gaussian_area,",
+        "trapezoid. (default: func)"
+      )
+    ),
+    list(
+      key = "deconvolve",
+      type = "LOGICAL",
+      desc = paste(
+        "Apply Gaussian tail deconvolution on split peaks.",
+        "(default: FALSE)"
+      )
+    ),
+    list(
+      key = "valley-ratio",
+      type = "NUMERIC",
+      desc = "Max valley-to-peak prominence ratio for splitting. (default: 0.2)"
+    ),
+    list(
+      key = "valley-hws",
+      type = "INTEGER",
+      desc = "Half-window size for local maxima detection. (default: 2)"
+    ),
+    list(
+      key = "baseline-subtract",
+      type = "LOGICAL",
+      desc = paste(
+        "Subtract group edge baseline before centroiding.",
+        "(default: FALSE)"
+      )
+    ),
+    list(
+      key = "domain-scaling",
+      type = "CHARACTER",
+      desc = paste(
+        "Analyzer scaling: tof, orbitrap, fticr, linear, legacy.",
+        "(default: tof)"
+      )
+    ),
+    list(
+      key = "mz-ref",
+      type = "NUMERIC",
+      desc = "Reference m/z for analyzer scaling. (default: 100)"
+    ),
+    list(
+      key = "batch-size",
+      type = "INTEGER",
+      desc = "Maximum spectra processed per memory batch. (default: 4096)"
+    ),
+    list(
+      key = "workers",
+      type = "INTEGER",
+      desc = "Worker processes for --directory runs. (default: 1)"
+    )
   )
+}
+
+print_cli_help <- function() {
+  specs <- .cli_option_specs()
+  lines <- c("Usage: centroiding.R [options]", "", "Options:")
+  for (sp in specs) {
+    flag <- if (!is.null(sp$short)) {
+      sprintf("  %s %s, --%s=%s", sp$short, sp$type, sp$key, sp$type)
+    } else {
+      sprintf("  --%s=%s", sp$key, sp$type)
+    }
+    lines <- c(lines, flag, paste0("      ", sp$desc))
+  }
+  lines <- c(lines, "  -h, --help", "      Show this help message and exit")
+  cat(paste0(lines, collapse = "\n"), "\n", sep = "")
+}
+
+.resolve_cli_fun <- function(name) {
+  if (grepl(":::", name, fixed = TRUE)) {
+    stop("Unexported functions (':::') are not allowed: ", name, call. = FALSE)
+  }
+  if (grepl("::", name, fixed = TRUE)) {
+    parts <- strsplit(name, "::", fixed = TRUE)[[1L]]
+    if (length(parts) != 2L || !all(nzchar(parts))) {
+      stop("Invalid function specification: ", name, call. = FALSE)
+    }
+    fn <- getExportedValue(parts[[1L]], parts[[2L]])
+    if (!is.function(fn)) {
+      stop("Object is not a function: ", name, call. = FALSE)
+    }
+    return(fn)
+  }
+  match.fun(name)
 }
 
 .parse_cli_int <- function(key, val) {
@@ -118,48 +241,16 @@ print_cli_help <- function() {
 }
 
 parse_cli_args <- function(args = commandArgs(trailingOnly = TRUE)) {
-  short_map <- c(
-    "-f" = "file",
-    "-d" = "directory",
-    "-p" = "pattern",
-    "-r" = "replacement"
+  specs <- .cli_option_specs()
+  type_map <- stats::setNames(
+    vapply(specs, `[[`, character(1), "type"),
+    vapply(specs, `[[`, character(1), "key")
   )
-  int_keys <- c(
-    "min-datapoints-ms1",
-    "min-datapoints-ms2",
-    "valley-hws",
-    "batch-size",
-    "workers"
+  short_specs <- Filter(function(sp) !is.null(sp$short), specs)
+  short_map <- stats::setNames(
+    vapply(short_specs, `[[`, character(1), "key"),
+    vapply(short_specs, `[[`, character(1), "short")
   )
-  num_keys <- c(
-    "mz-tol-da-ms1",
-    "mz-tol-da-ms2",
-    "mz-tol-ppm-ms1",
-    "mz-tol-ppm-ms2",
-    "intensity-exponent",
-    "valley-ratio",
-    "mz-ref"
-  )
-  lgl_keys <- c(
-    "mz-weighted",
-    "time-domain",
-    "deconvolve",
-    "baseline-subtract"
-  )
-  chr_keys <- c(
-    "file",
-    "directory",
-    "pattern",
-    "replacement",
-    "mz-fun-ms1",
-    "mz-fun-ms2",
-    "int-fun-ms1",
-    "int-fun-ms2",
-    "centroid-method",
-    "intensity-method",
-    "domain-scaling"
-  )
-  valid_keys <- c(int_keys, num_keys, lgl_keys, chr_keys)
 
   opt <- list()
   i <- 1L
@@ -186,18 +277,16 @@ parse_cli_args <- function(args = commandArgs(trailingOnly = TRUE)) {
     } else {
       stop("Unrecognized argument: ", arg, call. = FALSE)
     }
-    if (!key %in% valid_keys) {
+    if (!key %in% names(type_map)) {
       stop("Unknown option --", key, call. = FALSE)
     }
-    opt[[key]] <- if (key %in% int_keys) {
-      .parse_cli_int(key, val)
-    } else if (key %in% num_keys) {
-      .parse_cli_num(key, val)
-    } else if (key %in% lgl_keys) {
-      .parse_cli_lgl(key, val)
-    } else {
+    opt[[key]] <- switch(
+      type_map[[key]],
+      INTEGER = .parse_cli_int(key, val),
+      NUMERIC = .parse_cli_num(key, val),
+      LOGICAL = .parse_cli_lgl(key, val),
       val
-    }
+    )
     i <- i + 1L
   }
   opt
@@ -210,7 +299,7 @@ cli_call_args <- function(file, opt) {
   opt <- opt[setdiff(names(opt), c("file", "directory", "help", "workers"))]
   opt[intersect(names(opt), fun_keys)] <- lapply(
     opt[intersect(names(opt), fun_keys)],
-    match.fun
+    .resolve_cli_fun
   )
   names(opt) <- gsub("-", "_", names(opt), fixed = TRUE)
   c(list(file = file), opt)

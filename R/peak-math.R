@@ -142,6 +142,53 @@
   if (!is.finite(res)) mzFun(mz) else res
 }
 
+#' Solve weighted apex-centered log-quadratic regression (Guo 2011)
+#' @noRd
+.solve_log_quadratic <- function(m_c, i_c, m0, apex_val) {
+  raw_x <- m_c - m0
+  h <- max(abs(raw_x))
+  if (!is.finite(h) || h <= 0) {
+    return(NULL)
+  }
+  x <- raw_x / h
+  y <- log(i_c / apex_val)
+  ## Guo (2011): weights y^2 compensate the noise amplification of log(y).
+  w <- (i_c / apex_val)^2
+  wx <- w * x
+  wx2 <- wx * x
+  s0 <- sum(w)
+  s1 <- sum(wx)
+  s2 <- sum(wx2)
+  s3 <- sum(wx2 * x)
+  s4 <- sum(wx2 * x * x)
+  t0 <- sum(w * y)
+  t1 <- sum(wx * y)
+  t2 <- sum(wx2 * y)
+
+  m00 <- s2 * s4 - s3^2
+  m01 <- s1 * s4 - s2 * s3
+  m02 <- s1 * s3 - s2^2
+  det_a <- s0 * m00 - s1 * m01 + s2 * m02
+  ## Scale-free PSD check against s0 * s2 * s4 rejects coincident m/z
+  ## values while keeping sharp 3-point peaks whose flanks are small.
+  if (!is.finite(det_a) || det_a <= 1e-12 * s0 * s2 * s4) {
+    return(NULL)
+  }
+  k1 <- t1 * s4 - t2 * s3
+  k2 <- s1 * t2 - s2 * t1
+  c0 <- (t0 * m00 - s1 * k1 + s2 * (t1 * s3 - t2 * s2)) / det_a
+  c1 <- (s0 * k1 - t0 * m01 + s2 * k2) / det_a
+  c2 <- (s0 * (s2 * t2 - s3 * t1) - s1 * k2 + t0 * m02) / det_a
+  if (!is.finite(c2) || c2 >= 0) {
+    return(NULL)
+  }
+  mz_est <- m0 - c1 / (2 * c2) * h
+  if (!is.finite(mz_est) || mz_est < min(m_c) || mz_est > max(m_c)) {
+    return(NULL)
+  }
+  list(mz = mz_est, c0 = c0, c1 = c1, c2 = c2, h = h)
+}
+
 #' @noRd
 .fit_gaussian_peak <- function(
   mz,
@@ -182,70 +229,37 @@
       core <- core[ints_adj[core] > 0]
     }
     if (length(core) >= 3L) {
-      m_c <- mz[core]
-      i_c <- ints_adj[core]
-      m0 <- mz[apex_i]
-      raw_x <- m_c - m0
-      h <- max(abs(raw_x))
-      if (is.finite(h) && h > 0) {
-        x <- raw_x / h
-        y <- log(i_c / apex_val)
-        ## Guo (2011): weights y^2 compensate the noise amplification of log(y).
-        w <- (i_c / apex_val)^2
-        wx <- w * x
-        wx2 <- wx * x
-        s0 <- sum(w)
-        s1 <- sum(wx)
-        s2 <- sum(wx2)
-        s3 <- sum(wx2 * x)
-        s4 <- sum(wx2 * x * x)
-        t0 <- sum(w * y)
-        t1 <- sum(wx * y)
-        t2 <- sum(wx2 * y)
-
-        m00 <- s2 * s4 - s3^2
-        m01 <- s1 * s4 - s2 * s3
-        m02 <- s1 * s3 - s2^2
-        det_a <- s0 * m00 - s1 * m01 + s2 * m02
-        ## Scale-free PSD check against s0 * s2 * s4 rejects coincident m/z
-        ## values while keeping sharp 3-point peaks whose flanks are small.
-        if (is.finite(det_a) && det_a > 1e-12 * s0 * s2 * s4) {
-          k1 <- t1 * s4 - t2 * s3
-          k2 <- s1 * t2 - s2 * t1
-          c0 <- (t0 * m00 - s1 * k1 + s2 * (t1 * s3 - t2 * s2)) / det_a
-          c1 <- (s0 * k1 - t0 * m01 + s2 * k2) / det_a
-          c2 <- (s0 * (s2 * t2 - s3 * t1) - s1 * k2 + t0 * m02) / det_a
-          if (is.finite(c2) && c2 < 0) {
-            delta <- -c1 / (2 * c2) * h
-            mz_est <- m0 + delta
-            if (is.finite(mz_est) && mz_est >= min(m_c) && mz_est <= max(m_c)) {
-              amp_est <- apex_val * exp(c0 - c1^2 / (4 * c2))
-              apex_est <- amp_est + base_applied
-              sigma_est <- sqrt(-1 / (2 * c2)) * h
-              area_est <- if (need_area) {
-                amp_est * sigma_est * sqrt(2 * pi)
-              } else {
-                0
-              }
-              if (
-                is.finite(amp_est) &&
-                  amp_est > 0 &&
-                  is.finite(apex_est) &&
-                  is.finite(sigma_est) &&
-                  sigma_est > 0 &&
-                  is.finite(area_est)
-              ) {
-                return(list(
-                  mz = mz_est,
-                  amp = amp_est,
-                  apex = apex_est,
-                  sigma = sigma_est,
-                  area = area_est,
-                  valid = TRUE
-                ))
-              }
-            }
-          }
+      quad <- .solve_log_quadratic(
+        m_c = mz[core],
+        i_c = ints_adj[core],
+        m0 = mz[apex_i],
+        apex_val = apex_val
+      )
+      if (!is.null(quad)) {
+        amp_est <- apex_val * exp(quad$c0 - quad$c1^2 / (4 * quad$c2))
+        apex_est <- amp_est + base_applied
+        sigma_est <- sqrt(-1 / (2 * quad$c2)) * quad$h
+        area_est <- if (need_area) {
+          amp_est * sigma_est * sqrt(2 * pi)
+        } else {
+          0
+        }
+        if (
+          is.finite(amp_est) &&
+            amp_est > 0 &&
+            is.finite(apex_est) &&
+            is.finite(sigma_est) &&
+            sigma_est > 0 &&
+            is.finite(area_est)
+        ) {
+          return(list(
+            mz = quad$mz,
+            amp = amp_est,
+            apex = apex_est,
+            sigma = sigma_est,
+            area = area_est,
+            valid = TRUE
+          ))
         }
       }
     }
@@ -316,6 +330,7 @@
         need_area = need_area
       )
       f$ints_corr <- int_raw[idx]
+      f$grp_base <- 0
       f
     })
     return(fits)
@@ -323,18 +338,17 @@
   all_grp <- unlist(segs, use.names = FALSE)
   grp_min <- min(all_grp)
   grp_max <- max(all_grp)
-  int_work <- int_raw
-  grp_base <- 0
-  if (baseline_subtract) {
-    grp_span <- grp_min:grp_max
-    bs <- .subtract_baseline(int_raw[grp_span], baseline_subtract = TRUE)
-    int_work[grp_span] <- bs$ints
-    grp_base <- bs$base_applied
-  }
-  fits <- lapply(segs, function(idx) {
+  grp_span <- grp_min:grp_max
+  mz_grp <- mz_raw[grp_span]
+  bs <- .subtract_baseline(int_raw[grp_span], baseline_subtract)
+  int_grp <- bs$ints
+  grp_base <- bs$base_applied
+  segs_local <- lapply(segs, function(idx) idx - grp_min + 1L)
+  n_grp <- length(grp_span)
+  fits <- lapply(segs_local, function(idx) {
     .fit_gaussian_peak(
-      mz_raw[idx],
-      int_work[idx],
+      mz_grp[idx],
+      int_grp[idx],
       exponent = exponent,
       baseline_subtract = FALSE,
       mzFun = mzFun,
@@ -351,14 +365,14 @@
   for (iter in 1:2) {
     pass_need_area <- (iter == 2L) && need_area
     for (k in seq_len(k_n)) {
-      idx <- segs[[k]]
+      idx <- segs_local[[k]]
       left_ext <- if (k > 1L && has_tail[k - 1L]) {
-        max(grp_min, min(idx) - 1L)
+        max(1L, min(idx) - 1L)
       } else {
         integer(0L)
       }
       right_ext <- if (k < k_n && has_tail[k + 1L]) {
-        min(grp_max, max(idx) + 1L)
+        min(n_grp, max(idx) + 1L)
       } else {
         integer(0L)
       }
@@ -367,8 +381,8 @@
       } else {
         idx
       }
-      m_sub <- mz_raw[eidx]
-      i_corr <- int_work[eidx]
+      m_sub <- mz_grp[eidx]
+      i_corr <- int_grp[eidx]
       for (j in setdiff(which(has_tail), k)) {
         tail_j <- amp0[j] * exp(-0.5 * ((m_sub - mu0[j]) / sigmas[j])^2)
         i_corr <- .clamp_nonneg(i_corr - tail_j)
@@ -401,6 +415,7 @@
         )
       }
       fit_k$apex <- fit_k$apex + grp_base
+      fit_k$grp_base <- grp_base
       if (iter == 2L) {
         fit_k$ints_corr <- i_corr[orig_pos]
       }

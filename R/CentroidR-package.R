@@ -36,10 +36,6 @@
 #' @keywords internal
 "_PACKAGE"
 
-# usethis namespace: start
-# usethis namespace: end
-NULL
-
 #' Load mzR with CentroidR
 #'
 #' `Spectra::MsBackendMzR()` reads and writes mzML through mzR, which CentroidR

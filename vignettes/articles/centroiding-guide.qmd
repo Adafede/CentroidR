@@ -101,7 +101,9 @@ centroid_one_file(
   replacement = "weighted_",
   min_datapoints_ms1 = 3L,
   mz_tol_da_ms1 = 0.05,
-  mz_tol_ppm_ms1 = 0
+  mz_tol_ppm_ms1 = 0,
+  valley_ratio = 0.5,
+  valley_hws = 1L
 )
 
 centroid_one_file(
@@ -125,6 +127,7 @@ read_peaks <- function(path) {
 
 pk_w <- read_peaks(file.path(tmp_dir, "weighted_overlap.mzML"))
 pk_d <- read_peaks(file.path(tmp_dir, "deconv_overlap.mzML"))
+stopifnot(nrow(pk_w) == 2L, nrow(pk_d) == 2L)
 
 comparison <- data.frame(
   method = c("weighted", "weighted", "gaussian_deconv", "gaussian_deconv"),
@@ -134,8 +137,8 @@ comparison <- data.frame(
     2
   ),
   int_rel_err_pct = round(
-    c(pk_w[, "intensity"] - a_true, pk_d[, "intensity"] - a_true) /
-      rep(a_true, 2L) * 100,
+    c(pk_w[, "intensity"] - a_true, pk_d[, "intensity"] - (a_true + baseline)) /
+      rep(a_true + baseline, 2L) * 100,
     2
   )
 )

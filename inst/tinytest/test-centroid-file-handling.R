@@ -332,3 +332,12 @@ expect_equal(
 )
 centroidr_reset_logging()
 unlink(self_dir, recursive = TRUE)
+
+## .ensure_dir() errors clearly when a file blocks directory creation
+blk_file <- tempfile("blk_dir_")
+writeLines("blocker", blk_file)
+expect_error(
+  getFromNamespace(".ensure_dir", "CentroidR")(file.path(blk_file, "sub")),
+  pattern = "Failed to create directory"
+)
+unlink(blk_file)

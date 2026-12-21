@@ -84,36 +84,3 @@ expect_equal(meta_out[[2]][, "charge"], 2)
 expect_equal(meta_out[[2]][, "adduct"], "K+")
 
 expect_silent(.onLoad(tempdir(), "CentroidR"))
-
-tmp_in <- tempfile(pattern = "profile_", fileext = ".mzML")
-writeLines("dummy", tmp_in)
-tmp_out <- sub("profile_", "out_", tmp_in, fixed = TRUE)
-writeLines("dummy", tmp_out)
-expect_equal(
-  CentroidR::centroid_one_file(
-    file = tmp_in,
-    pattern = "profile_",
-    replacement = "out_"
-  ),
-  TRUE
-)
-centroidr_reset_logging()
-expect_equal(
-  CentroidR::centroid_one_file(
-    file = tempfile(fileext = ".mzML"),
-    pattern = "profile_",
-    replacement = "out_"
-  ),
-  FALSE
-)
-centroidr_reset_logging()
-expect_error(
-  CentroidR::centroid_one_file(
-    file = 1,
-    pattern = "profile_",
-    replacement = "out_"
-  ),
-  info = "Invalid argument types should fail validation"
-)
-
-unlink(c(tmp_in, tmp_out))

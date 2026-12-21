@@ -705,3 +705,89 @@ expect_error(
   ),
   pattern = "non-negative"
 )
+
+## 8. .rewrite_index_offsets() rejects malformed offset/indexListOffset lines
+##    and missing <indexList> in the variable-shift (-nan) path.
+rw_dir <- tempfile("xml_rw_malformed_")
+dir.create(rw_dir)
+mk_rw_xml <- function(name, lines) {
+  p <- file.path(rw_dir, name)
+  con <- file(p, open = "wb")
+  on.exit(close(con), add = TRUE)
+  writeLines(lines, con, sep = "\n", useBytes = TRUE)
+  p
+}
+rw_bad_off <- mk_rw_xml(
+  "bad_off.mzML",
+  c(
+    "<indexedmzML>",
+    '  <run id="Experiment_1">',
+    '    <spectrum id="scan=1"><cvParam value="-nan"/></spectrum>',
+    "  </run>",
+    '  <indexList count="1">',
+    '    <index name="spectrum">',
+    '      <offset idRef="scan=1">abc</offset>',
+    "    </index>",
+    "  </indexList>",
+    "  <indexListOffset>0</indexListOffset>",
+    sprintf("  <fileChecksum>%s</fileChecksum>", strrep("0", 40L)),
+    "</indexedmzML>"
+  )
+)
+expect_error(.fix_xml(rw_bad_off), pattern = "Malformed indexedmzML offset")
+
+rw_no_idref_space <- mk_rw_xml(
+  "no_idref_space.mzML",
+  c(
+    "<indexedmzML>",
+    '  <run id="Experiment_1">',
+    '    <spectrum id="scan=1"><cvParam value="-nan"/></spectrum>',
+    "  </run>",
+    '  <indexList count="1">',
+    '    <index name="spectrum">',
+    '      <offset foo="bar">0</offset>',
+    "    </index>",
+    "  </indexList>",
+    "  <indexListOffset>0</indexListOffset>",
+    sprintf("  <fileChecksum>%s</fileChecksum>", strrep("0", 40L)),
+    "</indexedmzML>"
+  )
+)
+expect_error(
+  .fix_xml(rw_no_idref_space),
+  pattern = "Malformed indexedmzML offset"
+)
+
+rw_bad_ilo <- mk_rw_xml(
+  "bad_ilo.mzML",
+  c(
+    "<indexedmzML>",
+    '  <run id="Experiment_1">',
+    '    <spectrum id="scan=1"><cvParam value="-nan"/></spectrum>',
+    "  </run>",
+    '  <indexList count="1">',
+    '    <index name="spectrum">',
+    '      <offset idRef="scan=1">0</offset>',
+    "    </index>",
+    "  </indexList>",
+    "  <indexListOffset>xyz</indexListOffset>",
+    sprintf("  <fileChecksum>%s</fileChecksum>", strrep("0", 40L)),
+    "</indexedmzML>"
+  )
+)
+expect_error(.fix_xml(rw_bad_ilo), pattern = "Malformed indexedmzML offset")
+
+rw_no_il <- mk_rw_xml(
+  "no_il.mzML",
+  c(
+    "<indexedmzML>",
+    '  <run id="Experiment_1">',
+    '    <spectrum id="scan=1"><cvParam value="-nan"/></spectrum>',
+    "  </run>",
+    "  <indexListOffset>0</indexListOffset>",
+    sprintf("  <fileChecksum>%s</fileChecksum>", strrep("0", 40L)),
+    "</indexedmzML>"
+  )
+)
+expect_error(.fix_xml(rw_no_il), pattern = "missing <indexList>")
+unlink(rw_dir, recursive = TRUE)

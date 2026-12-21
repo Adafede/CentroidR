@@ -120,8 +120,16 @@ minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most
 at least 1. Default: 2L.}
 
 \item{baseline_subtract}{logical(1). If \code{TRUE}, the smaller of the two edge
-intensities of a group (if positive and below the group maximum) is
-subtracted before valley splitting and estimation. Default: FALSE.}
+intensities of a parent group (if positive and below the group maximum)
+is subtracted once before valley splitting and estimation. For
+\code{"gaussian_apex"} (split or unsplit, deconvolved or not) the subtracted
+baseline is restored (\code{amp + base_applied}); for \code{"gaussian_area"} and
+\code{"trapezoid"} net baseline-subtracted areas are reported; for \code{"func"}
+unsplit and non-deconvolved split groups evaluate \verb{int_fun_ms*} on raw
+intensities, while deconvolved split sub-peaks evaluate \verb{int_fun_ms*} on
+tail-corrected intensities with the parent baseline restored
+(\code{ints_corr + grp_base}). \verb{min_datapoints_ms*} gating always uses raw
+intensities (\verb{> 0}). Default: FALSE.}
 
 \item{domain_scaling}{character(1). Grouping tolerance model. A new group
 starts where adjacent profile points at \eqn{m < m'} satisfy

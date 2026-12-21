@@ -44,7 +44,7 @@
     )
     centroided[empty_indices] <- Spectra::centroided(orig_subset)
   }
-  processed@backend@spectraData$centroided <- centroided
+  Spectra::centroided(processed) <- centroided
   processed
 }
 
@@ -123,49 +123,18 @@
   res
 }
 
+#' Process and export spectrum batches to temporary mzML files
 #' @noRd
-.process_spectra_batches <- function(
+.run_batch_exports <- function(
   spectra,
-  outf,
-  outd,
-  cfg = .default_centroid_cfg()
+  cfg,
+  tmp_batch_dir,
+  custom_int_fun_ms1,
+  custom_int_fun_ms2,
+  serial_param
 ) {
-  if (identical(.centroidr_log$appender, .appender_stdout)) {
-    setup_logger(dir = outd)
-    on.exit(restore_logger(), add = TRUE)
-  }
-  make_int_fun <- function(int_fun, min_datapoints) {
-    fn <- function(intensities) {
-      if (sum(intensities > 0, na.rm = TRUE) >= min_datapoints) {
-        int_fun(intensities)
-      } else {
-        0
-      }
-    }
-    attr(fn, "centroidr_base_fun") <- int_fun
-    attr(fn, "centroidr_min_datapoints") <- as.integer(min_datapoints)
-    fn
-  }
-  custom_int_fun_ms1 <- make_int_fun(
-    cfg$int_fun_ms1,
-    cfg$min_datapoints_ms1
-  )
-  custom_int_fun_ms2 <- make_int_fun(
-    cfg$int_fun_ms2,
-    cfg$min_datapoints_ms2
-  )
-  ## seq() below is only well defined for a non-empty input, and there is no
-  ## work to do for an empty file anyway. Fail with a readable reason rather
-  ## than letting seq() report an unrelated "wrong sign in 'by' argument".
-  if (length(spectra) == 0L) {
-    stop("Input contains no spectra to centroid.")
-  }
   batch_starts <- seq(1L, length(spectra), by = cfg$batch_size)
-  tmp_batch_dir <- tempfile(pattern = "tmp_", tmpdir = outd)
-  dir.create(tmp_batch_dir, recursive = TRUE)
-  on.exit(unlink(tmp_batch_dir, recursive = TRUE), add = TRUE)
-  serial_param <- BiocParallel::SerialParam()
-  temp_files <- vapply(
+  vapply(
     seq_along(batch_starts),
     function(i) {
       start_idx <- batch_starts[[i]]
@@ -199,6 +168,16 @@
     },
     character(1)
   )
+}
+
+#' Concatenate temporary batch files, fix XML metadata, and publish atomically
+#' @noRd
+.finalize_mzml_export <- function(
+  temp_files,
+  outf,
+  tmp_batch_dir,
+  serial_param
+) {
   ## Export/rename within `outd` keeps publish atomic; 1-batch runs move the
   ## already-exported batch file directly without re-reading and re-exporting.
   if (length(temp_files) > 1L) {
@@ -232,4 +211,61 @@
   .log_trace(paste0("Exported: ", basename(outf)))
   .log_success(paste0("Successfully centroided: ", basename(outf)))
   TRUE
+}
+
+#' @noRd
+.process_spectra_batches <- function(
+  spectra,
+  outf,
+  outd,
+  cfg = .default_centroid_cfg()
+) {
+  if (.is_default_logger()) {
+    old_log <- setup_logger(dir = outd)
+    on.exit(restore_logger(old_log), add = TRUE)
+  }
+  make_int_fun <- function(int_fun, min_datapoints) {
+    fn <- function(intensities) {
+      if (sum(intensities > 0, na.rm = TRUE) >= min_datapoints) {
+        int_fun(intensities)
+      } else {
+        0
+      }
+    }
+    attr(fn, "centroidr_base_fun") <- int_fun
+    attr(fn, "centroidr_min_datapoints") <- as.integer(min_datapoints)
+    fn
+  }
+  custom_int_fun_ms1 <- make_int_fun(
+    cfg$int_fun_ms1,
+    cfg$min_datapoints_ms1
+  )
+  custom_int_fun_ms2 <- make_int_fun(
+    cfg$int_fun_ms2,
+    cfg$min_datapoints_ms2
+  )
+  ## seq() below is only well defined for a non-empty input, and there is no
+  ## work to do for an empty file anyway. Fail with a readable reason rather
+  ## than letting seq() report an unrelated "wrong sign in 'by' argument".
+  if (length(spectra) == 0L) {
+    stop("Input contains no spectra to centroid.")
+  }
+  tmp_batch_dir <- tempfile(pattern = "tmp_", tmpdir = outd)
+  .ensure_dir(tmp_batch_dir)
+  on.exit(unlink(tmp_batch_dir, recursive = TRUE), add = TRUE)
+  serial_param <- BiocParallel::SerialParam()
+  temp_files <- .run_batch_exports(
+    spectra = spectra,
+    cfg = cfg,
+    tmp_batch_dir = tmp_batch_dir,
+    custom_int_fun_ms1 = custom_int_fun_ms1,
+    custom_int_fun_ms2 = custom_int_fun_ms2,
+    serial_param = serial_param
+  )
+  .finalize_mzml_export(
+    temp_files = temp_files,
+    outf = outf,
+    tmp_batch_dir = tmp_batch_dir,
+    serial_param = serial_param
+  )
 }

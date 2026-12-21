@@ -37,7 +37,7 @@ jobs:
         if: contains(matrix.os, 'ubuntu')
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends \
-            libcurl4-openssl-dev libnetcdf-dev \
+            libcurl4-openssl-dev libnetcdf-dev libuv1-dev \
           && sudo apt-get clean \
           && sudo rm -rf /var/lib/apt/lists/*
 

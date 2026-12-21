@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -81,7 +81,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../../site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -364,44 +364,46 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"weighted_"</span>,</span>
 <span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_datapoints_ms1 =</span> <span class="dv">3</span>L,</span>
 <span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_da_ms1 =</span> <span class="fl">0.05</span>,</span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_ppm_ms1 =</span> <span class="dv">0</span></span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_ppm_ms1 =</span> <span class="dv">0</span>,</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_ratio =</span> <span class="fl">0.7</span>,</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_hws =</span> <span class="dv">1</span>L</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-20 12:36:42] Processing mzML file: /tmp/RtmpnRMHWG/guide_overlap_15134a5341d7/profile_overlap.mzML
-INFO [2026-12-20 12:36:42] min datapoints MS1 : 3
-INFO [2026-12-20 12:36:42] min datapoints MS2 : 1
-INFO [2026-12-20 12:36:42] m/z tolerance (Da, MS1) : 0.05
-INFO [2026-12-20 12:36:42] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-20 12:36:42] m/z tolerance (ppm, MS1) : 0
-INFO [2026-12-20 12:36:42] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-20 12:36:42] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-20 12:36:42] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-20 12:36:42] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-20 12:36:42] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-20 12:36:42] m/z weighted : TRUE
-INFO [2026-12-20 12:36:42] Time domain : TRUE
-INFO [2026-12-20 12:36:42] Intensity exponent : 3
-INFO [2026-12-20 12:36:42] Centroid method : weighted
-INFO [2026-12-20 12:36:42] Intensity method : func
-INFO [2026-12-20 12:36:42] Deconvolve : FALSE
-INFO [2026-12-20 12:36:42] Valley ratio : 0.2
-INFO [2026-12-20 12:36:42] Valley hws : 2
-INFO [2026-12-20 12:36:42] Baseline subtract : FALSE
-INFO [2026-12-20 12:36:42] Domain scaling : tof
-INFO [2026-12-20 12:36:42] Reference m/z : 100
-INFO [2026-12-20 12:36:42] Batch size : 4096
-TRACE [2026-12-20 12:36:42] Starting centroiding process for: profile_overlap.mzML
-TRACE [2026-12-20 12:36:43] Processing batch 1 / 1</code></pre>
+<pre><code>INFO [2026-12-21 19:46:08] Processing mzML file: /tmp/Rtmp412cnn/guide_overlap_16aa6cbaab6e/profile_overlap.mzML
+INFO [2026-12-21 19:46:08] min datapoints MS1 : 3
+INFO [2026-12-21 19:46:08] min datapoints MS2 : 1
+INFO [2026-12-21 19:46:08] m/z tolerance (Da, MS1) : 0.05
+INFO [2026-12-21 19:46:08] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-21 19:46:08] m/z tolerance (ppm, MS1) : 0
+INFO [2026-12-21 19:46:08] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-21 19:46:08] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-21 19:46:08] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-21 19:46:08] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-21 19:46:08] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-21 19:46:08] m/z weighted : TRUE
+INFO [2026-12-21 19:46:08] Time domain : TRUE
+INFO [2026-12-21 19:46:08] Intensity exponent : 3
+INFO [2026-12-21 19:46:08] Centroid method : weighted
+INFO [2026-12-21 19:46:08] Intensity method : func
+INFO [2026-12-21 19:46:08] Deconvolve : FALSE
+INFO [2026-12-21 19:46:08] Valley ratio : 0.7
+INFO [2026-12-21 19:46:08] Valley hws : 1
+INFO [2026-12-21 19:46:08] Baseline subtract : FALSE
+INFO [2026-12-21 19:46:08] Domain scaling : tof
+INFO [2026-12-21 19:46:08] Reference m/z : 100
+INFO [2026-12-21 19:46:08] Batch size : 4096
+TRACE [2026-12-21 19:46:08] Starting centroiding process for: profile_overlap.mzML
+TRACE [2026-12-21 19:46:08] Processing batch 1 / 1</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Writing file centroid_15137d84b636.mzML...OK</code></pre>
+<pre><code>Writing file centroid_16aa10f4b05c.mzML...OK</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-20 12:36:43] Exporting: weighted_overlap.mzML
-TRACE [2026-12-20 12:36:43] Making a few fixes inside mzML: weighted_overlap.mzML
-TRACE [2026-12-20 12:36:43] Made fixes inside mzML: weighted_overlap.mzML
-TRACE [2026-12-20 12:36:43] Exported: weighted_overlap.mzML
-SUCCESS [2026-12-20 12:36:43] Successfully centroided: weighted_overlap.mzML</code></pre>
+<pre><code>TRACE [2026-12-21 19:46:08] Exporting: weighted_overlap.mzML
+TRACE [2026-12-21 19:46:08] Making a few fixes inside mzML: weighted_overlap.mzML
+TRACE [2026-12-21 19:46:08] Made fixes inside mzML: weighted_overlap.mzML
+TRACE [2026-12-21 19:46:08] Exported: weighted_overlap.mzML
+SUCCESS [2026-12-21 19:46:08] Successfully centroided: weighted_overlap.mzML</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>
@@ -421,41 +423,41 @@ SUCCESS [2026-12-20 12:36:43] Successfully centroided: weighted_overlap.mzML</co
 <span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_hws =</span> <span class="dv">1</span>L</span>
 <span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-20 12:36:43] Processing mzML file: /tmp/RtmpnRMHWG/guide_overlap_15134a5341d7/profile_overlap.mzML
-INFO [2026-12-20 12:36:43] min datapoints MS1 : 3
-INFO [2026-12-20 12:36:43] min datapoints MS2 : 1
-INFO [2026-12-20 12:36:43] m/z tolerance (Da, MS1) : 0.05
-INFO [2026-12-20 12:36:43] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-20 12:36:43] m/z tolerance (ppm, MS1) : 0
-INFO [2026-12-20 12:36:43] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-20 12:36:43] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-20 12:36:43] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-20 12:36:43] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-20 12:36:43] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-20 12:36:43] m/z weighted : TRUE
-INFO [2026-12-20 12:36:43] Time domain : TRUE
-INFO [2026-12-20 12:36:43] Intensity exponent : 3
-INFO [2026-12-20 12:36:43] Centroid method : gaussian
-INFO [2026-12-20 12:36:43] Intensity method : gaussian_apex
-INFO [2026-12-20 12:36:43] Deconvolve : TRUE
-INFO [2026-12-20 12:36:43] Valley ratio : 0.5
-INFO [2026-12-20 12:36:43] Valley hws : 1
-INFO [2026-12-20 12:36:43] Baseline subtract : TRUE
-INFO [2026-12-20 12:36:43] Domain scaling : tof
-INFO [2026-12-20 12:36:43] Reference m/z : 100
-INFO [2026-12-20 12:36:43] Batch size : 4096
-TRACE [2026-12-20 12:36:43] Starting centroiding process for: profile_overlap.mzML
-TRACE [2026-12-20 12:36:43] Processing batch 1 / 1</code></pre>
+<pre><code>INFO [2026-12-21 19:46:08] Processing mzML file: /tmp/Rtmp412cnn/guide_overlap_16aa6cbaab6e/profile_overlap.mzML
+INFO [2026-12-21 19:46:08] min datapoints MS1 : 3
+INFO [2026-12-21 19:46:08] min datapoints MS2 : 1
+INFO [2026-12-21 19:46:08] m/z tolerance (Da, MS1) : 0.05
+INFO [2026-12-21 19:46:08] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-21 19:46:08] m/z tolerance (ppm, MS1) : 0
+INFO [2026-12-21 19:46:08] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-21 19:46:08] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-21 19:46:08] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-21 19:46:08] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-21 19:46:08] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-21 19:46:08] m/z weighted : TRUE
+INFO [2026-12-21 19:46:08] Time domain : TRUE
+INFO [2026-12-21 19:46:08] Intensity exponent : 3
+INFO [2026-12-21 19:46:08] Centroid method : gaussian
+INFO [2026-12-21 19:46:08] Intensity method : gaussian_apex
+INFO [2026-12-21 19:46:08] Deconvolve : TRUE
+INFO [2026-12-21 19:46:08] Valley ratio : 0.5
+INFO [2026-12-21 19:46:08] Valley hws : 1
+INFO [2026-12-21 19:46:08] Baseline subtract : TRUE
+INFO [2026-12-21 19:46:08] Domain scaling : tof
+INFO [2026-12-21 19:46:08] Reference m/z : 100
+INFO [2026-12-21 19:46:08] Batch size : 4096
+TRACE [2026-12-21 19:46:08] Starting centroiding process for: profile_overlap.mzML
+TRACE [2026-12-21 19:46:09] Processing batch 1 / 1</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Writing file centroid_15139913fdd.mzML...OK</code></pre>
+<pre><code>Writing file centroid_16aa7f63f878.mzML...OK</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-20 12:36:43] Exporting: deconv_overlap.mzML
-TRACE [2026-12-20 12:36:43] Making a few fixes inside mzML: deconv_overlap.mzML
-TRACE [2026-12-20 12:36:43] Made fixes inside mzML: deconv_overlap.mzML
-TRACE [2026-12-20 12:36:43] Exported: deconv_overlap.mzML
-SUCCESS [2026-12-20 12:36:43] Successfully centroided: deconv_overlap.mzML</code></pre>
+<pre><code>TRACE [2026-12-21 19:46:09] Exporting: deconv_overlap.mzML
+TRACE [2026-12-21 19:46:09] Making a few fixes inside mzML: deconv_overlap.mzML
+TRACE [2026-12-21 19:46:09] Made fixes inside mzML: deconv_overlap.mzML
+TRACE [2026-12-21 19:46:09] Exported: deconv_overlap.mzML
+SUCCESS [2026-12-21 19:46:09] Successfully centroided: deconv_overlap.mzML</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>
@@ -466,27 +468,28 @@ SUCCESS [2026-12-20 12:36:43] Successfully centroided: deconv_overlap.mzML</code
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>pk_w <span class="ot">&lt;-</span> <span class="fu">read_peaks</span>(<span class="fu">file.path</span>(tmp_dir, <span class="st">"weighted_overlap.mzML"</span>))</span>
 <span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>pk_d <span class="ot">&lt;-</span> <span class="fu">read_peaks</span>(<span class="fu">file.path</span>(tmp_dir, <span class="st">"deconv_overlap.mzML"</span>))</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">c</span>(<span class="st">"weighted"</span>, <span class="st">"weighted"</span>, <span class="st">"gaussian_deconv"</span>, <span class="st">"gaussian_deconv"</span>),</span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">peak =</span> <span class="fu">c</span>(<span class="dv">1</span>L, <span class="dv">2</span>L, <span class="dv">1</span>L, <span class="dv">2</span>L),</span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_ppm_err =</span> <span class="fu">round</span>(</span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(pk_w[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true, pk_d[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true) <span class="sc">/</span> <span class="fu">rep</span>(m_true, <span class="dv">2</span>L) <span class="sc">*</span> <span class="fl">1e6</span>,</span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
-<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>  ),</span>
-<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">int_rel_err_pct =</span> <span class="fu">round</span>(</span>
-<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(pk_w[, <span class="st">"intensity"</span>] <span class="sc">-</span> a_true, pk_d[, <span class="st">"intensity"</span>] <span class="sc">-</span> a_true) <span class="sc">/</span></span>
-<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>      <span class="fu">rep</span>(a_true, <span class="dv">2</span>L) <span class="sc">*</span> <span class="dv">100</span>,</span>
-<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
-<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(comparison, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(pk_w) <span class="sc">==</span> <span class="dv">2</span>L, <span class="fu">nrow</span>(pk_d) <span class="sc">==</span> <span class="dv">2</span>L)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">c</span>(<span class="st">"weighted"</span>, <span class="st">"weighted"</span>, <span class="st">"gaussian_deconv"</span>, <span class="st">"gaussian_deconv"</span>),</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">peak =</span> <span class="fu">c</span>(<span class="dv">1</span>L, <span class="dv">2</span>L, <span class="dv">1</span>L, <span class="dv">2</span>L),</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_ppm_err =</span> <span class="fu">round</span>(</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(pk_w[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true, pk_d[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true) <span class="sc">/</span> <span class="fu">rep</span>(m_true, <span class="dv">2</span>L) <span class="sc">*</span> <span class="fl">1e6</span>,</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">int_rel_err_pct =</span> <span class="fu">round</span>(</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    (<span class="fu">c</span>(pk_w[, <span class="st">"intensity"</span>], pk_d[, <span class="st">"intensity"</span>]) <span class="sc">-</span> <span class="fu">rep</span>(a_true <span class="sc">+</span> baseline, <span class="dv">2</span>L)) <span class="sc">/</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>      <span class="fu">rep</span>(a_true <span class="sc">+</span> baseline, <span class="dv">2</span>L) <span class="sc">*</span> <span class="dv">100</span>,</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(comparison, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>          method peak mz_ppm_err int_rel_err_pct
-        weighted    1       0.65            0.17
-        weighted    2     -34.35          300.70
- gaussian_deconv    1       0.01            1.07
- gaussian_deconv    2      -0.03            4.26</code></pre>
+        weighted    1       0.05           -0.82
+        weighted    2      -0.27           -1.08
+ gaussian_deconv    1       0.01            0.07
+ gaussian_deconv    2      -0.03            0.25</code></pre>
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">unlink</span>(tmp_dir, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>

@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -80,7 +80,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
@@ -483,7 +483,7 @@ integer(1). Half-window size of the local maxima search (<code>MsCoreUtils::loca
 <code id="baseline_subtract">baseline_subtract</code>
 </td>
 <td>
-logical(1). If <code>TRUE</code>, the smaller of the two edge intensities of a group (if positive and below the group maximum) is subtracted before valley splitting and estimation. Default: FALSE.
+logical(1). If <code>TRUE</code>, the smaller of the two edge intensities of a parent group (if positive and below the group maximum) is subtracted once before valley splitting and estimation. For <code>“gaussian_apex”</code> (split or unsplit, deconvolved or not) the subtracted baseline is restored (<code>amp + base_applied</code>); for <code>“gaussian_area”</code> and <code>“trapezoid”</code> net baseline-subtracted areas are reported; for <code>“func”</code> unsplit and non-deconvolved split groups evaluate <code style="white-space: pre;">int_fun_ms<em></em></code><em> on raw intensities, while deconvolved split sub-peaks evaluate <code style="white-space: pre;">int_fun_ms</code></em> on tail-corrected intensities with the parent baseline restored (<code>ints_corr + grp_base</code>). <code style="white-space: pre;">min_datapoints_ms*</code> gating always uses raw intensities (<code style="white-space: pre;">&gt; 0</code>). Default: FALSE.
 </td>
 </tr>
 <tr>
@@ -595,38 +595,38 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-20 12:36:36] Processing mzML file: /tmp/RtmpfFzemT/centroidr_ex_14cd70059e3c/profile.mzML
-INFO [2026-12-20 12:36:36] min datapoints MS1 : 5
-INFO [2026-12-20 12:36:36] min datapoints MS2 : 1
-INFO [2026-12-20 12:36:36] m/z tolerance (Da, MS1) : 0.0025
-INFO [2026-12-20 12:36:36] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-20 12:36:36] m/z tolerance (ppm, MS1) : 5
-INFO [2026-12-20 12:36:36] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-20 12:36:36] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-20 12:36:36] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-20 12:36:36] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-20 12:36:36] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-20 12:36:36] m/z weighted : TRUE
-INFO [2026-12-20 12:36:36] Time domain : TRUE
-INFO [2026-12-20 12:36:36] Intensity exponent : 3
-INFO [2026-12-20 12:36:36] Centroid method : weighted
-INFO [2026-12-20 12:36:36] Intensity method : func
-INFO [2026-12-20 12:36:36] Deconvolve : FALSE
-INFO [2026-12-20 12:36:36] Valley ratio : 0.2
-INFO [2026-12-20 12:36:36] Valley hws : 2
-INFO [2026-12-20 12:36:36] Baseline subtract : FALSE
-INFO [2026-12-20 12:36:36] Domain scaling : tof
-INFO [2026-12-20 12:36:36] Reference m/z : 100
-INFO [2026-12-20 12:36:36] Batch size : 4096
-TRACE [2026-12-20 12:36:36] Starting centroiding process for: profile.mzML
-TRACE [2026-12-20 12:36:36] Processing batch 1 / 1</code></pre>
+<pre><code>INFO [2026-12-21 19:46:02] Processing mzML file: /tmp/RtmpezUcqP/centroidr_ex_16644a266753/profile.mzML
+INFO [2026-12-21 19:46:02] min datapoints MS1 : 5
+INFO [2026-12-21 19:46:02] min datapoints MS2 : 1
+INFO [2026-12-21 19:46:02] m/z tolerance (Da, MS1) : 0.0025
+INFO [2026-12-21 19:46:02] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-21 19:46:02] m/z tolerance (ppm, MS1) : 5
+INFO [2026-12-21 19:46:02] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-21 19:46:02] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-21 19:46:02] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-21 19:46:02] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-21 19:46:02] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-21 19:46:02] m/z weighted : TRUE
+INFO [2026-12-21 19:46:02] Time domain : TRUE
+INFO [2026-12-21 19:46:02] Intensity exponent : 3
+INFO [2026-12-21 19:46:02] Centroid method : weighted
+INFO [2026-12-21 19:46:02] Intensity method : func
+INFO [2026-12-21 19:46:02] Deconvolve : FALSE
+INFO [2026-12-21 19:46:02] Valley ratio : 0.2
+INFO [2026-12-21 19:46:02] Valley hws : 2
+INFO [2026-12-21 19:46:02] Baseline subtract : FALSE
+INFO [2026-12-21 19:46:02] Domain scaling : tof
+INFO [2026-12-21 19:46:02] Reference m/z : 100
+INFO [2026-12-21 19:46:02] Batch size : 4096
+TRACE [2026-12-21 19:46:02] Starting centroiding process for: profile.mzML
+TRACE [2026-12-21 19:46:02] Processing batch 1 / 1</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-20 12:36:36] Exporting: profile_centroided.mzML
-TRACE [2026-12-20 12:36:36] Making a few fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-20 12:36:36] Made fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-20 12:36:36] Exported: profile_centroided.mzML
-SUCCESS [2026-12-20 12:36:36] Successfully centroided: profile_centroided.mzML</code></pre>
+<pre><code>TRACE [2026-12-21 19:46:02] Exporting: profile_centroided.mzML
+TRACE [2026-12-21 19:46:02] Making a few fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-21 19:46:02] Made fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-21 19:46:02] Exported: profile_centroided.mzML
+SUCCESS [2026-12-21 19:46:02] Successfully centroided: profile_centroided.mzML</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>

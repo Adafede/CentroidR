@@ -40,34 +40,16 @@ processed <- run_process_spectra(
 
 expect_equal(length(processed), 3L)
 
-infile <- write_test_mzml(sp, tempfile(pattern = "profile_", fileext = ".mzML"))
-
-expect_equal(
-  CentroidR::centroid_one_file(
-    file = infile,
-    pattern = "profile_",
-    replacement = "centroided_"
-  ),
-  TRUE
-)
-centroidr_reset_logging()
-
-outf <- sub("profile_", "centroided_", infile, fixed = TRUE)
-expect_true(file.exists(outf))
-
-sp_out <- Spectra::Spectra(outf, backend = Spectra::MsBackendMzR())
-expect_equal(length(sp_out), 3L)
-
 xml <- write_mock_xml(tempfile(fileext = ".mzML"))
 .fix_xml(xml)
 fixed <- readLines(xml, warn = FALSE)
 expect_true(any(grepl('value="NaN"', fixed, fixed = TRUE)))
 expect_true(any(grepl(basename(xml), fixed, fixed = TRUE)))
 
-## The fixtures above are created directly in tempdir(), so they are removed
+## The fixture above is created directly in tempdir(), so it is removed
 ## explicitly here rather than by an on.exit(), which tinytest may fire before
 ## the assertions above have run.
-unlink(c(infile, outf, xml, file.path(dirname(outf), "centroiding.log")))
+unlink(xml)
 
 ## centroid_one_file() passes its export through .fix_xml(): the run id is the
 ## output file name and the index still addresses its elements.

@@ -38,7 +38,9 @@ read_log <- function(dir, filename = "centroiding.log") {
 }
 
 setup_logger <- getFromNamespace("setup_logger", "CentroidR")
+restore_logger <- getFromNamespace("restore_logger", "CentroidR")
 .log_info <- getFromNamespace(".log_info", "CentroidR")
+.log_success <- getFromNamespace(".log_success", "CentroidR")
 .log_trace <- getFromNamespace(".log_trace", "CentroidR")
 .centroidr_log <- getFromNamespace(".centroidr_log", "CentroidR")
 
@@ -391,3 +393,23 @@ expect_false(
 expect_true(logged(second_out, "second marker after delete"))
 centroidr_reset_logging()
 unlink(gone_dir, recursive = TRUE)
+
+## setup_logger() / restore_logger(prev) saves and restores a prior appender
+custom_sink <- new.env(parent = emptyenv())
+custom_sink$lines <- character()
+.centroidr_log$appender <- function(lines) {
+  custom_sink$lines <- c(custom_sink$lines, lines)
+}
+.centroidr_log$threshold <- 350L
+save_dir <- tempfile("logsave_")
+dir.create(save_dir)
+prev_state <- setup_logger(dir = save_dir)
+.log_info("inside inner logger")
+restore_logger(prev_state)
+.log_success("back on custom appender")
+.log_info("filtered by restored threshold")
+expect_true(logged(custom_sink$lines, "back on custom appender"))
+expect_false(logged(custom_sink$lines, "filtered by restored threshold"))
+expect_true(logged(read_log(save_dir), "inside inner logger"))
+centroidr_reset_logging()
+unlink(save_dir, recursive = TRUE)

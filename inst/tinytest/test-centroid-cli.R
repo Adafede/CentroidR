@@ -320,3 +320,12 @@ expect_identical(
     USE.NAMES = FALSE
   )
 )
+
+## .resolve_cli_fun() resolves pkg::fun via getExportedValue() and rejects
+## unexported (:::) or malformed specifications and non-function exports.
+expect_identical(cli_env$.resolve_cli_fun("stats::median"), stats::median)
+expect_identical(cli_env$.resolve_cli_fun("base::sum"), base::sum)
+expect_identical(cli_env$.resolve_cli_fun("mean"), base::mean)
+expect_error(cli_env$.resolve_cli_fun("base:::mean"), pattern = "Unexported")
+expect_error(cli_env$.resolve_cli_fun("base::"), pattern = "Invalid function")
+expect_error(cli_env$.resolve_cli_fun("base::pi"), pattern = "not a function")

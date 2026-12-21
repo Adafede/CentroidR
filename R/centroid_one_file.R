@@ -70,8 +70,16 @@
 #'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be
 #'   at least 1. Default: 2L.
 #' @param baseline_subtract logical(1). If `TRUE`, the smaller of the two edge
-#'   intensities of a group (if positive and below the group maximum) is
-#'   subtracted before valley splitting and estimation. Default: FALSE.
+#'   intensities of a parent group (if positive and below the group maximum)
+#'   is subtracted once before valley splitting and estimation. For
+#'   `"gaussian_apex"` (split or unsplit, deconvolved or not) the subtracted
+#'   baseline is restored (`amp + base_applied`); for `"gaussian_area"` and
+#'   `"trapezoid"` net baseline-subtracted areas are reported; for `"func"`
+#'   unsplit and non-deconvolved split groups evaluate `int_fun_ms*` on raw
+#'   intensities, while deconvolved split sub-peaks evaluate `int_fun_ms*` on
+#'   tail-corrected intensities with the parent baseline restored
+#'   (`ints_corr + grp_base`). `min_datapoints_ms*` gating always uses raw
+#'   intensities (`> 0`). Default: FALSE.
 #' @param domain_scaling character(1). Grouping tolerance model. A new group
 #'   starts where adjacent profile points at \eqn{m < m'} satisfy
 #'   \eqn{m' - m \ge \delta(m)}:
@@ -256,43 +264,18 @@ centroid_one_file <- function(
   )
   outd <- dirname(outf)
 
-  if (!file.exists(cfg$file) || dir.exists(cfg$file)) {
-    .log_error(paste0(
-      "Input file does not exist or is a directory: ",
-      cfg$file
-    ))
-    return(FALSE)
+  path_status <- .check_io_paths(cfg$file, outf)
+  if (!path_status$ok || path_status$skip) {
+    return(path_status$ok)
   }
-  if (!nzchar(outf) || dir.exists(outf)) {
-    .log_error(paste0("Output path is empty or a directory: ", outf))
-    return(FALSE)
-  }
-  if (
-    identical(
-      normalizePath(outf, mustWork = FALSE),
-      normalizePath(cfg$file, mustWork = FALSE)
-    )
-  ) {
-    .log_error(paste0(
-      "Output path resolves to input file (pattern did not change path): ",
-      cfg$file
-    ))
-    return(FALSE)
-  }
-  if (file.exists(outf)) {
-    .log_info(paste0("Skipping. Output file already exists: ", outf))
-    return(TRUE)
-  }
-  if (!dir.exists(outd)) {
-    dir.create(path = outd, recursive = TRUE)
-  }
+  .ensure_dir(outd)
   # Start the provenance log before anything is logged, so that the entries
   # below reach the log file and not only the console.
-  setup_logger(dir = outd)
-  ## Hand the logger back when the run is over. The log file is complete by
+  old_log <- setup_logger(dir = outd)
+  ## Restore the prior logger when the run is over. The log file is complete by
   ## then and stays on disk; what must not survive is a process-wide appender
   ## pointing at this run's output directory.
-  on.exit(restore_logger(), add = TRUE)
+  on.exit(restore_logger(old_log), add = TRUE)
   .log_run_config(cfg)
 
   tryCatch(
@@ -327,6 +310,51 @@ centroid_one_file <- function(
       FALSE
     }
   )
+}
+
+#' Create a directory recursively if it does not already exist
+#' @noRd
+.ensure_dir <- function(path) {
+  if (!dir.exists(path)) {
+    dir.create(path = path, recursive = TRUE, showWarnings = FALSE)
+    if (!dir.exists(path)) {
+      stop("Failed to create directory: ", path, call. = FALSE)
+    }
+  }
+  invisible(path)
+}
+
+#' Validate input/output paths before starting centroiding
+#' @noRd
+.check_io_paths <- function(in_file, out_file) {
+  if (!file.exists(in_file) || dir.exists(in_file)) {
+    .log_error(paste0(
+      "Input file does not exist or is a directory: ",
+      in_file
+    ))
+    return(list(ok = FALSE, skip = FALSE))
+  }
+  if (!nzchar(out_file) || dir.exists(out_file)) {
+    .log_error(paste0("Output path is empty or a directory: ", out_file))
+    return(list(ok = FALSE, skip = FALSE))
+  }
+  if (
+    identical(
+      normalizePath(out_file, mustWork = FALSE),
+      normalizePath(in_file, mustWork = FALSE)
+    )
+  ) {
+    .log_error(paste0(
+      "Output path resolves to input file (pattern did not change path): ",
+      in_file
+    ))
+    return(list(ok = FALSE, skip = FALSE))
+  }
+  if (file.exists(out_file)) {
+    .log_info(paste0("Skipping. Output file already exists: ", out_file))
+    return(list(ok = TRUE, skip = TRUE))
+  }
+  list(ok = TRUE, skip = FALSE)
 }
 
 #' @noRd

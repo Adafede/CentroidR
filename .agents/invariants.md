@@ -13,9 +13,13 @@ Do not violate these invariants when modifying `CentroidR`.
   substitute `apex` for `amp`.
 - **Deconvolution routing**: In `.peaks_combine()`, `deconvolve = TRUE` applies
   2-pass Gauss-Seidel tail subtraction only when a grouped peak splits into
-  `length(segments) > 1L` segments. Unsplit singletons must route through
-  `.peak_group_mzs()` and `.peak_group_intensities()`, honoring all
-  `centroid_method` (`"weighted"`, `"gaussian"`, `"func"`) and
+  `length(segments) > 1L` segments. Unsplit singletons route through
+  `.combine_unsplit_groups()` (delegating to `.peak_group_mzs()` and
+  `.peak_group_intensities()`, with a shared flattened group-max fast path when
+  `baseline_subtract = FALSE`, `weighted = TRUE`,
+  `centroid_method = "weighted"`, `intensity_method = "func"`, and base function
+  `base::max`, and pre-fit intensity gating on the single-pass Gaussian path),
+  honoring all `centroid_method` (`"weighted"`, `"gaussian"`, `"func"`) and
   `intensity_method` (`"func"`, `"gaussian_apex"`, `"gaussian_area"`,
   `"trapezoid"`) combinations.
 - **Tail-subtracted trapezoid integral and clamping**: Under `deconvolve = TRUE`
@@ -40,24 +44,33 @@ Do not violate these invariants when modifying `CentroidR`.
   symmetrically (`seq_len(split_at)` and `split_at:length(idx)`), yielding exact
   reflection symmetry and 100% trapezoidal area conservation (full valley value
   at the shared boundary for continuous integration); on un-deconvolved hard
-  splits with `intensity_method = "func"` and `base::sum`, `.peaks_combine()`
-  subtracts half the shared valley intensity from each adjacent kept segment so
-  discrete sums are also conserved. The `min_datapoints` gate (points with
-  `ints > 0`) lives in the gated `intensityFun` built by
-  `.process_spectra_batches()`, evaluated vectorized for `base::max`/`base::sum`
-  in `.eval_intensity_gate()`, and enforced uniformly on all-singleton spectra
-  by `.combine_singletons()`.
+  splits with `intensity_method = "func"` and `base::sum`,
+  `.adjust_shared_valley_sums()` subtracts half the shared valley intensity from
+  each adjacent kept segment so discrete sums are also conserved. When
+  `baseline_subtract = TRUE && did_split && !deconvolve`,
+  `.combine_split_undec_baseline()` subtracts the parent group's outer edge
+  baseline once on `grp_min:grp_max`, runs estimators on local sub-segments with
+  `baseline_subtract = FALSE` (gating with raw `int_raw`), restores `grp_base`
+  for `"gaussian_apex"`, and keeps `"func"` on raw intensities. The
+  `min_datapoints` gate (points with `ints > 0`) lives in the gated
+  `intensityFun` built by `.process_spectra_batches()`, unwrapped via
+  `.unwrap_intensity_fun()`, evaluated vectorized for `base::max`/`base::sum` in
+  `.eval_intensity_gate()`, and enforced uniformly on all-singleton spectra by
+  `.combine_singletons()` (including non-`"func"` intensity methods when
+  `min_dp == 1L || is.null(min_dp)`).
 - **Outer-group baseline and neighbor extension in deconvolution**:
-  `.deconvolve_subpeaks()` subtracts the outer multiplet baseline once on
-  `grp_min:grp_max` (adding `grp_base` back to `fit_k$apex`), extends segment
-  `k` into neighbor `k +/- 1` only when `has_tail[k +/- 1]` is `TRUE`,
-  recomputes invalid-fit fallbacks strictly on the original `segs[[k]]` points,
-  and subtracts Gaussian tails only while a sub-peak has `valid = TRUE`. Invalid
+  `.deconvolve_subpeaks()` slices the local span `grp_min:grp_max` (avoiding a
+  full-spectrum copy), subtracts the outer multiplet baseline once on that span
+  (attaching `grp_base` and adding it back to `fit_k$apex`), extends segment `k`
+  into neighbor `k +/- 1` only when `has_tail[k +/- 1]` is `TRUE`, recomputes
+  invalid-fit fallbacks strictly on the original `segs_local[[k]]` points, and
+  subtracts Gaussian tails only while a sub-peak has `valid = TRUE`. Invalid
   fits report `sigma = 0`, `amp = max(0, ints_adj)`. In
   `.combine_deconvolved_groups()`, `.weighted_centroid()` and
   `.trapezoid_area()` receive `baseline_subtract = FALSE` (no double
   subtraction) and the `"func"` branch calls the unwrapped `centroidr_base_fun`
-  so gating uses raw counts.
+  on `ints_corr + fit_j$grp_base` so heights stay on the raw intensity scale
+  while gating uses raw counts.
 - **Grouping parity and default scaling**: `domain_scaling` defaults to `"tof"`
   (`mz_ref = 100`) in `centroid_one_file()`, `.default_centroid_cfg()`,
   `.group_mz_domain()`, `.peaks_combine()`, and `inst/scripts/centroiding.R`.
@@ -128,16 +141,26 @@ Do not violate these invariants when modifying `CentroidR`.
 - **No startup side effects**: `R/CentroidR-package.R` defines `.onLoad()` only;
   do not re-add `.onAttach()`.
 - **Logger restoration**: `.centroidr_log` lives in an internal `local()`
-  environment with stdout default `.appender_stdout`. `centroid_one_file()`
-  resets the logger on exit (`on.exit()`), *after* the `tryCatch()` error
-  handler logs failures to `centroiding.log`. `.process_spectra_batches()`
-  restores the logger conditionally only when called standalone with
-  `.appender_stdout` active. Tests calling `centroid_one_file()` must call
-  `centroidr_reset_logging()` from `helper-logging.R` in case of assertions
-  inspecting logs or cleaning temp directories.
+  environment with stdout default `.appender_stdout` and helper
+  `.is_default_logger()`. `setup_logger()` returns the prior state invisibly and
+  `restore_logger(state = NULL)` restores it (resetting to stdout at `INFO` when
+  called with no arguments). `centroid_one_file()` restores the logger on exit
+  (`on.exit()`), *after* the `tryCatch()` error handler logs failures to
+  `centroiding.log`. `.process_spectra_batches()` restores the logger
+  conditionally only when called standalone with `.is_default_logger()` `TRUE`.
+  Tests calling `centroid_one_file()` must call `centroidr_reset_logging()` from
+  `helper-logging.R` in case of assertions inspecting logs or cleaning temp
+  directories.
 
 ## CLI (`inst/scripts/centroiding.R`)
 
+- **XML offset validation**: `.shift_index_offsets()` and
+  `.rewrite_index_offsets()` share `.INDEX_OFFSET_TAG`, `.INDEX_OFFSET_RE`,
+  `.INDEX_LIST_OFFSET_TAG`, and `.INDEX_LIST_OFFSET_RE`. Both raise
+  `"Malformed indexedmzML offset element: ..."` on invalid `<offset>` or
+  `<indexListOffset>` syntax/numeric values (and `.rewrite_index_offsets()` also
+  rejects `<offset>` missing `idRef` or `<indexListOffset>` when `<indexList>`
+  is absent).
 - **Testability guard**: Top-level execution is guarded by
   `if (sys.nframe() == 0L)` so `tinytest` can `source()` and unit-test
   `parse_cli_args()` and `run_cli()`.

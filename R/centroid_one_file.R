@@ -158,6 +158,8 @@
 #' The exported file is an indexedmzML whose `<run id>` is the output file name
 #' (characters not allowed in an XML NCName replaced by `_`),
 #' with byte offsets and SHA-1 `<fileChecksum>` recomputed after the rename.
+#' When at least one spectrum was centroided, its `<dataProcessingList>` records
+#' peak picking (`MS:1000035`) as a processing method of the `Spectra` software.
 #'
 #' @references
 #' Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm

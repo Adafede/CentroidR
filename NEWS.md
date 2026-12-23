@@ -2,6 +2,9 @@
 
 ## CentroidR 0.0.0.9005
 
+- The exported `mzML` records peak picking (`MS:1000035`) in its
+  `<dataProcessingList>` when at least one spectrum was centroided. Centroided
+  files carried no trace of the processing that produced them.
 - Documentation: `mz_tol_da_*` should be about 1.5 times the profile point
   spacing at `mz_ref`, not equal to it. With a tolerance equal to the spacing
   and `mz_tol_ppm_* = 0`, nearly every point of a TOF spectrum forms its own

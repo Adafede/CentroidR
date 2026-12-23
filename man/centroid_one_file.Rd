@@ -218,6 +218,8 @@ The output path is \code{sub(pattern, replacement, file)}.
 The exported file is an indexedmzML whose \verb{<run id>} is the output file name
 (characters not allowed in an XML NCName replaced by \verb{_}),
 with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
+When at least one spectrum was centroided, its \verb{<dataProcessingList>} records
+peak picking (\code{MS:1000035}) as a processing method of the \code{Spectra} software.
 }
 \section{EDAM Ontology}{
 

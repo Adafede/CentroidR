@@ -258,3 +258,29 @@ for (k in seq_len(200L)) {
     ))
   )
 }
+
+## 1c. Tail subtraction is iterated to convergence: an equal doublet 2.5 sigma
+## apart is recovered symmetrically, with exact amplitudes and areas.
+mu_c <- c(300, 300.01)
+mz_c <- seq(299.98, 300.03, by = 0.001)
+int_c <- 1000 *
+  (exp(-0.5 * ((mz_c - mu_c[1L]) / 0.004)^2) +
+    exp(-0.5 * ((mz_c - mu_c[2L]) / 0.004)^2))
+res_c <- .peaks_combine(
+  cbind(mz = mz_c, intensity = int_c),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_area",
+  deconvolve = TRUE,
+  valley_ratio = 0.95,
+  domain_scaling = "linear"
+)
+expect_equal(as.numeric(res_c[, "mz"]), mu_c, tolerance = 1e-9)
+expect_equal(
+  as.numeric(res_c[, "intensity"]),
+  rep(1000 * 0.004 * sqrt(2 * pi), 2L),
+  tolerance = 1e-4
+)

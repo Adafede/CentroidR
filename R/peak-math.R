@@ -362,8 +362,10 @@
   ## Only a valid log-quadratic fit defines a Gaussian tail; a sub-peak without
   ## one has no width estimate and subtracts nothing from its neighbors.
   has_tail <- vapply(fits, `[[`, logical(1), "valid")
-  for (iter in 1:2) {
-    pass_need_area <- (iter == 2L) && need_area
+  ## Gauss-Seidel sweeps until no sub-peak moves any more: the closer two
+  ## peaks are, the more sweeps their tails need to separate.
+  for (iter in seq_len(100L)) {
+    prev <- c(mu0, amp0)
     for (k in seq_len(k_n)) {
       idx <- segs_local[[k]]
       left_ext <- if (k > 1L && has_tail[k - 1L]) {
@@ -393,7 +395,7 @@
         exponent = exponent,
         baseline_subtract = FALSE,
         mzFun = mzFun,
-        need_area = pass_need_area
+        need_area = need_area
       )
       extended <- length(eidx) > length(idx)
       orig_pos <- if (extended) match(idx, eidx) else seq_along(idx)
@@ -406,7 +408,7 @@
           amp = fallback_amp,
           apex = fallback_amp,
           sigma = 0,
-          area = if (pass_need_area) {
+          area = if (need_area) {
             .trapezoid_area(orig_mz, orig_corr, baseline_subtract = FALSE)
           } else {
             0
@@ -416,14 +418,15 @@
       }
       fit_k$apex <- fit_k$apex + grp_base
       fit_k$grp_base <- grp_base
-      if (iter == 2L) {
-        fit_k$ints_corr <- i_corr[orig_pos]
-      }
+      fit_k$ints_corr <- i_corr[orig_pos]
       mu0[k] <- fit_k$mz
       amp0[k] <- fit_k$amp
       sigmas[k] <- fit_k$sigma
       has_tail[k] <- fit_k$valid
       fits[[k]] <- fit_k
+    }
+    if (all(abs(c(mu0, amp0) - prev) <= 1e-9 * abs(prev))) {
+      break
     }
   }
   fits

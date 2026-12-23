@@ -1,5 +1,5 @@
 ## Tests for the mathematical algorithms in CentroidR:
-## 1. 1D Morse-Smale topological prominence (watershed basin) peak splitting
+## 1. Valley splitting scored against the maxima up to the next deeper valley
 ##    and local baseline subtraction (.split_peak_group)
 ## 2. Apex-centered weighted log-quadratic (Guo-Caruana) Gaussian centroiding
 ##    and interpolated apex / area estimation (.fit_gaussian_peak)
@@ -62,13 +62,13 @@ combine_1 <- function(
   )
 }
 
-## 1. 1D Morse-Smale topological prominence & baseline subtraction
+## 1. Valley scoring and baseline subtraction
 
 ## Two major peaks (intensity 1000 at indices 3 and 13) separated by a deep
 ## valley (intensity 10 at indices 6 and 10) with a small noise ripple
 ## (intensity 15 at index 8) inside the valley.
 ## Adjacent-maxima logic compares (1000, 15) with valley 10 -> 10/15 = 0.67 > 0.2
-## and fails to split. Morse-Smale basin prominence pairs the valley with the
+## and fails to split. Basin scoring pairs the valley with the
 ## major peaks (10/1000 = 0.01 <= 0.2) and splits cleanly into two peaks.
 ripple_doublet <- c(
   10,
@@ -1455,3 +1455,35 @@ expect_true(ub_gated_res[2L, "intensity"] > 0)
 ## 11m. Non-concave / degenerate .solve_log_quadratic() edge cases
 .solve_log_quadratic <- getFromNamespace(".solve_log_quadratic", "CentroidR")
 expect_null(.solve_log_quadratic(c(100, 100, 100), c(10, 100, 10), 100, 100))
+
+## Equal valleys do not bound each other: the ripple between two major peaks
+## is scored against both of them and the group splits once, not at all three
+## maxima.
+expect_identical(
+  .split_peak_group(1:7, c(0, 100, 4, 10, 4, 100, 0), 0.2, hws = 1L),
+  list(1:3, 3:7)
+)
+
+## Weights are normalized before the exponent, so large intensities do not
+## overflow into the unweighted fallback.
+expect_equal(
+  .weighted_centroid(c(1, 2, 3), c(1, 2, 4) * 1e150, 3, FALSE, base::mean),
+  .weighted_centroid(c(1, 2, 3), c(1, 2, 4), 3, FALSE, base::mean)
+)
+
+## Without a valid fit and without baseline subtraction, the fallback m/z and
+## area use the intensities as given.
+rising <- .fit_gaussian_peak(
+  c(1, 2, 3, 4),
+  c(10, 12, 30, 40),
+  baseline_subtract = FALSE
+)
+expect_false(rising$valid)
+expect_equal(
+  rising$mz,
+  sum(1:4 * c(10, 12, 30, 40)^3) / sum(c(10, 12, 30, 40)^3)
+)
+expect_equal(rising$area, 11 + 21 + 35)
+
+## Two points are enough for an area.
+expect_equal(.trapezoid_area(c(1, 3), c(2, 4)), 6)

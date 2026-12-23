@@ -471,8 +471,15 @@ unlink(atom_dir, recursive = TRUE)
 rid_dir <- tempfile("runid_arg_")
 dir.create(rid_dir)
 rid_tmp <- write_test_mzml(sp_3, file.path(rid_dir, "tmp_export_12345.mzML"))
+rid_before <- readLines(rid_tmp, warn = FALSE)
 .fix_xml(rid_tmp, run_id_name = "final_sample_name.mzML")
 rid_lines <- readLines(rid_tmp, warn = FALSE)
+## Only the run id, the index offsets and the checksum change.
+expect_identical(length(rid_lines), length(rid_before))
+expect_true(all(grepl(
+  "<run id=|<offset |<indexListOffset>|<fileChecksum>",
+  rid_lines[rid_lines != rid_before]
+)))
 expect_true(any(grepl(
   '<run id="final_sample_name.mzML"',
   rid_lines,

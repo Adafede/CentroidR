@@ -142,3 +142,15 @@ iso_pass_sp <- Spectra::Spectra(
 expect_identical(Spectra::centroided(iso_pass_sp), TRUE)
 expect_equal(nrow(Spectra::peaksData(iso_pass_sp)[[1L]]), 3L)
 unlink(c(iso_gated$dir, iso_pass$dir), recursive = TRUE)
+
+## Only points with intensity > 0 count, whatever their scale and whatever the
+## intensity function: the first group has three such points below 1, the
+## second two between zeros.
+counted <- centroid(
+  list(c(100, 100.0005, 100.001, 200, 200.0005, 200.001, 200.0015)),
+  list(c(0.25, 0.75, 0.25, 0, 8, 9, 0)),
+  "counted",
+  min_datapoints_ms1 = 3L,
+  int_fun_ms1 = function(x) max(x)
+)
+expect_equal(unname(counted[[1L]][, "intensity"]), 0.75)

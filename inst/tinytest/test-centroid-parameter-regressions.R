@@ -79,3 +79,14 @@ peaks_time_true <- centroid_profile(
 
 expect_equal(nrow(peaks_time_false), 2L)
 expect_equal(nrow(peaks_time_true), 1L)
+
+## The internal default configuration is the one of centroid_one_file().
+cfg_default <- getFromNamespace(".default_centroid_cfg", "CentroidR")()
+fun_default <- lapply(
+  formals(CentroidR::centroid_one_file)[names(cfg_default)],
+  eval
+)
+fun_default$centroid_method <- fun_default$centroid_method[[1L]]
+fun_default$intensity_method <- fun_default$intensity_method[[1L]]
+fun_default$domain_scaling <- fun_default$domain_scaling[[1L]]
+expect_identical(cfg_default, fun_default)

@@ -319,6 +319,7 @@ mk_gated <- function(base_fn, dp) {
   fn
 }
 expect_equal(.eval_intensity_gate(list(), numeric(0), base::max), numeric(0))
+expect_equal(.eval_intensity_gate(list(1:3), c(1, 2, 3), mk_gated(max, 3L)), 3)
 g_test <- list(1L, 2:3, 4:7)
 i_test <- c(15, 0, 20, 1, 2, 3, 4)
 expect_equal(.eval_intensity_gate(g_test, i_test, base::sum), c(15, 20, 10))
@@ -419,3 +420,118 @@ singleton_w_mixed <- combine(
   mzFun = function(m) m + 1
 )
 expect_equal(as.numeric(singleton_w_mixed[, "mz"]), c(101, 200))
+
+## Multiplying every intensity by a constant multiplies the reported
+## intensities by it and changes nothing else, also for intensities below 1:
+## two overlapping peaks on a baseline, for every estimator.
+scale_mz <- 500 + seq(0, 21) * 0.002
+scale_int <- 1e4 *
+  exp(-0.5 * ((scale_mz - 500.012) / 0.004)^2) +
+  4e3 * exp(-0.5 * ((scale_mz - 500.03) / 0.004)^2) +
+  50
+scale_run <- function(k, ...) {
+  .peaks_combine(
+    pk(scale_mz, k * scale_int),
+    ppm = 0,
+    tolerance = 0.05,
+    intensityFun = mk_gated(base::max, 3L),
+    weighted = TRUE,
+    spectrumMsLevel = 1L,
+    valley_ratio = 0.8,
+    valley_hws = 1L,
+    domain_scaling = "linear",
+    ...
+  )
+}
+for (im in c("func", "gaussian_apex", "gaussian_area", "trapezoid")) {
+  for (dc in c(FALSE, TRUE)) {
+    for (bs in c(FALSE, TRUE)) {
+      for (cm in c("weighted", "gaussian")) {
+        cfg <- list(
+          centroid_method = cm,
+          intensity_method = im,
+          deconvolve = dc,
+          baseline_subtract = bs
+        )
+        big <- do.call(scale_run, c(1, cfg))
+        small <- do.call(scale_run, c(1e-6, cfg))
+        info <- paste(im, dc, bs, cm)
+        expect_equal(nrow(big), 2L, info = info)
+        expect_equal(small[, "mz"], big[, "mz"], info = info)
+        expect_equal(
+          small[, "intensity"] * 1e6,
+          big[, "intensity"],
+          info = info
+        )
+      }
+    }
+  }
+}
+
+## With tail and baseline subtraction, heights are back on the raw scale: the
+## peaks sit on grid points, so fitted apex and corrected maximum are the
+## simulated amplitude plus the baseline.
+for (im in c("gaussian_apex", "func")) {
+  restored <- scale_run(
+    1,
+    centroid_method = "gaussian",
+    intensity_method = im,
+    deconvolve = TRUE,
+    baseline_subtract = TRUE
+  )
+  expect_equal(
+    unname(restored[, "intensity"]),
+    c(1e4, 4e3) + 50,
+    tolerance = 0.01,
+    info = im
+  )
+}
+
+## Without deconvolution the sub-peaks of a split group share its baseline and
+## its valley point, so their trapezoid areas add up to the group's net area.
+split_areas <- scale_run(
+  1,
+  intensity_method = "trapezoid",
+  baseline_subtract = TRUE
+)
+expect_equal(nrow(split_areas), 2L)
+expect_equal(
+  sum(split_areas[, "intensity"]),
+  sum(
+    0.5 *
+      (head(scale_int, -1L) +
+        tail(scale_int, -1L) -
+        2 * min(scale_int[c(1, 22)])) *
+      diff(scale_mz)
+  )
+)
+
+## min_datapoints is inclusive: a group of exactly that many points is kept.
+## A group below it gets intensity 0, which the intensity filter removes.
+three_pts <- pk(c(100, 100.001, 100.002), c(0.2, 0.5, 0.2))
+dp_run <- function(x, dp, ...) {
+  .peaks_combine(
+    x,
+    ppm = 0,
+    tolerance = 0.005,
+    intensityFun = mk_gated(base::max, dp),
+    spectrumMsLevel = 1L,
+    domain_scaling = "linear",
+    ...
+  )
+}
+expect_equal(unname(dp_run(three_pts, 3L)[, "intensity"]), 0.5)
+expect_equal(unname(dp_run(three_pts, 4L)[, "intensity"]), 0)
+
+## It also applies when every point is its own group.
+apart <- pk(c(100, 200, 300), c(0.2, 0.5, 0.2))
+expect_equal(unname(dp_run(apart, 1L)[, "intensity"]), c(0.2, 0.5, 0.2))
+expect_equal(unname(dp_run(apart, 2L)[, "intensity"]), c(0, 0, 0))
+
+## The shortest group that can hold two peaks is split.
+expect_equal(
+  unname(dp_run(pk(c(100, 100.001, 100.002), c(5, 0, 6)), 1L, valley_hws = 1L)[,
+    "intensity"
+  ]),
+  c(5, 6)
+)

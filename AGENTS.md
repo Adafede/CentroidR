@@ -40,8 +40,8 @@ Run checks cheapest-first:
   parameter formatting.
 - `R/logging.R`: internal console/file logger (`setup_logger()`,
   `restore_logger()`, `.log_*()`).
-- `R/peak-math.R`: peak grouping (`.group_mz_domain()`), 1D Morse-Smale valley
-  splitting (`.split_peak_group()`), weighted/Gaussian/trapezoid estimators, and
+- `R/peak-math.R`: peak grouping (`.group_mz_domain()`), valley splitting
+  (`.split_peak_group()`), weighted/Gaussian/trapezoid estimators, and
   Gauss-Seidel deconvolution (`.deconvolve_subpeaks()`).
 - `R/peaks-combine.R`: vectorized intensity gating (`.eval_intensity_gate()`),
   singleton fast-path/gating (`.combine_singletons()`), spectrum-level peak

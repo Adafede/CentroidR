@@ -241,3 +241,32 @@ med_peaks <- Spectra::peaksData(
 expect_equal(nrow(med_peaks), 1L)
 expect_equal(as.numeric(med_peaks[1L, "intensity"]), 20)
 unlink(med_outd, recursive = TRUE)
+
+## The exported file records peak picking (MS:1000035) as a processing step,
+## for a single batch and for concatenated batches, but not when every
+## spectrum was already centroided and passed through.
+prov_sp <- function(centroided) {
+  make_test_spectra(
+    c(1L, 1L, 1L),
+    rep(list(c(100, 100.001, 100.002)), 3L),
+    rep(list(c(10, 50, 10)), 3L),
+    centroided = rep(centroided, 3L)
+  )
+}
+records_picking <- function(centroided, batch_size) {
+  run <- centroid_temp_spectra(
+    prov_sp(centroided),
+    min_datapoints_ms1 = 1L,
+    batch_size = batch_size,
+    tag = "prov_"
+  )
+  on.exit(unlink(run$dir, recursive = TRUE))
+  any(grepl(
+    'accession="MS:1000035" name="peak picking"',
+    readLines(run$outfile),
+    fixed = TRUE
+  ))
+}
+expect_true(records_picking(FALSE, batch_size = 4096L))
+expect_true(records_picking(FALSE, batch_size = 2L))
+expect_false(records_picking(TRUE, batch_size = 4096L))

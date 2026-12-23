@@ -125,6 +125,11 @@ Do not violate these invariants when modifying `CentroidR`.
   coercion never yields `NA_integer_`; `.fit_gaussian_peak()` rejects any fit
   whose `amp`, `apex`, `sigma`, or `area` is non-finite (falling back to
   weighted/observed values).
+- **Peak picking provenance**: every export goes through `.export_mzml()`,
+  which appends a processing step naming "centroid" when
+  `any(.profile_levels(spectra) %in% 1:2)`, so Spectra writes `MS:1000035`
+  (peak picking) into `<dataProcessingList>`; a file whose spectra were all
+  passed through must not claim it.
 - **Batch temp isolation & single-batch fast path**:
   `.process_spectra_batches()` slices scans using `cfg$batch_size` (default
   `4096L`), writes per-batch temp files inside `tempfile("tmp_", tmpdir = outd)`

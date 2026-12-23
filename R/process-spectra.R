@@ -1,3 +1,37 @@
+#' MS level of each spectrum, `NA` for spectra already flagged centroided
+#'
+#' Centroided spectra hold peaks, not profile points: grouping them would merge
+#' peaks closer than the tolerance, so they are passed through like MS3+.
+#' @noRd
+.profile_levels <- function(spectra) {
+  ms_levels <- Spectra::msLevel(spectra)
+  ms_levels[Spectra::centroided(spectra) %in% TRUE] <- NA_integer_
+  ms_levels
+}
+
+#' Export spectra to mzML, recording peak picking when `picked`
+#'
+#' Spectra writes a processing step that names "centroid" as the mzML
+#' `processingMethod` MS:1000035 (peak picking).
+#' @noRd
+.export_mzml <- function(sp, file, picked, serial_param) {
+  if (picked) {
+    sp@processing <- c(
+      sp@processing,
+      paste(
+        "Centroid profile spectra: CentroidR",
+        getNamespaceVersion("CentroidR")
+      )
+    )
+  }
+  Spectra::export(
+    sp,
+    file = file,
+    backend = Spectra::MsBackendMzR(),
+    BPPARAM = serial_param
+  )
+}
+
 #' @noRd
 .process_spectra <- function(
   spectra,
@@ -7,10 +41,7 @@
 ) {
   ## Record input indices per level so every spectrum, including untouched
   ## ones (e.g. MS3), keeps its original position.
-  ## Spectra already flagged centroided hold peaks, not profile points:
-  ## grouping them would merge peaks closer than the tolerance.
-  ms_levels <- Spectra::msLevel(spectra)
-  ms_levels[Spectra::centroided(spectra) %in% TRUE] <- NA_integer_
+  ms_levels <- .profile_levels(spectra)
   level_specs <- list(
     list(
       idx = which(!is.na(ms_levels) & ms_levels == 1L),
@@ -85,6 +116,7 @@
   tmp_batch_dir,
   custom_int_fun_ms1,
   custom_int_fun_ms2,
+  picked,
   serial_param
 ) {
   batch_starts <- seq(1L, length(spectra), by = cfg$batch_size)
@@ -112,12 +144,7 @@
         fileext = ".mzML",
         tmpdir = tmp_batch_dir
       )
-      Spectra::export(
-        result,
-        file = temp_file,
-        backend = Spectra::MsBackendMzR(),
-        BPPARAM = serial_param
-      )
+      .export_mzml(result, temp_file, picked, serial_param)
       temp_file
     },
     character(1)
@@ -130,6 +157,7 @@
   temp_files,
   outf,
   tmp_batch_dir,
+  picked,
   serial_param
 ) {
   ## Export/rename within `outd` keeps publish atomic; 1-batch runs move the
@@ -147,12 +175,7 @@
       fileext = ".mzML"
     )
     .log_trace(paste0("Exporting: ", basename(outf)))
-    Spectra::export(
-      sp_cen,
-      file = tmp_outf,
-      backend = Spectra::MsBackendMzR(),
-      BPPARAM = serial_param
-    )
+    .export_mzml(sp_cen, tmp_outf, picked, serial_param)
     rm(sp_cen)
   } else {
     .log_trace(paste0("Exporting: ", basename(outf)))
@@ -208,18 +231,21 @@
   .ensure_dir(tmp_batch_dir)
   on.exit(unlink(tmp_batch_dir, recursive = TRUE), add = TRUE)
   serial_param <- BiocParallel::SerialParam()
+  picked <- any(.profile_levels(spectra) %in% 1:2)
   temp_files <- .run_batch_exports(
     spectra = spectra,
     cfg = cfg,
     tmp_batch_dir = tmp_batch_dir,
     custom_int_fun_ms1 = custom_int_fun_ms1,
     custom_int_fun_ms2 = custom_int_fun_ms2,
+    picked = picked,
     serial_param = serial_param
   )
   .finalize_mzml_export(
     temp_files = temp_files,
     outf = outf,
     tmp_batch_dir = tmp_batch_dir,
+    picked = picked,
     serial_param = serial_param
   )
 }

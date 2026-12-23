@@ -24,8 +24,10 @@ Do not violate these invariants when modifying `CentroidR`.
   `intensity_method` (`"func"`, `"gaussian_apex"`, `"gaussian_area"`,
   `"trapezoid"`) combinations.
 - **Tail-subtracted trapezoid integral and clamping**: Under `deconvolve = TRUE`
-  and `intensity_method = "trapezoid"`, integrate the tail-subtracted
-  intensities `ints_corr`, clamped below at `0` (not `1e-6`).
+  and `intensity_method = "trapezoid"`, `.deconvolve_subpeaks()` integrates
+  sub-peak `k` as the multiplet minus the converged tails of the other valid
+  sub-peaks, clamped below at `0`, over `segs_local[has_tail | k]` (own segment
+  plus every segment whose tail was subtracted), returned as `fit$trapezoid`.
 - **Non-negative intensity weights**: `centroid_one_file()` requires
   `is.numeric(intensity_exponent)`, length 1, `!is.na()`, and `>= 0`.
   `.intensity_weights()` and `.peak_group_mzs()` normalize positive intensities

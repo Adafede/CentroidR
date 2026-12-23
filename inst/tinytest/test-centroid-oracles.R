@@ -284,3 +284,22 @@ expect_equal(
   rep(1000 * 0.004 * sqrt(2 * pi), 2L),
   tolerance = 1e-4
 )
+
+## 1d. Deconvolved trapezoid areas integrate each sub-peak's tail-subtracted
+## profile over the whole multiplet, not only its own segment.
+res_c_trap <- .peaks_combine(
+  cbind(mz = mz_c, intensity = int_c),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = TRUE,
+  valley_ratio = 0.95,
+  domain_scaling = "linear"
+)
+expect_equal(
+  as.numeric(res_c_trap[, "intensity"]),
+  rep(1000 * 0.004 * sqrt(2 * pi), 2L),
+  tolerance = 1e-3
+)

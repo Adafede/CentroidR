@@ -329,7 +329,8 @@
   exponent = 3,
   baseline_subtract = FALSE,
   mzFun = base::mean,
-  need_area = TRUE
+  need_area = TRUE,
+  need_trapezoid = FALSE
 ) {
   k_n <- length(segs)
   if (k_n < 2L) {
@@ -440,6 +441,31 @@
     }
     if (all(abs(c(mu0, amp0) - prev) <= 1e-9 * abs(prev))) {
       break
+    }
+  }
+  if (need_trapezoid) {
+    ## A sub-peak's profile is what remains of the multiplet once the other
+    ## tails are gone. It is integrated over its own segment and over those of
+    ## the sub-peaks whose tail could be subtracted; a segment without a valid
+    ## fit still holds its own signal and is left out.
+    tails <- vapply(
+      seq_len(k_n),
+      function(j) {
+        if (has_tail[j]) {
+          amp0[j] * exp(-0.5 * ((mz_grp - mu0[j]) / sigmas[j])^2)
+        } else {
+          numeric(n_grp)
+        }
+      },
+      numeric(n_grp)
+    )
+    for (k in seq_len(k_n)) {
+      resid <- .clamp_nonneg(int_grp - rowSums(tails[, -k, drop = FALSE]))
+      fits[[k]]$trapezoid <- sum(vapply(
+        segs_local[has_tail | seq_len(k_n) == k],
+        function(i) .trapezoid_area(mz_grp[i], resid[i]),
+        numeric(1)
+      ))
     }
   }
   fits

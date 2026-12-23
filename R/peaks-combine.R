@@ -254,7 +254,8 @@
       exponent = intensity_exponent,
       baseline_subtract = baseline_subtract,
       mzFun = mzFun,
-      need_area = identical(intensity_method, "gaussian_area")
+      need_area = identical(intensity_method, "gaussian_area"),
+      need_trapezoid = identical(intensity_method, "trapezoid")
     ),
     recursive = FALSE
   )
@@ -295,11 +296,7 @@
       } else if (identical(intensity_method, "gaussian_apex")) {
         fit_j$apex
       } else if (identical(intensity_method, "trapezoid")) {
-        .trapezoid_area(
-          mz_raw[peak_groups[[j]]],
-          ints_j,
-          baseline_subtract = FALSE
-        )
+        fit_j$trapezoid
       } else {
         base_int_fun(ints_j + fit_j$grp_base)
       }

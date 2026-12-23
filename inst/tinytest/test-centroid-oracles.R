@@ -332,7 +332,7 @@ for (area_method in c("trapezoid", "gaussian_area")) {
 }
 
 ## 1e. A sub-peak without a valid fit has no tail to subtract, so its segment
-## is left out of its neighbour's deconvolved trapezoid area.
+## is left out of its neighbor's deconvolved trapezoid area.
 mz_e <- 400 + 0:14 * 0.001
 int_e <- c(1000 * exp(-0.5 * ((mz_e[1:11] - 400.005) / 0.0015)^2), 0, 0, 300, 0)
 res_e <- .peaks_combine(
@@ -353,7 +353,7 @@ expect_equal(
 )
 
 ## 1f. "gaussian_area" always subtracts the tails of split groups: a Gaussian
-## fitted to a segment that still holds its neighbour's tail overestimates.
+## fitted to a segment that still holds its neighbor's tail overestimates.
 area_run <- centroid_temp_spectra(
   make_test_spectra(1L, list(mz_c), list(int_c)),
   min_datapoints_ms1 = 1L,

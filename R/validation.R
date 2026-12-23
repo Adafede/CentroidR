@@ -168,7 +168,7 @@
     mz_ref = mz_ref,
     batch_size = batch_size
   )
-  ## A Gaussian fitted to a split segment still holds its neighbours' tails,
+  ## A Gaussian fitted to a split segment still holds its neighbors' tails,
   ## which inflates its area, so areas of split groups are always deconvolved.
   cfg$deconvolve <- cfg$deconvolve || cfg$intensity_method == "gaussian_area"
   cfg$file <- file

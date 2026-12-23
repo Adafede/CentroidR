@@ -561,6 +561,11 @@
   centroid_method,
   intensity_method
 ) {
+  ## A single point spans no m/z width, so it has no area.
+  if (intensity_method %in% c("gaussian_area", "trapezoid")) {
+    x[, "intensity"] <- 0
+    return(x)
+  }
   std_mz_fun <- identical(mzFun, base::mean) ||
     identical(mzFun, stats::median) ||
     identical(mzFun, base::max) ||

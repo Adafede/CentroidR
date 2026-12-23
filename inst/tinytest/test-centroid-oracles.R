@@ -303,3 +303,51 @@ expect_equal(
   rep(1000 * 0.004 * sqrt(2 * pi), 2L),
   tolerance = 1e-3
 )
+
+## 2b. A single point spans no m/z width: its area is zero in both area modes,
+## never its height, whether it stands alone or next to a multi-point peak.
+expect_identical(.trapezoid_area(100, 50), 0)
+for (area_method in c("trapezoid", "gaussian_area")) {
+  expect_true(all(
+    .peaks_combine(
+      cbind(mz = c(100, 200, 300), intensity = c(50, 80, 20)),
+      tolerance = 0.01,
+      ppm = 0,
+      intensityFun = base::max,
+      spectrumMsLevel = 1L,
+      intensity_method = area_method
+    )[, "intensity"] ==
+      0
+  ))
+  one_and_group <- .peaks_combine(
+    cbind(mz = c(100, 200, 200.001, 200.002), intensity = c(5000, 10, 40, 10)),
+    tolerance = 0.01,
+    ppm = 0,
+    intensityFun = base::max,
+    spectrumMsLevel = 1L,
+    intensity_method = area_method
+  )
+  expect_identical(as.numeric(one_and_group[1L, "intensity"]), 0)
+  expect_true(one_and_group[2L, "intensity"] > 0)
+}
+
+## 1e. A sub-peak without a valid fit has no tail to subtract, so its segment
+## is left out of its neighbour's deconvolved trapezoid area.
+mz_e <- 400 + 0:14 * 0.001
+int_e <- c(1000 * exp(-0.5 * ((mz_e[1:11] - 400.005) / 0.0015)^2), 0, 0, 300, 0)
+res_e <- .peaks_combine(
+  cbind(mz = mz_e, intensity = int_e),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = TRUE,
+  valley_hws = 1L,
+  domain_scaling = "linear"
+)
+expect_equal(
+  as.numeric(res_e[, "intensity"]),
+  c(.trapezoid_area(mz_e[1:12], int_e[1:12]), 0.3),
+  tolerance = 1e-5
+)

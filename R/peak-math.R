@@ -302,11 +302,8 @@
     ints <- ints[ok]
   }
   n <- length(mz)
-  if (n == 0L) {
+  if (n < 2L) {
     return(0)
-  }
-  if (n == 1L) {
-    return(max(0, ints[1L]))
   }
   ints_adj <- .subtract_baseline(ints, baseline_subtract)$ints
   if (is.unsorted(mz)) {
@@ -317,8 +314,7 @@
     m_s <- mz
     i_s <- .clamp_nonneg(ints_adj)
   }
-  area <- sum(0.5 * (i_s[-n] + i_s[-1L]) * diff(m_s))
-  if (area <= 0 && any(i_s > 0)) max(i_s) else area
+  sum(0.5 * (i_s[-n] + i_s[-1L]) * diff(m_s))
 }
 
 #' @noRd

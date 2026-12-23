@@ -85,11 +85,10 @@ Do not violate these invariants when modifying `CentroidR`.
 - **Valid `min_datapoints_*`, `valley_hws`, and `batch_size`**: All must be
   integerish scalars `>= 1L` (fractions such as `1.5` must raise an error, never
   truncate silently).
-- **Diagnostic warning on area-mode singletons**: When `intensity_method` is
-  `"gaussian_area"` or `"trapezoid"` and `min_datapoints_ms1 == 1L` or
-  `min_datapoints_ms2 == 1L`, `centroid_one_file()` emits a `.log_warn()`
-  diagnostic noting that isolated singletons report heights rather than
-  integrated areas.
+- **Single points have no area**: `.trapezoid_area()` returns `0` for fewer
+  than two points and for coincident m/z, `"gaussian_area"` falls back to it
+  without a valid fit, and `.combine_singletons()` zeroes all-singleton spectra
+  in both area modes. Never substitute a height for an area.
 
 ## Spectra, I/O, and XML (`R/centroid_one_file.R`, `R/process-spectra.R`, `R/xml-mzml.R`)
 

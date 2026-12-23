@@ -53,10 +53,8 @@
 #'   maximum without a valid fit), `"gaussian_area"` (\eqn{A \sigma
 #'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
 #'   or `"trapezoid"` (trapezoidal integral over m/z, intensity times m/z).
-#'   Groups of a single point, and spectra in which no two points are grouped,
-#'   report heights for every method; when `min_datapoints_ms1 == 1L` or
-#'   `min_datapoints_ms2 == 1L` with an area mode, `centroid_one_file()` logs a
-#'   `WARN` diagnostic noting that singletons report height rather than area.
+#'   A group of a single point spans no m/z width: its area is zero and it is
+#'   dropped by `"gaussian_area"` and `"trapezoid"`.
 #' @param deconvolve logical(1). If `TRUE`, sub-peaks of a split group are
 #'   refitted after subtracting the Gaussian tails
 #'   \eqn{A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)} of the other sub-peaks
@@ -367,24 +365,6 @@ centroid_one_file <- function(
   params <- .format_run_params(cfg)
   for (param_name in names(params)) {
     .log_info(paste0(param_name, " : ", params[[param_name]]))
-  }
-  if (
-    cfg$intensity_method %in%
-      c("gaussian_area", "trapezoid") &&
-      (cfg$min_datapoints_ms1 == 1L || cfg$min_datapoints_ms2 == 1L)
-  ) {
-    levels_1 <- c(
-      if (cfg$min_datapoints_ms1 == 1L) "MS1",
-      if (cfg$min_datapoints_ms2 == 1L) "MS2"
-    )
-    .log_warn(paste0(
-      "intensity_method = \"",
-      cfg$intensity_method,
-      "\" with min_datapoints == 1L (",
-      paste(levels_1, collapse = ", "),
-      "): isolated single-point peaks have zero m/z width and report ",
-      "intensity heights rather than integrated areas."
-    ))
   }
   invisible(NULL)
 }

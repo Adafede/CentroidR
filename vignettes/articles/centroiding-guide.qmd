@@ -147,10 +147,9 @@ print(comparison, row.names = FALSE)
 unlink(tmp_dir, recursive = TRUE)
 ```
 
-When using `intensity_method = "gaussian_area"` or `"trapezoid"`, set
-`min_datapoints_ms1` and `min_datapoints_ms2` to at least `2L` (or `3L`).
-Single-point peaks have zero m/z width and fall back to reporting height rather
-than integrated area (logged as a `WARN` entry when `min_datapoints_ms* == 1L`).
+With `intensity_method = "gaussian_area"` or `"trapezoid"`, single-point peaks
+span no m/z width, have zero area, and are dropped whatever
+`min_datapoints_ms*` is.
 
 ## Large files and directory runs (`batch_size` and `--workers`)
 

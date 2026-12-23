@@ -431,7 +431,7 @@ expect_false(fit_1pt$valid)
 expect_equal(fit_1pt$mz, 100.5)
 expect_equal(fit_1pt$apex, 42)
 expect_equal(fit_1pt$sigma, 0)
-expect_equal(fit_1pt$area, 42)
+expect_equal(fit_1pt$area, 0)
 
 ## Sharp peak where flanks are < 5% of apex (1 / 1000 = 0.001 < 0.05),
 ## forcing the length(core) < 3L neighborhood expansion (left_i:right_i)
@@ -475,8 +475,7 @@ expect_false(fit_mono$valid)
 
 ## 8c. .trapezoid_area edge cases & mutation tests
 expect_equal(.trapezoid_area(numeric(0), numeric(0)), 0)
-expect_equal(.trapezoid_area(100, 35), 35)
-expect_equal(.trapezoid_area(100, -10), 0)
+expect_equal(.trapezoid_area(100, 35), 0)
 
 ## Unsorted m/z input produces identical area to sorted input
 expect_equal(
@@ -484,9 +483,8 @@ expect_equal(
   expected_area
 )
 
-## Degenerate identical m/z values (area == 0 with positive intensity falls back to max)
-expect_equal(.trapezoid_area(c(100, 100, 100), c(10, 40, 20)), 40)
-expect_equal(.trapezoid_area(c(100, 100, 100), c(0, 0, 0)), 0)
+## Identical m/z values span no width
+expect_equal(.trapezoid_area(c(100, 100, 100), c(10, 40, 20)), 0)
 
 ## 8d. .deconvolve_subpeaks edge cases
 ## Single segment (k_n < 2L) returns initial fit directly
@@ -1403,15 +1401,15 @@ hot_neg <- .peaks_combine(
 )
 expect_equal(as.numeric(hot_neg[, "intensity"]), c(0, 0, 50))
 
-sg_trap_pos <- .peaks_combine(
+sg_apex_pos <- .peaks_combine(
   cbind(mz = c(100, 200), intensity = c(10, 20)),
   tolerance = 0.001,
   ppm = 0,
   intensityFun = base::max,
   spectrumMsLevel = 1L,
-  intensity_method = "trapezoid"
+  intensity_method = "gaussian_apex"
 )
-expect_equal(as.numeric(sg_trap_pos[, "intensity"]), c(10, 20))
+expect_equal(as.numeric(sg_apex_pos[, "intensity"]), c(10, 20))
 
 meta_df_pc <- data.frame(
   mz = c(100, 100.001, 200, 200.001),

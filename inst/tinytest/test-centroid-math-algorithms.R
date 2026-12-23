@@ -809,7 +809,8 @@ res_dec_gapex <- combine_1(
 expect_equal(nrow(res_dec_gapex), 3L)
 expect_true(abs(as.numeric(res_dec_gapex[2, "intensity"]) - a2) / a2 < 0.005)
 
-## Split doublet trapezoid area with deconvolve = TRUE uses tail-corrected intensities
+## Split doublet trapezoid area with deconvolve = TRUE moves the tails between
+## the sub-peaks and keeps the area of the multiplet
 trap_raw <- combine_1(
   mz_dbl,
   int_dbl,
@@ -822,7 +823,8 @@ trap_dec <- combine_1(
   intensity_method = "trapezoid",
   deconvolve = TRUE
 )
-expect_true(all(trap_dec[, "intensity"] < trap_raw[, "intensity"]))
+expect_true(trap_dec[2L, "intensity"] > trap_raw[2L, "intensity"])
+expect_equal(sum(trap_dec[, "intensity"]), sum(trap_raw[, "intensity"]))
 
 ## Low-intensity scale invariance (no 1e-6 clamp distortion)
 pk_scale1 <- combine_1(

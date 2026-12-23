@@ -2,6 +2,10 @@
 
 ## CentroidR 0.0.0.9005
 
+- `deconvolve = TRUE` with `intensity_method = "trapezoid"` integrates each
+  sub-peak over the whole split group after subtracting the other tails. It
+  integrated the sub-peak's own segment only, which cut off its own tails (-11%
+  for an equal doublet 3 sigma apart).
 - Spectra already flagged `centroided = TRUE` in the input are passed through
   unmodified. They were grouped like profile points, which merged centroids
   closer than the tolerance into one peak.

@@ -48,7 +48,7 @@ Run checks cheapest-first:
   grouping, metadata aggregation, and `.peaks_combine()`.
 - `R/xml-mzml.R`: `.run_id()`, `.shift_index_offsets()`,
   `.recompute_index_offsets()`, and streaming `.fix_xml()`.
-- `R/process-spectra.R`: `.keep_empty()`, `.process_spectra()`, and
+- `R/process-spectra.R`: `.process_spectra()` and
   `.process_spectra_batches()`.
 - `inst/scripts/centroiding.R`: zero-dependency CLI (`run_cli()`,
   `parse_cli_args()`, `centroid_one_file_cli()`, `run_directory_cli()` with

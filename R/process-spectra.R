@@ -1,53 +1,3 @@
-#' Restore spectra emptied by centroiding and set the centroided flag
-#'
-#' Spectra without any peak after centroiding get their input points with
-#' intensity > 0 back and keep their input `centroided` flag (they are still
-#' profile data); all other spectra are flagged `centroided = TRUE`.
-#'
-#' @param original Spectra. Input spectra.
-#' @param processed Spectra. Centroided spectra.
-#' @param order_map integer. Index in `original` of each `processed` spectrum.
-#' @return Spectra. `processed` with restored peaks and flags.
-#' @noRd
-.keep_empty <- function(original, processed, order_map = seq_along(processed)) {
-  processed_peaks <- Spectra::peaksData(processed)
-  if (length(order_map) != length(processed_peaks)) {
-    stop(
-      "order_map must have one entry per processed spectrum, got ",
-      length(order_map),
-      " and ",
-      length(processed_peaks),
-      "."
-    )
-  }
-  is_empty <- lengths(processed_peaks) == 0L
-  centroided <- rep(TRUE, length(processed_peaks))
-  if (any(is_empty)) {
-    .log_trace(
-      paste0("Restoring ", sum(is_empty), " empty spectra to original")
-    )
-    empty_indices <- which(is_empty)
-    orig_subset <- original[order_map[empty_indices]]
-    processed@backend@peaksData[empty_indices] <- lapply(
-      Spectra::peaksData(orig_subset),
-      function(pk) {
-        pk[
-          which(
-            is.finite(pk[, "mz"]) &
-              is.finite(pk[, "intensity"]) &
-              pk[, "intensity"] > 0
-          ),
-          ,
-          drop = FALSE
-        ]
-      }
-    )
-    centroided[empty_indices] <- Spectra::centroided(orig_subset)
-  }
-  Spectra::centroided(processed) <- centroided
-  processed
-}
-
 #' @noRd
 .process_spectra <- function(
   spectra,
@@ -55,8 +5,8 @@
   custom_int_fun_ms1 = base::max,
   custom_int_fun_ms2 = base::max
 ) {
-  ## Record input indices per level so empty MS1/MS2 restoration maps back to
-  ## the right scan and untouched spectra (e.g. MS3) keep original order.
+  ## Record input indices per level so every spectrum, including untouched
+  ## ones (e.g. MS3), keeps its original position.
   ## Spectra already flagged centroided hold peaks, not profile points:
   ## grouping them would merge peaks closer than the tolerance.
   ms_levels <- Spectra::msLevel(spectra)
@@ -110,12 +60,13 @@
       Spectra::filterIntensity(intensity = c(.Machine$double.eps, Inf)) |>
       Spectra::applyProcessing(BPPARAM = serial_param)
   })
-  centroided <- if (length(processed_levels) == 1L) {
+  res <- if (length(processed_levels) == 1L) {
     processed_levels[[1L]]
   } else {
     do.call(Spectra::concatenateSpectra, processed_levels)
   }
-  res <- .keep_empty(spectra, centroided, order_map)
+  ## Also when no peak is left: such a spectrum is an empty centroid spectrum.
+  Spectra::centroided(res) <- TRUE
   full_order <- c(order_map, other_idx)
   if (length(other_idx) > 0L) {
     res <- Spectra::concatenateSpectra(res, spectra[other_idx])

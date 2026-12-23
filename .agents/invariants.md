@@ -110,10 +110,11 @@ Do not violate these invariants when modifying `CentroidR`.
 - **MS3+ and non-MS1/MS2 scan preservation**: `.process_spectra()` centroids MS1
   (`msLevel == 1L`) and MS2 (`msLevel == 2L`) separately with their own
   tolerances while preserving spectra of any other `msLevel` (MS3+ or `NA`)
-  and spectra with `centroided == TRUE` unmodified, retaining every scan's original chronological order (`order_map` /
-  `full_order` in `.process_spectra()`) and original `centroided` value. Only
-  centroided MS1/MS2 scans receive `centroided = TRUE` in
-  `.process_spectra_batches()`.
+  and spectra with `centroided == TRUE` unmodified, retaining every scan's
+  original chronological order (`order_map` / `full_order` in
+  `.process_spectra()`). Every processed MS1/MS2 scan receives
+  `centroided = TRUE`, also when no peak is left: it stays an empty centroid
+  spectrum and its profile points are never written back.
 - **Positive integer and Gaussian finiteness guards**: `.is_pos_int()` enforces
   `x <= .Machine$integer.max` alongside `x >= 1 && x %% 1 == 0` so integer
   coercion never yields `NA_integer_`; `.fit_gaussian_peak()` rejects any fit

@@ -99,10 +99,8 @@ outside the fitted points), or \code{"func"} (\verb{mz_fun_ms*}). Default:
 maximum without a valid fit), \code{"gaussian_area"} (\eqn{A \sigma
 \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
 or \code{"trapezoid"} (trapezoidal integral over m/z, intensity times m/z).
-Groups of a single point, and spectra in which no two points are grouped,
-report heights for every method; when \code{min_datapoints_ms1 == 1L} or
-\code{min_datapoints_ms2 == 1L} with an area mode, \code{centroid_one_file()} logs a
-\code{WARN} diagnostic noting that singletons report height rather than area.}
+A group of a single point spans no m/z width: its area is zero and it is
+dropped by \code{"gaussian_area"} and \code{"trapezoid"}.}
 
 \item{deconvolve}{logical(1). If \code{TRUE}, sub-peaks of a split group are
 refitted after subtracting the Gaussian tails

@@ -198,9 +198,19 @@ clamped_singletons <- combine(
   pk(c(100, 200), c(-5, 10)),
   tolerance = 0.0025,
   ppm = 0,
-  intensity_method = "trapezoid"
+  intensityFun = function(v) max(v),
+  intensity_method = "gaussian_apex"
 )
 expect_equal(as.numeric(clamped_singletons[, "intensity"]), c(0, 10))
+expect_equal(
+  as.numeric(combine(
+    pk(c(100, 200), c(-5, 10)),
+    tolerance = 0.0025,
+    ppm = 0,
+    intensity_method = "gaussian_apex"
+  )[, "intensity"]),
+  c(0, 10)
+)
 
 ## Additional peak columns are carried through and aggregated
 

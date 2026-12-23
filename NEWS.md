@@ -2,6 +2,10 @@
 
 ## CentroidR 0.0.0.9005
 
+- `intensity_method = "gaussian_area"` and `"trapezoid"` report zero area for a
+  peak of a single point (and for points of identical m/z), which drops it. They
+  reported its height, a value in other units and orders of magnitude above the
+  areas in the same spectrum.
 - `deconvolve = TRUE` with `intensity_method = "trapezoid"` integrates each
   sub-peak over the whole split group after subtracting the other tails. It
   integrated the sub-peak's own segment only, which cut off its own tails (-11%
@@ -32,10 +36,6 @@
   and document analyzer presets for TOF, Orbitrap (`mz_ref = 200`), and FT-ICR
   (`mz_ref = 400`) in `centroid_one_file()`, `README.qmd`, and the user guide
   article (`vignettes/articles/centroiding-guide.qmd`).
-- Emit a `WARN` log diagnostic when `intensity_method` is `"gaussian_area"` or
-  `"trapezoid"` while `min_datapoints_ms1 == 1L` or `min_datapoints_ms2 == 1L`,
-  because single-point peaks have zero m/z width and report heights rather than
-  areas.
 - Add `digest` to `inst/Dockerfile` and `CONTRIBUTING.md`.
 - Make output publishing atomic across XML rewriting: `.fix_xml()` now runs on
   the sibling temporary file before `.replace_file()` moves it to the target

@@ -39,7 +39,7 @@ Run checks cheapest-first:
   (defaulting `domain_scaling = "tof"` and `batch_size = 4096L`), and provenance
   parameter formatting.
 - `R/logging.R`: internal console/file logger (`setup_logger()`,
-  `restore_logger()`, `.log_*()` including `.log_warn()`).
+  `restore_logger()`, `.log_*()`).
 - `R/peak-math.R`: peak grouping (`.group_mz_domain()`), 1D Morse-Smale valley
   splitting (`.split_peak_group()`), weighted/Gaussian/trapezoid estimators, and
   Gauss-Seidel deconvolution (`.deconvolve_subpeaks()`).

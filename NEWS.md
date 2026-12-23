@@ -2,6 +2,10 @@
 
 ## CentroidR 0.0.0.9005
 
+- Documentation: `mz_tol_da_*` should be about 1.5 times the profile point
+  spacing at `mz_ref`, not equal to it. With a tolerance equal to the spacing
+  and `mz_tol_ppm_* = 0`, nearly every point of a TOF spectrum forms its own
+  group.
 - Valley splitting no longer depends on the direction of the m/z axis. Tied
   valley minima (common once `baseline_subtract = TRUE` clamps intensities to
   zero) were split at the first one and plateau maxima counted at their first

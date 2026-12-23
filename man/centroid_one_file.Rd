@@ -49,8 +49,9 @@ Default: 5L.}
 Default: 1L.}
 
 \item{mz_tol_da_ms1}{numeric(1). Absolute m/z tolerance (m/z units, "Da")
-between adjacent profile points of one peak group (MS1). See
-\code{domain_scaling} for how it is applied. Default: 0.0025.}
+between adjacent profile points of one peak group (MS1): about 1.5 times
+the profile point spacing at \code{mz_ref}. See \code{domain_scaling} for how it is
+applied. Default: 0.0025.}
 
 \item{mz_tol_da_ms2}{numeric(1). As \code{mz_tol_da_ms1}, for MS2. Default:
 0.0025.}
@@ -183,8 +184,11 @@ model of \code{domain_scaling}. Each group is then split recursively at valleys
 is reduced to one m/z (\code{mz_weighted}, \code{centroid_method}) and one intensity
 (\code{intensity_method}), optionally after tail subtraction (\code{deconvolve}).
 
-Recommended analyzer presets for \code{domain_scaling} and \code{mz_ref} (with
-\verb{mz_tol_da_*} tuned to the instrument's profile point spacing at \code{mz_ref}):
+Adjacent points are grouped while their distance stays below the tolerance.
+\verb{mz_tol_da_*} must therefore exceed the profile point spacing at \code{mz_ref},
+or every point ends up in its own group, and stay below twice that spacing,
+so that one missing point separates two peaks: about 1.5 times the spacing.
+Recommended analyzer presets for \code{domain_scaling} and \code{mz_ref}:
 \itemize{
 \item \strong{TOF} (default): \code{domain_scaling = "tof"}, \code{mz_ref = 100}
 \item \strong{Orbitrap}: \code{domain_scaling = "orbitrap"}, \code{mz_ref = 200}

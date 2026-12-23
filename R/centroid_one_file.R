@@ -14,8 +14,9 @@
 #' @param min_datapoints_ms2 integer(1). As `min_datapoints_ms1`, for MS2.
 #'   Default: 1L.
 #' @param mz_tol_da_ms1 numeric(1). Absolute m/z tolerance (m/z units, "Da")
-#'   between adjacent profile points of one peak group (MS1). See
-#'   `domain_scaling` for how it is applied. Default: 0.0025.
+#'   between adjacent profile points of one peak group (MS1): about 1.5 times
+#'   the profile point spacing at `mz_ref`. See `domain_scaling` for how it is
+#'   applied. Default: 0.0025.
 #' @param mz_tol_da_ms2 numeric(1). As `mz_tol_da_ms1`, for MS2. Default:
 #'   0.0025.
 #' @param mz_tol_ppm_ms1 numeric(1). Relative m/z tolerance in parts per million
@@ -125,8 +126,11 @@
 #' is reduced to one m/z (`mz_weighted`, `centroid_method`) and one intensity
 #' (`intensity_method`), optionally after tail subtraction (`deconvolve`).
 #'
-#' Recommended analyzer presets for `domain_scaling` and `mz_ref` (with
-#' `mz_tol_da_*` tuned to the instrument's profile point spacing at `mz_ref`):
+#' Adjacent points are grouped while their distance stays below the tolerance.
+#' `mz_tol_da_*` must therefore exceed the profile point spacing at `mz_ref`,
+#' or every point ends up in its own group, and stay below twice that spacing,
+#' so that one missing point separates two peaks: about 1.5 times the spacing.
+#' Recommended analyzer presets for `domain_scaling` and `mz_ref`:
 #' - **TOF** (default): `domain_scaling = "tof"`, `mz_ref = 100`
 #' - **Orbitrap**: `domain_scaling = "orbitrap"`, `mz_ref = 200`
 #' - **FT-ICR**: `domain_scaling = "fticr"`, `mz_ref = 400`

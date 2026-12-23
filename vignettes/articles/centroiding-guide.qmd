@@ -24,8 +24,10 @@ library(Spectra)
   `time_domain = TRUE` (kept for reproducing `0.0.0.9004` results; effective
   tolerance is roughly `2x` nominal and scales with `min(mz)`).
 
-Recommended presets when `mz_tol_da_*` is tuned to the profile spacing at
-`mz_ref`:
+Adjacent points are grouped while their distance stays below `delta(m)`, so
+`mz_tol_da_*` should be about 1.5 times the profile point spacing at `mz_ref`:
+above one spacing, or every point ends up in its own group, and below two, so
+that one missing point separates two peaks. Recommended presets:
 
   | Analyzer                            | `domain_scaling` | `mz_ref` | Exponent `alpha`  |
   | ---                                 | ---              | ---      | ---               |

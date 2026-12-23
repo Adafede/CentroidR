@@ -479,3 +479,16 @@ expect_equal(
   as.numeric(Spectra::peaksData(ms3_only_out)[[1L]][, "mz"]),
   c(150.1, 150.2)
 )
+
+## Spectra already flagged centroided are not peak-picked again: centroids
+## closer than the grouping tolerance stay separate peaks.
+cen_in <- make_test_spectra(
+  c(1L, 2L),
+  list(c(100, 100.001, 100.002), c(200, 200.002)),
+  list(c(10, 50, 10), c(40, 60)),
+  centroided = c(FALSE, TRUE)
+)
+cen_out <- run_process_spectra(cen_in)
+expect_equal(lengths(Spectra::mz(cen_out)), c(1L, 2L))
+expect_equal(Spectra::intensity(cen_out)[[2L]], c(40, 60))
+expect_identical(Spectra::centroided(cen_out), c(TRUE, TRUE))

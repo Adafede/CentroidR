@@ -103,7 +103,7 @@ Do not violate these invariants when modifying `CentroidR`.
 - **MS3+ and non-MS1/MS2 scan preservation**: `.process_spectra()` centroids MS1
   (`msLevel == 1L`) and MS2 (`msLevel == 2L`) separately with their own
   tolerances while preserving spectra of any other `msLevel` (MS3+ or `NA`)
-  unmodified, retaining every scan's original chronological order (`order_map` /
+  and spectra with `centroided == TRUE` unmodified, retaining every scan's original chronological order (`order_map` /
   `full_order` in `.process_spectra()`) and original `centroided` value. Only
   centroided MS1/MS2 scans receive `centroided = TRUE` in
   `.process_spectra_batches()`.

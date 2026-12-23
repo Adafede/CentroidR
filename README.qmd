@@ -101,8 +101,11 @@ CentroidR::centroid_one_file(
 
 ### Analyzer presets
 
-`domain_scaling` defaults to `"tof"` (`mz_ref = 100`). Recommended presets when
-`mz_tol_da_*` matches the profile point spacing at `mz_ref`:
+`domain_scaling` defaults to `"tof"` (`mz_ref = 100`). Adjacent profile points
+are grouped while their distance stays below the tolerance, so set
+`mz_tol_da_*` to about 1.5 times the profile point spacing at `mz_ref`: above
+one spacing, or every point ends up in its own group, and below two, so that
+one missing point separates two peaks. Recommended presets:
 
 - **TOF** (default): `domain_scaling = "tof"`, `mz_ref = 100`
 - **Orbitrap**: `domain_scaling = "orbitrap"`, `mz_ref = 200`

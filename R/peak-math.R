@@ -18,36 +18,51 @@
   if (length(idx) < 3L) {
     return(list(idx))
   }
-  maxima <- which(MsCoreUtils::localMaxima(ints, hws = hws))
+  ## localMaxima() flags only the first point of a plateau; flagging the last
+  ## one too keeps the maxima of a mirrored group mirrored.
+  backward <- rev(seq_along(ints))
+  maxima <- which(
+    MsCoreUtils::localMaxima(ints, hws = hws) |
+      MsCoreUtils::localMaxima(ints[backward], hws = hws)[backward]
+  )
   if (length(maxima) < 2L) {
     return(list(idx))
   }
   n_valleys <- length(maxima) - 1L
-  v_locs <- vapply(
+  ## A valley with tied minima is split at the centre of their span, so a
+  ## mirrored group splits into mirrored segments: the left peak ends at
+  ## `v_left`, the right peak starts at `v_right`, and the two are the same
+  ## shared point unless the span has an even number of points.
+  v_span <- vapply(
     seq_len(n_valleys),
     function(j) {
-      left <- maxima[[j]]
-      left + which.min(ints[left:maxima[[j + 1L]]]) - 1L
+      seg <- ints[maxima[[j]]:maxima[[j + 1L]]]
+      maxima[[j]] - 1L + range(which(seg == min(seg)))
     },
-    integer(1L)
+    integer(2L)
   )
-  v_vals <- ints[v_locs]
+  v_left <- (v_span[1L, ] + v_span[2L, ]) %/% 2L
+  v_right <- (v_span[1L, ] + v_span[2L, ] + 1L) %/% 2L
+  v_vals <- ints[v_span[1L, ]]
+  cut_at <- function(valleys) {
+    starts <- c(1L, v_right[valleys])
+    ends <- c(v_left[valleys], length(idx))
+    unlist(
+      lapply(seq_along(starts), function(k) {
+        pos <- starts[[k]]:ends[[k]]
+        .split_peak_group_rec(idx[pos], ints[pos], valley_ratio, hws)
+      }),
+      recursive = FALSE
+    )
+  }
   ## A zero valley has the lowest possible ratio, so every one of them is a
   ## split point. Taking them all at once keeps zero-padded profile spectra
   ## linear in the number of peaks instead of one recursion level per peak.
   if (min(ints) >= 0 && any(v_vals == 0)) {
-    cuts <- c(1L, v_locs[v_vals == 0], length(idx))
-    return(unlist(
-      lapply(seq_len(length(cuts) - 1L), function(k) {
-        pos <- cuts[[k]]:cuts[[k + 1L]]
-        .split_peak_group_rec(idx[pos], ints[pos], valley_ratio, hws)
-      }),
-      recursive = FALSE
-    ))
+    return(cut_at(which(v_vals == 0)))
   }
   max_ints <- ints[maxima]
-  split_at <- NA_integer_
-  split_score <- Inf
+  scores <- rep(Inf, n_valleys)
   for (j in seq_len(n_valleys)) {
     v_val <- v_vals[[j]]
     ## 1D Morse-Smale topological basin barrier: pair saddle v_j with the
@@ -67,24 +82,14 @@
     right_max <- max(max_ints[(j + 1L):k_right])
 
     peak_floor <- min(left_max, right_max)
-    if (peak_floor <= 0 || v_val >= peak_floor) {
-      next
-    }
-    score <- v_val / peak_floor
-    if (score <= valley_ratio && score < split_score) {
-      split_at <- v_locs[[j]]
-      split_score <- score
+    if (peak_floor > 0 && v_val < peak_floor) {
+      scores[[j]] <- v_val / peak_floor
     }
   }
-  if (is.na(split_at)) {
+  if (min(scores) > valley_ratio) {
     return(list(idx))
   }
-  left_pos <- seq_len(split_at)
-  right_pos <- split_at:length(idx)
-  c(
-    .split_peak_group_rec(idx[left_pos], ints[left_pos], valley_ratio, hws),
-    .split_peak_group_rec(idx[right_pos], ints[right_pos], valley_ratio, hws)
-  )
+  cut_at(which.min(scores))
 }
 
 #' @noRd

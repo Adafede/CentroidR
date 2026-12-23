@@ -46,9 +46,14 @@ Do not violate these invariants when modifying `CentroidR`.
   `valley / min(left_barrier, right_barrier)` when `peak_floor > 0`,
   `v_val < peak_floor` (preventing flat-plateau splits at `valley_ratio = 1`),
   and that ratio is `<= valley_ratio`. When `min(ints) >= 0`, all valleys with
-  `v_val == 0` are cut in one pass before scoring (same segments as cutting
-  them one by one, without one recursion level per peak). Splitting shares the
-  valley index
+  `v_val == 0` are cut in one pass before scoring (without one recursion level
+  per peak); otherwise the first valley of lowest ratio is cut. A mirrored group
+  gives mirrored segments unless two valleys have the same non-zero ratio:
+  plateau maxima are flagged at both ends
+  (`localMaxima()` forward and reversed) and a valley with tied minima is cut
+  at the centre of their span (`v_left`/`v_right`, one shared point for an odd
+  span, two adjacent points for an even one). Splitting shares the valley
+  index
   symmetrically (`seq_len(split_at)` and `split_at:length(idx)`), yielding exact
   reflection symmetry and 100% trapezoidal area conservation (full valley value
   at the shared boundary for continuous integration); on un-deconvolved hard

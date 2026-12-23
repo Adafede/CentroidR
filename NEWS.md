@@ -2,6 +2,11 @@
 
 ## CentroidR 0.0.0.9005
 
+- Valley splitting no longer depends on the direction of the m/z axis. Tied
+  valley minima (common once `baseline_subtract = TRUE` clamps intensities to
+  zero) were split at the first one and plateau maxima counted at their first
+  point only; ties are now split at their centre and plateaus flagged at both
+  ends.
 - A spectrum in which no peak passes the filters is written as an empty
   centroid spectrum. Its profile points with intensity > 0 used to be restored
   and the spectrum kept flagged as profile, so one output file mixed centroid

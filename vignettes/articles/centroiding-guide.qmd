@@ -64,7 +64,7 @@ With overlapping peaks on a non-zero baseline, the default power-weighted mean
 (`centroid_method = "weighted"`, `intensity_method = "func"`) shifts centroids
 toward the shared saddle and attenuates peak heights on coarse grids. Enabling
 log-quadratic Gaussian fitting (`centroid_method = "gaussian"`), interpolated
-apex intensity (`intensity_method = "gaussian_apex"`), two-pass Gauss-Seidel
+apex intensity (`intensity_method = "gaussian_apex"`), iterative Gauss-Seidel
 tail subtraction (`deconvolve = TRUE`), and edge-baseline subtraction
 (`baseline_subtract = TRUE`) recovers both the minor peak position and apex
 height accurately.

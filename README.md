@@ -21,7 +21,7 @@ Inspired by the original workflow at
 <https://github.com/EuracBiomedicalResearch/batch_centroid>, `CentroidR`
 supports independent MS1 and MS2 tolerances, 1D Morse-Smale topological
 prominence valley splitting, optional local edge-baseline subtraction,
-power-weighted or apex-centered log-quadratic Gaussian m/z estimation, 2-pass
+power-weighted or apex-centered log-quadratic Gaussian m/z estimation, iterative
 Gauss-Seidel multiplet tail subtraction, and analyzer-specific m/z domain
 scaling (`tof`, `orbitrap`, `fticr`, `linear`, `legacy`).
 

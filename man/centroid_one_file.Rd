@@ -107,7 +107,8 @@ report heights for every method; when \code{min_datapoints_ms1 == 1L} or
 \item{deconvolve}{logical(1). If \code{TRUE}, sub-peaks of a split group are
 refitted after subtracting the Gaussian tails
 \eqn{A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)} of the other sub-peaks
-that have a valid fit (two Gauss-Seidel passes). Default: FALSE.}
+that have a valid fit (Gauss-Seidel sweeps repeated until m/z and
+amplitudes are stable). Default: FALSE.}
 
 \item{valley_ratio}{numeric(1) in \verb{[0, 1]}. A group is split at the valley
 minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most

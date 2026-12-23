@@ -5,6 +5,10 @@
 - Spectra already flagged `centroided = TRUE` in the input are passed through
   unmodified. They were grouped like profile points, which merged centroids
   closer than the tolerance into one peak.
+- `deconvolve = TRUE` repeats the Gauss-Seidel tail subtraction until m/z and
+  amplitudes are stable instead of stopping after two passes. Two passes left
+  an equal doublet 2.5 sigma apart with amplitudes off by -11% and +4% and
+  Gaussian areas off by -21% and +19%.
 - Harden peak math, deconvolution, path guards, and streaming mzML indexing:
   stream SHA-1 `<fileChecksum>` for files exceeding 2 GiB, share split-valley
   points symmetrically with sum conservation, isolate per-worker CLI logs,

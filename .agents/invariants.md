@@ -12,7 +12,8 @@ Do not violate these invariants when modifying `CentroidR`.
   `.deconvolve_subpeaks()` subtracts net `amp * exp(...)` tails. Never
   substitute `apex` for `amp`.
 - **Deconvolution routing**: In `.peaks_combine()`, `deconvolve = TRUE` applies
-  2-pass Gauss-Seidel tail subtraction only when a grouped peak splits into
+  Gauss-Seidel tail subtraction (swept until `mu0` and `amp0` change by at most
+  `1e-9` relative, at most 100 sweeps) only when a grouped peak splits into
   `length(segments) > 1L` segments. Unsplit singletons route through
   `.combine_unsplit_groups()` (delegating to `.peak_group_mzs()` and
   `.peak_group_intensities()`, with a shared flattened group-max fast path when

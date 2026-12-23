@@ -355,7 +355,7 @@ integer(1). As <code>min_datapoints_ms1</code>, for MS2. Default: 1L.
 <code id="mz_tol_da_ms1">mz_tol_da_ms1</code>
 </td>
 <td>
-numeric(1). Absolute m/z tolerance (m/z units, "Da") between adjacent profile points of one peak group (MS1). See <code>domain_scaling</code> for how it is applied. Default: 0.0025.
+numeric(1). Absolute m/z tolerance (m/z units, "Da") between adjacent profile points of one peak group (MS1): about 1.5 times the profile point spacing at <code>mz_ref</code>. See <code>domain_scaling</code> for how it is applied. Default: 0.0025.
 </td>
 </tr>
 <tr>
@@ -451,7 +451,7 @@ character(1). m/z estimator when <code>mz_weighted = TRUE</code>: <code>“weigh
 <code id="intensity_method">intensity_method</code>
 </td>
 <td>
-character(1). Peak abundance estimator: <code>“func”</code> (<code style="white-space: pre;">int_fun_ms*</code>, default), <code>“gaussian_apex”</code> (fitted apex height <span class="math inline">\(A = \exp(c_0 - c_1^2 / 4 c_2)\)</span> plus subtracted baseline; observed maximum without a valid fit), <code>“gaussian_area”</code> (<code class="reqn">A </code>, intensity times m/z; trapezoidal area without a valid fit), or <code>“trapezoid”</code> (trapezoidal integral over m/z, intensity times m/z). Groups of a single point, and spectra in which no two points are grouped, report heights for every method; when <code>min_datapoints_ms1 == 1L</code> or <code>min_datapoints_ms2 == 1L</code> with an area mode, <code>centroid_one_file()</code> logs a <code>WARN</code> diagnostic noting that singletons report height rather than area.
+character(1). Peak abundance estimator: <code>“func”</code> (<code style="white-space: pre;">int_fun_ms*</code>, default), <code>“gaussian_apex”</code> (fitted apex height <span class="math inline">\(A = \exp(c_0 - c_1^2 / 4 c_2)\)</span> plus subtracted baseline; observed maximum without a valid fit), <code>“gaussian_area”</code> (<code class="reqn">A </code>, intensity times m/z; trapezoidal area without a valid fit), or <code>“trapezoid”</code> (trapezoidal integral over m/z, intensity times m/z). <code>“gaussian_area”</code> implies <code>deconvolve = TRUE</code>, because the area of a Gaussian fitted to a sub-peak that still holds its neighbors’ tails is too large. A group of a single point spans no m/z width: its area is zero and it is dropped by <code>“gaussian_area”</code> and <code>“trapezoid”</code>.
 </td>
 </tr>
 <tr>
@@ -459,7 +459,7 @@ character(1). Peak abundance estimator: <code>“func”</code> (<code style="wh
 <code id="deconvolve">deconvolve</code>
 </td>
 <td>
-logical(1). If <code>TRUE</code>, sub-peaks of a split group are refitted after subtracting the Gaussian tails <span class="math inline">\(A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)\)</span> of the other sub-peaks that have a valid fit (two Gauss-Seidel passes). Default: FALSE.
+logical(1). If <code>TRUE</code>, sub-peaks of a split group are refitted after subtracting the Gaussian tails <span class="math inline">\(A_j \exp(-(m - \mu_j)^2 / 2\sigma_j^2)\)</span> of the other sub-peaks that have a valid fit (Gauss-Seidel sweeps repeated until m/z and amplitudes are stable). <code>“trapezoid”</code> then integrates what remains of the whole split group, except inside sub-peaks without a valid fit. Default: FALSE.
 </td>
 </tr>
 <tr>
@@ -514,9 +514,9 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 </section>
 <section id="details" class="level3">
 <h3 class="anchored" data-anchor-id="details">Details</h3>
-<p>MS1 and MS2 spectra are processed separately with their own tolerances so the two levels can be tuned independently. Spectra of any other <code>msLevel</code> (such as MS3+) are preserved unmodified with their original <code>centroided</code> flag, and all spectra retain their original chronological scan acquisition order in the exported <code>mzML</code>.</p>
+<p>MS1 and MS2 spectra are processed separately with their own tolerances so the two levels can be tuned independently. Spectra of any other <code>msLevel</code> (such as MS3+) and spectra already flagged <code>centroided = TRUE</code> in the input are preserved unmodified with their original <code>centroided</code> flag, and all spectra retain their original chronological scan acquisition order in the exported <code>mzML</code>.</p>
 <p>Within a spectrum, adjacent profile points are grouped by the tolerance model of <code>domain_scaling</code>. Each group is then split recursively at valleys (<code>valley_ratio</code>, <code>valley_hws</code>, <code>baseline_subtract</code>), and each resulting peak is reduced to one m/z (<code>mz_weighted</code>, <code>centroid_method</code>) and one intensity (<code>intensity_method</code>), optionally after tail subtraction (<code>deconvolve</code>).</p>
-<p>Recommended analyzer presets for <code>domain_scaling</code> and <code>mz_ref</code> (with <code style="white-space: pre;">mz_tol_da_*</code> tuned to the instrument’s profile point spacing at <code>mz_ref</code>):</p>
+<p>Adjacent points are grouped while their distance stays below the tolerance. <code style="white-space: pre;">mz_tol_da_*</code> must therefore exceed the profile point spacing at <code>mz_ref</code>, or every point ends up in its own group, and stay below twice that spacing, so that one missing point separates two peaks: about 1.5 times the spacing. Recommended analyzer presets for <code>domain_scaling</code> and <code>mz_ref</code>:</p>
 <ul>
 <li>
 <p><strong>TOF</strong> (default): <code>domain_scaling = “tof”</code>, <code>mz_ref = 100</code></p>
@@ -535,9 +535,9 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 </li>
 </ul>
 <p>With <code>domain_scaling = “legacy”</code> and <code>time_domain = TRUE</code>, the tolerance is applied to <span class="math inline">\(\sqrt{m}\)</span>. Since <span class="math inline">\(d\sqrt{m} = dm / (2\sqrt{m})\)</span>, the effective m/z tolerance is <span class="math inline">\(\delta(m) \approx 2 t \sqrt{m / m_{min}} + 2 \cdot 10^{-6} p\,m\)</span>: twice the nominal values at <span class="math inline">\(m_{min}\)</span>, and dependent on the lowest m/z of each spectrum. With <code>t = 0.0025</code> and <code>p = 5</code> this is 0.006 at m/z 100 in a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.</p>
-<p>A group is reduced only when it holds at least <code style="white-space: pre;">min_datapoints_ms<em></em></code><em> points of intensity &gt; 0; otherwise it is dropped. This minimum-point threshold applies uniformly to isolated single-point groups as well as multi-point groups (with a fast pass-through when <code style="white-space: pre;">min_datapoints_ms</code></em><code style="white-space: pre;"> == 1L</code> and <code>intensity_method = “func”</code>). Spectra left without any peak are restored from the input (points with intensity &gt; 0), so no spectrum is lost, and keep their input <code>centroided</code> flag; all other MS1 and MS2 spectra are flagged <code>centroided = TRUE</code>.</p>
+<p>A group is reduced only when it holds at least <code style="white-space: pre;">min_datapoints_ms<em></em></code><em> points of intensity &gt; 0; otherwise it is dropped. This minimum-point threshold applies uniformly to isolated single-point groups as well as multi-point groups (with a fast pass-through when <code style="white-space: pre;">min_datapoints_ms</code></em><code style="white-space: pre;"> == 1L</code> and <code>intensity_method = “func”</code>). Spectra left without any peak stay in the output as empty spectra, so no spectrum is lost. Every processed MS1 and MS2 spectrum is flagged <code>centroided = TRUE</code>.</p>
 <p>The output path is <code>sub(pattern, replacement, file)</code>.</p>
-<p>The exported file is an indexedmzML whose <code style="white-space: pre;">&lt;run id&gt;</code> is the output file name (characters not allowed in an XML NCName replaced by <code style="white-space: pre;">_</code>), with byte offsets and SHA-1 <code style="white-space: pre;">&lt;fileChecksum&gt;</code> recomputed after the rename.</p>
+<p>The exported file is an indexedmzML whose <code style="white-space: pre;">&lt;run id&gt;</code> is the output file name (characters not allowed in an XML NCName replaced by <code style="white-space: pre;">_</code>), with byte offsets and SHA-1 <code style="white-space: pre;">&lt;fileChecksum&gt;</code> recomputed after the rename. When at least one spectrum was centroided, its <code style="white-space: pre;">&lt;dataProcessingList&gt;</code> records peak picking (<code>MS:1000035</code>) as a processing method of the <code>Spectra</code> software.</p>
 </section>
 <section id="value" class="level3">
 <h3 class="anchored" data-anchor-id="value">Value</h3>
@@ -595,38 +595,38 @@ integer(1). Maximum number of spectra processed per memory batch. Must be at lea
 <span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span></span>
 <span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-21 19:46:02] Processing mzML file: /tmp/RtmpezUcqP/centroidr_ex_16644a266753/profile.mzML
-INFO [2026-12-21 19:46:02] min datapoints MS1 : 5
-INFO [2026-12-21 19:46:02] min datapoints MS2 : 1
-INFO [2026-12-21 19:46:02] m/z tolerance (Da, MS1) : 0.0025
-INFO [2026-12-21 19:46:02] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-21 19:46:02] m/z tolerance (ppm, MS1) : 5
-INFO [2026-12-21 19:46:02] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-21 19:46:02] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-21 19:46:02] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-21 19:46:02] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-21 19:46:02] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-21 19:46:02] m/z weighted : TRUE
-INFO [2026-12-21 19:46:02] Time domain : TRUE
-INFO [2026-12-21 19:46:02] Intensity exponent : 3
-INFO [2026-12-21 19:46:02] Centroid method : weighted
-INFO [2026-12-21 19:46:02] Intensity method : func
-INFO [2026-12-21 19:46:02] Deconvolve : FALSE
-INFO [2026-12-21 19:46:02] Valley ratio : 0.2
-INFO [2026-12-21 19:46:02] Valley hws : 2
-INFO [2026-12-21 19:46:02] Baseline subtract : FALSE
-INFO [2026-12-21 19:46:02] Domain scaling : tof
-INFO [2026-12-21 19:46:02] Reference m/z : 100
-INFO [2026-12-21 19:46:02] Batch size : 4096
-TRACE [2026-12-21 19:46:02] Starting centroiding process for: profile.mzML
-TRACE [2026-12-21 19:46:02] Processing batch 1 / 1</code></pre>
+<pre><code>INFO [2026-12-23 15:06:59] Processing mzML file: /tmp/Rtmp71a3O1/centroidr_ex_13b74d84ed41/profile.mzML
+INFO [2026-12-23 15:06:59] min datapoints MS1 : 5
+INFO [2026-12-23 15:06:59] min datapoints MS2 : 1
+INFO [2026-12-23 15:06:59] m/z tolerance (Da, MS1) : 0.0025
+INFO [2026-12-23 15:06:59] m/z tolerance (Da, MS2) : 0.0025
+INFO [2026-12-23 15:06:59] m/z tolerance (ppm, MS1) : 5
+INFO [2026-12-23 15:06:59] m/z tolerance (ppm, MS2) : 5
+INFO [2026-12-23 15:06:59] m/z function (MS1) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-23 15:06:59] m/z function (MS2) : function (x, ...)  UseMethod("mean")
+INFO [2026-12-23 15:06:59] Intensity function (MS1) : .Primitive("max")
+INFO [2026-12-23 15:06:59] Intensity function (MS2) : .Primitive("max")
+INFO [2026-12-23 15:06:59] m/z weighted : TRUE
+INFO [2026-12-23 15:06:59] Time domain : TRUE
+INFO [2026-12-23 15:06:59] Intensity exponent : 3
+INFO [2026-12-23 15:06:59] Centroid method : weighted
+INFO [2026-12-23 15:06:59] Intensity method : func
+INFO [2026-12-23 15:06:59] Deconvolve : FALSE
+INFO [2026-12-23 15:06:59] Valley ratio : 0.2
+INFO [2026-12-23 15:06:59] Valley hws : 2
+INFO [2026-12-23 15:06:59] Baseline subtract : FALSE
+INFO [2026-12-23 15:06:59] Domain scaling : tof
+INFO [2026-12-23 15:06:59] Reference m/z : 100
+INFO [2026-12-23 15:06:59] Batch size : 4096
+TRACE [2026-12-23 15:06:59] Starting centroiding process for: profile.mzML
+TRACE [2026-12-23 15:07:00] Processing batch 1 / 1</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-21 19:46:02] Exporting: profile_centroided.mzML
-TRACE [2026-12-21 19:46:02] Making a few fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-21 19:46:02] Made fixes inside mzML: profile_centroided.mzML
-TRACE [2026-12-21 19:46:02] Exported: profile_centroided.mzML
-SUCCESS [2026-12-21 19:46:02] Successfully centroided: profile_centroided.mzML</code></pre>
+<pre><code>TRACE [2026-12-23 15:07:00] Exporting: profile_centroided.mzML
+TRACE [2026-12-23 15:07:00] Making a few fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-23 15:07:00] Made fixes inside mzML: profile_centroided.mzML
+TRACE [2026-12-23 15:07:00] Exported: profile_centroided.mzML
+SUCCESS [2026-12-23 15:07:00] Successfully centroided: profile_centroided.mzML</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>

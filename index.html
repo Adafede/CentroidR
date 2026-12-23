@@ -268,7 +268,7 @@ div.csl-indent {
 <!-- badges: start -->
 <p><a href="https://lifecycle.r-lib.org/articles/stages.html#experimental"><img src="https://img.shields.io/badge/lifecycle-experimental-orange.svg" class="img-fluid" alt="Lifecycle: experimental"></a> <a href="https://github.com/adafede/CentroidR/actions/workflows/R-CMD-check.yaml"><img src="https://github.com/adafede/CentroidR/actions/workflows/R-CMD-check.yaml/badge.svg" class="img-fluid" alt="R-CMD-check"></a> <a href="https://app.codecov.io/gh/adafede/CentroidR"><img src="https://codecov.io/gh/adafede/CentroidR/graph/badge.svg" class="img-fluid" alt="Codecov test coverage"></a> <a href="https://adafede.r-universe.dev/CentroidR"><img src="https://adafede.r-universe.dev/CentroidR/badges/version?&amp;color=blue&amp;style=classic.png" class="img-fluid" alt="r-universe badge"></a> <a href="https://hub.docker.com/r/adafede/centroidr/"><img src="https://badgen.net/badge/docker/centroidr?icon&amp;label.png" class="img-fluid" alt="Docker"></a> <a href="https://doi.org/10.5281/zenodo.17250307"><img src="https://zenodo.org/badge/921724027.svg" class="img-fluid" alt="DOI"></a> <!-- badges: end --></p>
 <p>Experimental R package and CLI for centroiding profile-mode <code>mzML</code> mass spectra.</p>
-<p>Inspired by the original workflow at <a href="https://github.com/EuracBiomedicalResearch/batch_centroid" class="uri">https://github.com/EuracBiomedicalResearch/batch_centroid</a>, <code>CentroidR</code> supports independent MS1 and MS2 tolerances, 1D Morse-Smale topological prominence valley splitting, optional local edge-baseline subtraction, power-weighted or apex-centered log-quadratic Gaussian m/z estimation, 2-pass Gauss-Seidel multiplet tail subtraction, and analyzer-specific m/z domain scaling (<code>tof</code>, <code>orbitrap</code>, <code>fticr</code>, <code>linear</code>, <code>legacy</code>).</p>
+<p>Inspired by the original workflow at <a href="https://github.com/EuracBiomedicalResearch/batch_centroid" class="uri">https://github.com/EuracBiomedicalResearch/batch_centroid</a>, <code>CentroidR</code> supports independent MS1 and MS2 tolerances, 1D Morse-Smale topological prominence valley splitting, optional local edge-baseline subtraction, power-weighted or apex-centered log-quadratic Gaussian m/z estimation, iterative Gauss-Seidel multiplet tail subtraction, and analyzer-specific m/z domain scaling (<code>tof</code>, <code>orbitrap</code>, <code>fticr</code>, <code>linear</code>, <code>legacy</code>).</p>
 <section id="requirements" class="level2">
 <h2 class="anchored" data-anchor-id="requirements">Requirements</h2>
 <ul>
@@ -313,7 +313,7 @@ div.csl-indent {
 </section>
 <section id="analyzer-presets" class="level3">
 <h3 class="anchored" data-anchor-id="analyzer-presets">Analyzer presets</h3>
-<p><code>domain_scaling</code> defaults to <code>"tof"</code> (<code>mz_ref = 100</code>). Recommended presets when <code>mz_tol_da_*</code> matches the profile point spacing at <code>mz_ref</code>:</p>
+<p><code>domain_scaling</code> defaults to <code>"tof"</code> (<code>mz_ref = 100</code>). Adjacent profile points are grouped while their distance stays below the tolerance, so set <code>mz_tol_da_*</code> to about 1.5 times the profile point spacing at <code>mz_ref</code>: above one spacing, or every point ends up in its own group, and below two, so that one missing point separates two peaks. Recommended presets:</p>
 <ul>
 <li><strong>TOF</strong> (default): <code>domain_scaling = "tof"</code>, <code>mz_ref = 100</code></li>
 <li><strong>Orbitrap</strong>: <code>domain_scaling = "orbitrap"</code>, <code>mz_ref = 200</code></li>
@@ -371,7 +371,7 @@ div.csl-indent {
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
 <ul>
 <li><strong>Format</strong>: Only <code>mzML</code> input and output via <code>Spectra::MsBackendMzR()</code> are supported. Vendor raw files must be converted to profile <code>mzML</code> beforehand.</li>
-<li><strong>MS levels</strong>: MS1 and MS2 scans are centroided with independent parameters; MS3+ or missing-level scans are preserved unmodified in original chronological order.</li>
+<li><strong>MS levels</strong>: MS1 and MS2 scans are centroided with independent parameters; MS3+ or missing-level scans, and scans already flagged as centroided, are preserved unmodified in original chronological order.</li>
 <li><strong>Parallelism</strong>: Processing within a single file runs serially (<code>BiocParallel::SerialParam()</code>) in configurable batches (<code>batch_size = 4096L</code> by default); <code>--directory</code> runs in <code>inst/scripts/centroiding.R</code> can parallelize across files with <code>--workers</code>.</li>
 <li><strong>Output handling</strong>: Output paths that resolve to the input file itself are refused (<code>FALSE</code>) to prevent in-place overwrite, while already-existing output files are skipped (<code>TRUE</code>).</li>
 </ul>

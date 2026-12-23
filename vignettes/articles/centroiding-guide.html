@@ -220,9 +220,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#analyzer-presets-domain_scaling-mz_ref-mz_tol_da_" id="toc-analyzer-presets-domain_scaling-mz_ref-mz_tol_da_" class="nav-link active" data-scroll-target="#analyzer-presets-domain_scaling-mz_ref-mz_tol_da_">Analyzer presets (<code>domain_scaling</code>, <code>mz_ref</code>, <code>mz_tol_da_*</code>)</a></li>
-  <li><a href="#overlapping-peaks-estimators-deconvolution-and-baseline-subtraction" id="toc-overlapping-peaks-estimators-deconvolution-and-baseline-subtraction" class="nav-link" data-scroll-target="#overlapping-peaks-estimators-deconvolution-and-baseline-subtraction">Overlapping peaks: estimators, deconvolution, and baseline subtraction</a></li>
-  <li><a href="#large-files-and-directory-runs-batch_size-and---workers" id="toc-large-files-and-directory-runs-batch_size-and---workers" class="nav-link" data-scroll-target="#large-files-and-directory-runs-batch_size-and---workers">Large files and directory runs (<code>batch_size</code> and <code>--workers</code>)</a></li>
+  <li><a href="#grouping-analyzer-and-tolerance" id="toc-grouping-analyzer-and-tolerance" class="nav-link active" data-scroll-target="#grouping-analyzer-and-tolerance">Grouping: analyzer and tolerance</a></li>
+  <li><a href="#splitting-and-estimation-overlapping-peaks" id="toc-splitting-and-estimation-overlapping-peaks" class="nav-link" data-scroll-target="#splitting-and-estimation-overlapping-peaks">Splitting and estimation: overlapping peaks</a>
+  <ul class="collapse">
+  <li><a href="#areas" id="toc-areas" class="nav-link" data-scroll-target="#areas">Areas</a></li>
+  </ul></li>
+  <li><a href="#large-files-and-many-files" id="toc-large-files-and-many-files" class="nav-link" data-scroll-target="#large-files-and-many-files">Large files and many files</a></li>
   </ul>
 </nav>
     </div>
@@ -248,28 +251,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<section id="analyzer-presets-domain_scaling-mz_ref-mz_tol_da_" class="level2">
-<h2 class="anchored" data-anchor-id="analyzer-presets-domain_scaling-mz_ref-mz_tol_da_">Analyzer presets (<code>domain_scaling</code>, <code>mz_ref</code>, <code>mz_tol_da_*</code>)</h2>
-<p><code>centroid_one_file()</code> groups adjacent profile points whenever <code>m' - m &gt;= delta(m)</code>, where:</p>
+<p><code>centroid_one_file()</code> reads a profile-mode <code>mzML</code> file and writes a centroided one. Each MS1 and MS2 spectrum goes through three steps:</p>
+<ol type="1">
+<li><strong>Grouping</strong>: adjacent profile points closer than a tolerance form a group.</li>
+<li><strong>Splitting</strong>: a group is cut at the valleys between its local maxima.</li>
+<li><strong>Estimation</strong>: each peak is reduced to one m/z and one intensity.</li>
+</ol>
+<p>This guide covers the choices that matter in each step, then large files.</p>
+<section id="grouping-analyzer-and-tolerance" class="level2">
+<h2 class="anchored" data-anchor-id="grouping-analyzer-and-tolerance">Grouping: analyzer and tolerance</h2>
+<p>A new group starts between two adjacent points <code>m &lt; m'</code> when <code>m' - m &gt;= delta(m)</code>. With <code>t = mz_tol_da_ms*</code> and <code>p = mz_tol_ppm_ms*</code>:</p>
 <ul>
-<li><code>domain_scaling = "tof"</code> (default), <code>"orbitrap"</code>, <code>"fticr"</code>: <code>delta(m) = t * (m / mz_ref)^alpha + 1e-6 * p * m</code> with <code>alpha = 0.5</code> (TOF), <code>1.5</code> (Orbitrap), and <code>2.0</code> (FT-ICR).</li>
+<li><code>domain_scaling = "tof"</code> (default), <code>"orbitrap"</code>, <code>"fticr"</code>: <code>delta(m) = t * (m / mz_ref)^alpha + 1e-6 * p * m</code>, where <code>alpha</code> follows how the profile point spacing of the analyzer grows with m/z.</li>
 <li><code>domain_scaling = "linear"</code>: <code>delta(m) = t + 1e-6 * p * m</code>.</li>
-<li><code>domain_scaling = "legacy"</code>: <code>MsCoreUtils::group()</code> on <code>sqrt(m)</code> when <code>time_domain = TRUE</code> (kept for reproducing <code>0.0.0.9004</code> results; effective tolerance is roughly <code>2x</code> nominal and scales with <code>min(mz)</code>).</li>
+<li><code>domain_scaling = "legacy"</code>: the grouping of version <code>0.0.0.9004</code>, on <code>sqrt(m)</code> when <code>time_domain = TRUE</code>. Its effective tolerance is about twice the nominal one and depends on the lowest m/z of each spectrum; use it only to reproduce earlier results.</li>
 </ul>
-<p>Adjacent points are grouped while their distance stays below <code>delta(m)</code>, so <code>mz_tol_da_*</code> should be about 1.5 times the profile point spacing at <code>mz_ref</code>: above one spacing, or every point ends up in its own group, and below two, so that one missing point separates two peaks. Recommended presets:</p>
 <table class="caption-top table">
-<colgroup>
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-<col style="width: 25%">
-</colgroup>
 <thead>
 <tr class="header">
 <th>Analyzer</th>
 <th><code>domain_scaling</code></th>
 <th><code>mz_ref</code></th>
-<th>Exponent <code>alpha</code></th>
+<th><code>alpha</code></th>
 </tr>
 </thead>
 <tbody>
@@ -295,17 +298,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Constant m/z spacing</td>
 <td><code>"linear"</code></td>
 <td>unused</td>
-<td><code>0.0</code></td>
-</tr>
-<tr class="odd">
-<td>Backward compatibility (0.0.0.9004)</td>
-<td><code>"legacy"</code></td>
-<td>unused</td>
-<td><code>0.5</code> (<code>sqrt(m)</code>)</td>
+<td><code>0</code></td>
 </tr>
 </tbody>
 </table>
-<p>Compare the effective local tolerance <code>delta(m)</code> (in Da) across <code>m/z</code> when <code>t = 0.0025</code> Da and <code>p = 5</code> ppm:</p>
+<p>Set <code>mz_tol_da_ms*</code> to about 1.5 times the profile point spacing at <code>mz_ref</code>. At one spacing or less every point forms its own group; at two or more a missing point no longer separates two peaks.</p>
+<p>The tolerance <code>delta(m)</code> for <code>t = 0.0025</code> and <code>p = 5</code>:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>mz_grid <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">400</span>, <span class="dv">800</span>)</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>tol_da <span class="ot">&lt;-</span> <span class="fl">0.0025</span></span>
@@ -331,9 +329,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 </section>
-<section id="overlapping-peaks-estimators-deconvolution-and-baseline-subtraction" class="level2">
-<h2 class="anchored" data-anchor-id="overlapping-peaks-estimators-deconvolution-and-baseline-subtraction">Overlapping peaks: estimators, deconvolution, and baseline subtraction</h2>
-<p>With overlapping peaks on a non-zero baseline, the default power-weighted mean (<code>centroid_method = "weighted"</code>, <code>intensity_method = "func"</code>) shifts centroids toward the shared saddle and attenuates peak heights on coarse grids. Enabling log-quadratic Gaussian fitting (<code>centroid_method = "gaussian"</code>), interpolated apex intensity (<code>intensity_method = "gaussian_apex"</code>), iterative Gauss-Seidel tail subtraction (<code>deconvolve = TRUE</code>), and edge-baseline subtraction (<code>baseline_subtract = TRUE</code>) recovers both the minor peak position and apex height accurately.</p>
+<section id="splitting-and-estimation-overlapping-peaks" class="level2">
+<h2 class="anchored" data-anchor-id="splitting-and-estimation-overlapping-peaks">Splitting and estimation: overlapping peaks</h2>
+<p>A group is split at a valley when the valley intensity is at most <code>valley_ratio</code> times the lower of the two maxima around it. The defaults then report the intensity-weighted mean m/z (<code>centroid_method = "weighted"</code>) and the maximum intensity (<code>intensity_method = "func"</code> with <code>int_fun_ms* = max</code>). On overlapping peaks both are biased: each peak holds part of its neighbor’s tail, and the highest sampled point is rarely the apex.</p>
+<p>Four options address this:</p>
+<ul>
+<li><code>centroid_method = "gaussian"</code> fits a Gaussian to each peak for its m/z.</li>
+<li><code>intensity_method = "gaussian_apex"</code> reports the height of that fit.</li>
+<li><code>deconvolve = TRUE</code> subtracts the fitted tails of the other peaks of the group and refits, until the estimates are stable.</li>
+<li><code>baseline_subtract = TRUE</code> removes the lower edge intensity of the group before splitting and fitting.</li>
+</ul>
+<p>The example simulates two Gaussian peaks, 35 ppm apart and with a 4:1 intensity ratio, on a constant baseline:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>sigma <span class="ot">&lt;-</span> <span class="fl">0.00425</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>m_true <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fl">500.0000</span>, <span class="fl">500.0175</span>)</span>
@@ -345,174 +351,118 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  a_true[<span class="dv">2</span>] <span class="sc">*</span> <span class="fu">exp</span>(<span class="sc">-</span><span class="fl">0.5</span> <span class="sc">*</span> ((mz_prof <span class="sc">-</span> m_true[<span class="dv">2</span>]) <span class="sc">/</span> sigma)<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  baseline</span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>sp_prof <span class="ot">&lt;-</span> <span class="fu">Spectra</span>(<span class="fu">data.frame</span>(</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">msLevel =</span> <span class="dv">1</span>L,</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">polarity =</span> <span class="dv">1</span>L,</span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">rtime =</span> <span class="dv">10</span>,</span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz =</span> <span class="fu">I</span>(<span class="fu">list</span>(mz_prof)),</span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity =</span> <span class="fu">I</span>(<span class="fu">list</span>(int_prof))</span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>))</span>
-<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>tmp_dir <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">"guide_overlap_"</span>)</span>
-<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(tmp_dir)</span>
-<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>in_mzml <span class="ot">&lt;-</span> <span class="fu">file.path</span>(tmp_dir, <span class="st">"profile_overlap.mzML"</span>)</span>
-<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a><span class="fu">export</span>(sp_prof, <span class="at">backend =</span> <span class="fu">MsBackendMzR</span>(), <span class="at">file =</span> in_mzml)</span>
-<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
-<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> in_mzml,</span>
-<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"profile_"</span>,</span>
-<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"weighted_"</span>,</span>
-<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_datapoints_ms1 =</span> <span class="dv">3</span>L,</span>
-<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_da_ms1 =</span> <span class="fl">0.05</span>,</span>
-<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_ppm_ms1 =</span> <span class="dv">0</span>,</span>
-<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_ratio =</span> <span class="fl">0.7</span>,</span>
-<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_hws =</span> <span class="dv">1</span>L</span>
-<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  mz_prof,</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  int_prof,</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">type =</span> <span class="st">"b"</span>,</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">pch =</span> <span class="dv">16</span>,</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">xlab =</span> <span class="st">"m/z"</span>,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">ylab =</span> <span class="st">"Intensity"</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> m_true, <span class="at">lty =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="centroiding-guide_files/figure-html/overlapping-profile-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Centroid it with the default estimators and with the Gaussian ones:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>sp_prof <span class="ot">&lt;-</span> <span class="fu">Spectra</span>(<span class="fu">data.frame</span>(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">msLevel =</span> <span class="dv">1</span>L,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">polarity =</span> <span class="dv">1</span>L,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">rtime =</span> <span class="dv">10</span>,</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz =</span> <span class="fu">I</span>(<span class="fu">list</span>(mz_prof)),</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity =</span> <span class="fu">I</span>(<span class="fu">list</span>(int_prof))</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>tmp_dir <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">"guide_overlap_"</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(tmp_dir)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>in_mzml <span class="ot">&lt;-</span> <span class="fu">file.path</span>(tmp_dir, <span class="st">"profile_overlap.mzML"</span>)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="fu">export</span>(sp_prof, <span class="at">backend =</span> <span class="fu">MsBackendMzR</span>(), <span class="at">file =</span> in_mzml)</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> in_mzml,</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"profile_"</span>,</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"weighted_"</span>,</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_datapoints_ms1 =</span> <span class="dv">3</span>L,</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_da_ms1 =</span> <span class="fl">0.05</span>,</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_ppm_ms1 =</span> <span class="dv">0</span>,</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_ratio =</span> <span class="fl">0.7</span>,</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_hws =</span> <span class="dv">1</span>L</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> in_mzml,</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"profile_"</span>,</span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"gaussian_"</span>,</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_datapoints_ms1 =</span> <span class="dv">3</span>L,</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_da_ms1 =</span> <span class="fl">0.05</span>,</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_ppm_ms1 =</span> <span class="dv">0</span>,</span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>  <span class="at">centroid_method =</span> <span class="st">"gaussian"</span>,</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity_method =</span> <span class="st">"gaussian_apex"</span>,</span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">deconvolve =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline_subtract =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_ratio =</span> <span class="fl">0.5</span>,</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_hws =</span> <span class="dv">1</span>L</span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>Errors against the simulated positions and heights:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>read_peaks <span class="ot">&lt;-</span> <span class="cf">function</span>(path) {</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">peaksData</span>(<span class="fu">Spectra</span>(path, <span class="at">backend =</span> <span class="fu">MsBackendMzR</span>()))[[<span class="dv">1</span>L]]</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>pk_w <span class="ot">&lt;-</span> <span class="fu">read_peaks</span>(<span class="fu">file.path</span>(tmp_dir, <span class="st">"weighted_overlap.mzML"</span>))</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>pk_g <span class="ot">&lt;-</span> <span class="fu">read_peaks</span>(<span class="fu">file.path</span>(tmp_dir, <span class="st">"gaussian_overlap.mzML"</span>))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(pk_w) <span class="sc">==</span> <span class="dv">2</span>L, <span class="fu">nrow</span>(pk_g) <span class="sc">==</span> <span class="dv">2</span>L)</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>h_true <span class="ot">&lt;-</span> a_true <span class="sc">+</span> baseline</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">estimators =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">"default"</span>, <span class="st">"gaussian"</span>), <span class="at">each =</span> <span class="dv">2</span>L),</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">peak =</span> <span class="fu">c</span>(<span class="dv">1</span>L, <span class="dv">2</span>L, <span class="dv">1</span>L, <span class="dv">2</span>L),</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_error_ppm =</span> <span class="fu">round</span>(</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(pk_w[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true, pk_g[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true) <span class="sc">/</span> m_true <span class="sc">*</span> <span class="fl">1e6</span>,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity_error_pct =</span> <span class="fu">round</span>(</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    (<span class="fu">c</span>(pk_w[, <span class="st">"intensity"</span>], pk_g[, <span class="st">"intensity"</span>]) <span class="sc">-</span> h_true) <span class="sc">/</span> h_true <span class="sc">*</span> <span class="dv">100</span>,</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(comparison, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-23 15:07:04] Processing mzML file: /tmp/RtmpSONKIs/guide_overlap_13fcbe13f2e/profile_overlap.mzML
-INFO [2026-12-23 15:07:04] min datapoints MS1 : 3
-INFO [2026-12-23 15:07:04] min datapoints MS2 : 1
-INFO [2026-12-23 15:07:04] m/z tolerance (Da, MS1) : 0.05
-INFO [2026-12-23 15:07:04] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-23 15:07:04] m/z tolerance (ppm, MS1) : 0
-INFO [2026-12-23 15:07:04] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-23 15:07:04] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-23 15:07:04] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-23 15:07:04] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-23 15:07:04] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-23 15:07:04] m/z weighted : TRUE
-INFO [2026-12-23 15:07:04] Time domain : TRUE
-INFO [2026-12-23 15:07:04] Intensity exponent : 3
-INFO [2026-12-23 15:07:04] Centroid method : weighted
-INFO [2026-12-23 15:07:04] Intensity method : func
-INFO [2026-12-23 15:07:04] Deconvolve : FALSE
-INFO [2026-12-23 15:07:04] Valley ratio : 0.7
-INFO [2026-12-23 15:07:04] Valley hws : 1
-INFO [2026-12-23 15:07:04] Baseline subtract : FALSE
-INFO [2026-12-23 15:07:04] Domain scaling : tof
-INFO [2026-12-23 15:07:04] Reference m/z : 100
-INFO [2026-12-23 15:07:04] Batch size : 4096
-TRACE [2026-12-23 15:07:04] Starting centroiding process for: profile_overlap.mzML
-TRACE [2026-12-23 15:07:04] Processing batch 1 / 1</code></pre>
+<pre><code> estimators peak mz_error_ppm intensity_error_pct
+    default    1         0.05               -0.82
+    default    2        -0.27               -1.08
+   gaussian    1         0.01                0.05
+   gaussian    2        -0.03                0.26</code></pre>
 </div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Writing file centroid_13fc142f727.mzML...OK</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">unlink</span>(tmp_dir, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-23 15:07:05] Exporting: weighted_overlap.mzML
-TRACE [2026-12-23 15:07:05] Making a few fixes inside mzML: weighted_overlap.mzML
-TRACE [2026-12-23 15:07:05] Made fixes inside mzML: weighted_overlap.mzML
-TRACE [2026-12-23 15:07:05] Exported: weighted_overlap.mzML
-SUCCESS [2026-12-23 15:07:05] Successfully centroided: weighted_overlap.mzML</code></pre>
-</div>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] TRUE</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">centroid_one_file</span>(</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> in_mzml,</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"profile_"</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"deconv_"</span>,</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_datapoints_ms1 =</span> <span class="dv">3</span>L,</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_da_ms1 =</span> <span class="fl">0.05</span>,</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_tol_ppm_ms1 =</span> <span class="dv">0</span>,</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">centroid_method =</span> <span class="st">"gaussian"</span>,</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity_method =</span> <span class="st">"gaussian_apex"</span>,</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">deconvolve =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline_subtract =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_ratio =</span> <span class="fl">0.5</span>,</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">valley_hws =</span> <span class="dv">1</span>L</span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>INFO [2026-12-23 15:07:05] Processing mzML file: /tmp/RtmpSONKIs/guide_overlap_13fcbe13f2e/profile_overlap.mzML
-INFO [2026-12-23 15:07:05] min datapoints MS1 : 3
-INFO [2026-12-23 15:07:05] min datapoints MS2 : 1
-INFO [2026-12-23 15:07:05] m/z tolerance (Da, MS1) : 0.05
-INFO [2026-12-23 15:07:05] m/z tolerance (Da, MS2) : 0.0025
-INFO [2026-12-23 15:07:05] m/z tolerance (ppm, MS1) : 0
-INFO [2026-12-23 15:07:05] m/z tolerance (ppm, MS2) : 5
-INFO [2026-12-23 15:07:05] m/z function (MS1) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-23 15:07:05] m/z function (MS2) : function (x, ...)  UseMethod("mean")
-INFO [2026-12-23 15:07:05] Intensity function (MS1) : .Primitive("max")
-INFO [2026-12-23 15:07:05] Intensity function (MS2) : .Primitive("max")
-INFO [2026-12-23 15:07:05] m/z weighted : TRUE
-INFO [2026-12-23 15:07:05] Time domain : TRUE
-INFO [2026-12-23 15:07:05] Intensity exponent : 3
-INFO [2026-12-23 15:07:05] Centroid method : gaussian
-INFO [2026-12-23 15:07:05] Intensity method : gaussian_apex
-INFO [2026-12-23 15:07:05] Deconvolve : TRUE
-INFO [2026-12-23 15:07:05] Valley ratio : 0.5
-INFO [2026-12-23 15:07:05] Valley hws : 1
-INFO [2026-12-23 15:07:05] Baseline subtract : TRUE
-INFO [2026-12-23 15:07:05] Domain scaling : tof
-INFO [2026-12-23 15:07:05] Reference m/z : 100
-INFO [2026-12-23 15:07:05] Batch size : 4096
-TRACE [2026-12-23 15:07:05] Starting centroiding process for: profile_overlap.mzML
-TRACE [2026-12-23 15:07:05] Processing batch 1 / 1</code></pre>
-</div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Writing file centroid_13fc797f0168.mzML...OK</code></pre>
-</div>
-<div class="cell-output cell-output-stdout">
-<pre><code>TRACE [2026-12-23 15:07:05] Exporting: deconv_overlap.mzML
-TRACE [2026-12-23 15:07:05] Making a few fixes inside mzML: deconv_overlap.mzML
-TRACE [2026-12-23 15:07:05] Made fixes inside mzML: deconv_overlap.mzML
-TRACE [2026-12-23 15:07:05] Exported: deconv_overlap.mzML
-SUCCESS [2026-12-23 15:07:05] Successfully centroided: deconv_overlap.mzML</code></pre>
-</div>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] TRUE</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>read_peaks <span class="ot">&lt;-</span> <span class="cf">function</span>(path) {</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">peaksData</span>(<span class="fu">Spectra</span>(path, <span class="at">backend =</span> <span class="fu">MsBackendMzR</span>()))[[<span class="dv">1</span>L]]</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>pk_w <span class="ot">&lt;-</span> <span class="fu">read_peaks</span>(<span class="fu">file.path</span>(tmp_dir, <span class="st">"weighted_overlap.mzML"</span>))</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>pk_d <span class="ot">&lt;-</span> <span class="fu">read_peaks</span>(<span class="fu">file.path</span>(tmp_dir, <span class="st">"deconv_overlap.mzML"</span>))</span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(pk_w) <span class="sc">==</span> <span class="dv">2</span>L, <span class="fu">nrow</span>(pk_d) <span class="sc">==</span> <span class="dv">2</span>L)</span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="fu">c</span>(<span class="st">"weighted"</span>, <span class="st">"weighted"</span>, <span class="st">"gaussian_deconv"</span>, <span class="st">"gaussian_deconv"</span>),</span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">peak =</span> <span class="fu">c</span>(<span class="dv">1</span>L, <span class="dv">2</span>L, <span class="dv">1</span>L, <span class="dv">2</span>L),</span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">mz_ppm_err =</span> <span class="fu">round</span>(</span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(pk_w[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true, pk_d[, <span class="st">"mz"</span>] <span class="sc">-</span> m_true) <span class="sc">/</span> <span class="fu">rep</span>(m_true, <span class="dv">2</span>L) <span class="sc">*</span> <span class="fl">1e6</span>,</span>
-<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
-<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>  ),</span>
-<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">int_rel_err_pct =</span> <span class="fu">round</span>(</span>
-<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    (<span class="fu">c</span>(pk_w[, <span class="st">"intensity"</span>], pk_d[, <span class="st">"intensity"</span>]) <span class="sc">-</span> <span class="fu">rep</span>(a_true <span class="sc">+</span> baseline, <span class="dv">2</span>L)) <span class="sc">/</span></span>
-<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>      <span class="fu">rep</span>(a_true <span class="sc">+</span> baseline, <span class="dv">2</span>L) <span class="sc">*</span> <span class="dv">100</span>,</span>
-<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span></span>
-<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(comparison, <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>          method peak mz_ppm_err int_rel_err_pct
-        weighted    1       0.05           -0.82
-        weighted    2      -0.27           -1.08
- gaussian_deconv    1       0.01            0.05
- gaussian_deconv    2      -0.03            0.26</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">unlink</span>(tmp_dir, <span class="at">recursive =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>With <code>intensity_method = "gaussian_area"</code> or <code>"trapezoid"</code>, single-point peaks span no m/z width, have zero area, and are dropped whatever <code>min_datapoints_ms*</code> is.</p>
+<section id="areas" class="level3">
+<h3 class="anchored" data-anchor-id="areas">Areas</h3>
+<p><code>intensity_method = "gaussian_area"</code> and <code>"trapezoid"</code> report an area, in intensity times m/z, instead of a height. <code>"gaussian_area"</code> always subtracts tails (<code>deconvolve = TRUE</code>). A peak made of a single point has no width, so its area is zero and it is dropped whatever <code>min_datapoints_ms*</code> is.</p>
 </section>
-<section id="large-files-and-directory-runs-batch_size-and---workers" class="level2">
-<h2 class="anchored" data-anchor-id="large-files-and-directory-runs-batch_size-and---workers">Large files and directory runs (<code>batch_size</code> and <code>--workers</code>)</h2>
-<p>Within a file, <code>batch_size</code> (default <code>4096L</code>) bounds peak memory by processing scans in sequential chunks before concatenating and updating the <code>indexedmzML</code> index and SHA-1 checksum:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"large_run.mzML"</span>,</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>,</span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span>,</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">batch_size =</span> <span class="dv">1024</span>L</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>For multi-file directories, the CLI (<code>inst/scripts/centroiding.R</code>) parallelizes across files via <code>--workers</code> (<code>BiocParallel::SnowParam()</code>) while keeping per-file batching bounded by <code>--batch-size</code>:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--directory</span> <span class="st">"/path/to/profiles/"</span> <span class="dt">\</span></span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pattern</span> <span class="st">"/profiles/"</span> <span class="dt">\</span></span>
-<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--replacement</span> <span class="st">"/profiles_centroided/"</span> <span class="dt">\</span></span>
-<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--domain-scaling</span> tof <span class="dt">\</span></span>
-<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--mz-ref</span> 100 <span class="dt">\</span></span>
-<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">--batch-size</span> 1024 <span class="dt">\</span></span>
-<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--workers</span> 4</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="large-files-and-many-files" class="level2">
+<h2 class="anchored" data-anchor-id="large-files-and-many-files">Large files and many files</h2>
+<p><code>batch_size</code> (default <code>4096L</code>) is the number of spectra held in memory at a time. Lower it for files with very large spectra:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"large_run.mzML"</span>,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"_centroided.mzML"</span>,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">batch_size =</span> <span class="dv">1024</span>L</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>One file is always processed serially. The command-line script processes the files of a directory in parallel with <code>--workers</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--directory</span> <span class="st">"/path/to/profiles/"</span> <span class="dt">\</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pattern</span> <span class="st">"/profiles/"</span> <span class="dt">\</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--replacement</span> <span class="st">"/profiles_centroided/"</span> <span class="dt">\</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--batch-size</span> 1024 <span class="dt">\</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--workers</span> 4</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 
 
 </section>

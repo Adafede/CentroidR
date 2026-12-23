@@ -214,7 +214,15 @@ window.Quarto = {
   <ul>
   <li><a href="#centroidr" id="toc-centroidr" class="nav-link active" data-scroll-target="#centroidr">CentroidR</a>
   <ul class="collapse">
-  <li><a href="#centroidr-0.0.0.9005" id="toc-centroidr-0.0.0.9005" class="nav-link" data-scroll-target="#centroidr-0.0.0.9005">CentroidR 0.0.0.9005</a></li>
+  <li><a href="#centroidr-0.0.0.9005" id="toc-centroidr-0.0.0.9005" class="nav-link" data-scroll-target="#centroidr-0.0.0.9005">CentroidR 0.0.0.9005</a>
+  <ul class="collapse">
+  <li><a href="#grouping" id="toc-grouping" class="nav-link" data-scroll-target="#grouping">Grouping</a></li>
+  <li><a href="#splitting" id="toc-splitting" class="nav-link" data-scroll-target="#splitting">Splitting</a></li>
+  <li><a href="#estimation" id="toc-estimation" class="nav-link" data-scroll-target="#estimation">Estimation</a></li>
+  <li><a href="#spectra-and-files" id="toc-spectra-and-files" class="nav-link" data-scroll-target="#spectra-and-files">Spectra and files</a></li>
+  <li><a href="#command-line" id="toc-command-line" class="nav-link" data-scroll-target="#command-line">Command line</a></li>
+  <li><a href="#other" id="toc-other" class="nav-link" data-scroll-target="#other">Other</a></li>
+  </ul></li>
   <li><a href="#centroidr-0.0.0.9004" id="toc-centroidr-0.0.0.9004" class="nav-link" data-scroll-target="#centroidr-0.0.0.9004">CentroidR 0.0.0.9004</a></li>
   <li><a href="#centroidr-0.0.0.9003" id="toc-centroidr-0.0.0.9003" class="nav-link" data-scroll-target="#centroidr-0.0.0.9003">CentroidR 0.0.0.9003</a></li>
   <li><a href="#centroidr-0.0.0.9002" id="toc-centroidr-0.0.0.9002" class="nav-link" data-scroll-target="#centroidr-0.0.0.9002">CentroidR 0.0.0.9002</a></li>
@@ -234,48 +242,65 @@ window.Quarto = {
 <h1>CentroidR</h1>
 <section id="centroidr-0.0.0.9005" class="level2">
 <h2 class="anchored" data-anchor-id="centroidr-0.0.0.9005">CentroidR 0.0.0.9005</h2>
+<p>Results differ from 0.0.0.9004 with default arguments. <code>domain_scaling = "legacy"</code> reproduces the earlier grouping.</p>
+<section id="grouping" class="level3">
+<h3 class="anchored" data-anchor-id="grouping">Grouping</h3>
 <ul>
-<li>The exported <code>mzML</code> records peak picking (<code>MS:1000035</code>) in its <code>&lt;dataProcessingList&gt;</code> when at least one spectrum was centroided. Centroided files carried no trace of the processing that produced them.</li>
-<li>Documentation: <code>mz_tol_da_*</code> should be about 1.5 times the profile point spacing at <code>mz_ref</code>, not equal to it. With a tolerance equal to the spacing and <code>mz_tol_ppm_* = 0</code>, nearly every point of a TOF spectrum forms its own group.</li>
-<li>Valley splitting no longer depends on the direction of the m/z axis. Tied valley minima (common once <code>baseline_subtract = TRUE</code> clamps intensities to zero) were split at the first one and plateau maxima counted at their first point only; ties are now split at their center and plateaus flagged at both ends.</li>
-<li>A spectrum in which no peak passes the filters is written as an empty centroid spectrum. Its profile points with intensity &gt; 0 used to be restored and the spectrum kept flagged as profile, so one output file mixed centroid and profile spectra.</li>
-<li><code>intensity_method = "gaussian_area"</code> implies <code>deconvolve = TRUE</code>. Without tail subtraction the Gaussian fitted to each sub-peak of a split group included its neighbors’ tails and overestimated the area (+19% for an equal doublet 3 sigma apart).</li>
-<li><code>intensity_method = "gaussian_area"</code> and <code>"trapezoid"</code> report zero area for a peak of a single point (and for points of identical m/z), which drops it. They reported its height, a value in other units and orders of magnitude above the areas in the same spectrum.</li>
-<li><code>deconvolve = TRUE</code> with <code>intensity_method = "trapezoid"</code> integrates each sub-peak over the whole split group after subtracting the other tails. It integrated the sub-peak’s own segment only, which cut off its own tails (-11% for an equal doublet 3 sigma apart).</li>
-<li>Spectra already flagged <code>centroided = TRUE</code> in the input are passed through unmodified. They were grouped like profile points, which merged centroids closer than the tolerance into one peak.</li>
-<li><code>deconvolve = TRUE</code> repeats the Gauss-Seidel tail subtraction until m/z and amplitudes are stable instead of stopping after two passes. Two passes left an equal doublet 2.5 sigma apart with amplitudes off by -11% and +4% and Gaussian areas off by -21% and +19%.</li>
-<li>Valley splitting cuts a group at all zero-intensity valleys in one pass. A continuously sampled spectrum with zeros between its peaks needed one recursion level per peak and failed with a stack overflow beyond a few thousand peaks.</li>
-<li>Harden peak math, deconvolution, path guards, and streaming mzML indexing: stream SHA-1 <code>&lt;fileChecksum&gt;</code> for files exceeding 2 GiB, share split-valley points symmetrically with sum conservation, isolate per-worker CLI logs, remove duplicate metadata aggregation, and default unknown spectrum polarity to <code>-1L</code>.</li>
-<li>Reduce memory allocation and runtime in <code>.peaks_combine()</code>, <code>.eval_intensity_gate()</code>, and <code>.fit_gaussian_peak()</code> via direct factor splitting, radix-sorted group maxima, and skipping unused trapezoidal fallback area integration when <code>intensity_method != "gaussian_area"</code>.</li>
-<li>Raise CI coverage floor to 99%, add executable examples in <code>centroid_one_file()</code>, and fix roxygen formatting for <code>valley_hws</code>.</li>
-<li>Switch default <code>domain_scaling</code> from <code>"legacy"</code> to <code>"tof"</code> (<code>mz_ref = 100</code>) and document analyzer presets for TOF, Orbitrap (<code>mz_ref = 200</code>), and FT-ICR (<code>mz_ref = 400</code>) in <code>centroid_one_file()</code>, <code>README.qmd</code>, and the user guide article (<code>vignettes/articles/centroiding-guide.qmd</code>).</li>
-<li>Add <code>digest</code> to <code>inst/Dockerfile</code> and <code>CONTRIBUTING.md</code>.</li>
-<li>Make output publishing atomic across XML rewriting: <code>.fix_xml()</code> now runs on the sibling temporary file before <code>.replace_file()</code> moves it to the target path, so an XML error or interruption never leaves an unfixed output file.</li>
-<li>Enforce <code>min_datapoints_ms*</code> and custom <code>intensity_method</code> / <code>int_fun_ms*</code> gating uniformly on isolated single-point groups as well as multi-point groups, while keeping the zero-copy fast path for <code>min_datapoints_ms* = 1L</code> with <code>intensity_method = "func"</code>.</li>
-<li>Normalize ProteoWizard/mzR non-<code>xs:double</code> literals (<code>inf</code>, <code>-inf</code>, <code>-nan</code>) alongside <code>nan</code> in <code>.fix_xml()</code>, recomputing indexedmzML byte offsets when <code>-nan</code> shortens byte lengths.</li>
-<li>Speed up pure-R processing by slicing MS levels directly, skipping empty MS levels, avoiding split-list wrapping when no group splits, adding vectorized <code>base::max</code>/<code>base::sum</code> intensity gating, guarding XML literal regex scans, and deferring Gaussian fallback centroid calculation until needed.</li>
-<li>Expose <code>batch_size = 4096L</code> in <code>centroid_one_file()</code> and <code>--batch-size</code> and <code>--workers</code> (via <code>BiocParallel::SnowParam()</code>) in <code>inst/scripts/centroiding.R</code>.</li>
-<li>Harden edge-case handling: sort non-monotonic <code>m/z</code> values uniformly across all <code>domain_scaling</code> modes, reject non-finite <code>m/z</code> in <code>.group_mz_domain()</code>, filter non-finite (<code>NaN</code>/<code>Inf</code>) peaks consistently in <code>.peaks_combine()</code>, and validate indexedmzML <code>&lt;offset&gt;</code>, <code>&lt;indexListOffset&gt;</code>, and <code>&lt;fileChecksum&gt;</code> elements in <code>.fix_xml()</code>.</li>
-<li>The indexedmzML SHA-1 <code>&lt;fileChecksum&gt;</code> is recomputed after the <code>&lt;run id&gt;</code> rewrite. Adds <code>digest</code> to Imports.</li>
-<li><code>&lt;run id&gt;</code> is written as a valid XML NCName: characters outside <code>[A-Za-z0-9._-]</code> become <code>_</code>, and <code>_</code> is prepended when the file name does not start with a letter or <code>_</code>.</li>
-<li>The log-quadratic Gaussian fit (<code>centroid_method = "gaussian"</code>) is weighted by <span class="math inline">\(y^2\)</span> as in Guo (2011) instead of <span class="math inline">\(y^p\)</span> with <code>intensity_exponent</code>; <code>intensity_exponent</code> only affects the power-weighted mean.</li>
-<li>Fix indexedmzML byte offsets after the <code>&lt;run id&gt;</code> rewrite; every index entry pointed as many bytes away from its element as the output file name differs in length from <code>Experiment_1</code>.</li>
-<li><code>deconvolve = TRUE</code> subtracts Gaussian tails only from sub-peaks with a valid log-quadratic fit. Sub-peaks without one used <code>int_fun_ms*</code> (for example <code>sum</code>) as amplitude and half their m/z range as width, which shifted the m/z and apex of neighboring peaks. Without a valid fit, <code>"gaussian_apex"</code> now reports the observed maximum instead of <code>int_fun_ms*</code>.</li>
-<li><code>domain_scaling</code> <code>"linear"</code>, <code>"tof"</code>, <code>"orbitrap"</code>, and <code>"fticr"</code> use the boundary rule of <code>MsCoreUtils::group()</code> (left point, <code>&gt;=</code>); <code>"linear"</code> now equals <code>"legacy"</code> with <code>time_domain = FALSE</code>.</li>
-<li>Valley splitting uses the same edge-baseline rule as the estimators under <code>baseline_subtract = TRUE</code>.</li>
-<li>Document the effective tolerance of <code>domain_scaling = "legacy"</code> with <code>time_domain = TRUE</code>, which is about twice the nominal Da and ppm values and depends on the lowest m/z of each spectrum.</li>
-<li>Replace immediate-neighbor valley scoring in <code>.split_peak_group()</code> with a 1D Morse-Smale topological prominence (watershed basin) saddle ratio so small noise ripples inside a valley no longer prevent splitting two well-separated major peaks.</li>
-<li>Add <code>centroid_method = c("weighted", "gaussian", "func")</code> implementing an apex-centered weighted log-quadratic (Guo-Caruana) Gaussian estimator that eliminates sampling-phase (pixel-locking) and asymmetric truncation <span class="math inline">\(m/z\)</span> bias, with automatic fallback on <span class="math inline">\(&lt; 3\)</span> points or non-concave profiles.</li>
-<li>Add <code>intensity_method = c("func", "gaussian_apex", "gaussian_area", "trapezoid")</code> to support continuous log-quadratic apex interpolation (eliminating picket-fence intensity attenuation), analytical Gaussian peak area (<span class="math inline">\(A\sigma\sqrt{2\pi}\)</span>), and numerical trapezoidal integration.</li>
-<li>Add <code>deconvolve = TRUE</code> to perform 2-pass Gauss-Seidel Gaussian tail subtraction across split multiplet sub-peaks before estimating centroids and abundances.</li>
-<li>Add <code>domain_scaling = c("tof", "orbitrap", "fticr", "linear", "legacy")</code> and <code>mz_ref</code> for exact local Jacobian mass-analyzer spacing laws (<span class="math inline">\(\Delta m \propto m^\alpha\)</span> with <span class="math inline">\(\alpha \in \{0, 0.5, 1.5, 2.0\}\)</span>) directly in <span class="math inline">\(m/z\)</span> space without <span class="math inline">\(2 \times\)</span> ppm distortion or sensitivity to <code>min(mz)</code>.</li>
-<li>Add <code>valley_ratio</code>, <code>valley_hws</code>, and <code>baseline_subtract</code> parameters to <code>centroid_one_file()</code> and the CLI (<code>inst/scripts/centroiding.R</code>) for local edge-baseline subtraction and fine-grained valley splitting control.</li>
-<li>Fix <code>.fit_gaussian_peak()</code> and <code>.deconvolve_subpeaks()</code> so net Gaussian amplitude and continuous apex above baseline remain distinct, preventing baseline-inflated Gaussian areas and deconvolved tail subtraction.</li>
-<li>Route unsplit peak groups cleanly and support all <code>centroid_method</code>/<code>intensity_method</code> combinations under <code>deconvolve = TRUE</code>; enforce <code>intensity_exponent &gt;= 0</code> and clamp negative intensities in weight and trapezoidal calculations.</li>
-<li>Refuse in-place self-overwrite when <code>pattern</code>/<code>replacement</code> resolves <code>outf</code> to the input <code>file</code> (returning <code>FALSE</code>), preserve valid zero-valued spectrum metadata (such as <code>rtime = 0</code>), preserve MS3+ and missing-level scans unmodified in original acquisition order, isolate batch temporary files per run, and skip redundant single-batch re-export.</li>
-<li>Remove package startup banner (<code>.onAttach()</code>).</li>
-<li>Enforce non-zero CLI exit codes (<code>1</code> on runtime/input failure, <code>2</code> on invalid options or usage) and strict option parsing in <code>inst/scripts/centroiding.R</code>.</li>
+<li>New <code>domain_scaling</code> (<code>"tof"</code>, <code>"orbitrap"</code>, <code>"fticr"</code>, <code>"linear"</code>, <code>"legacy"</code>) and <code>mz_ref</code>: the tolerance follows the analyzer’s sampling law, <span class="math inline">\(\delta(m) = t (m / m_{ref})^\alpha + 10^{-6} p\,m\)</span>. The default changes from the <code>sqrt(m)</code> grouping of 0.0.0.9004 (now <code>"legacy"</code>) to <code>"tof"</code> with <code>mz_ref = 100</code>. The effective tolerance of <code>"legacy"</code> is about twice the nominal one and depends on the lowest m/z of each spectrum.</li>
+<li><code>mz_tol_da_*</code> should be about 1.5 times the profile point spacing at <code>mz_ref</code>. At one spacing or less, nearly every point forms its own group.</li>
+<li>Unsorted m/z values are sorted, and non-finite m/z or intensity values are dropped, before grouping.</li>
 </ul>
+</section>
+<section id="splitting" class="level3">
+<h3 class="anchored" data-anchor-id="splitting">Splitting</h3>
+<ul>
+<li>New <code>valley_ratio</code>, <code>valley_hws</code>, and <code>baseline_subtract</code>.</li>
+<li>A valley is scored against the highest maxima on each side up to the next deeper valley, instead of its immediate neighbors, so a noise ripple inside a valley no longer prevents a split.</li>
+<li>A group is cut at all its zero-intensity valleys in one pass; spectra with thousands of zero-separated peaks no longer overflow the stack.</li>
+<li>The split does not depend on the direction of the m/z axis: tied valley minima are cut at their center and plateau maxima are found from both ends.</li>
+</ul>
+</section>
+<section id="estimation" class="level3">
+<h3 class="anchored" data-anchor-id="estimation">Estimation</h3>
+<ul>
+<li>New <code>centroid_method</code> (<code>"weighted"</code>, <code>"gaussian"</code>, <code>"func"</code>): <code>"gaussian"</code> is a log-quadratic fit weighted by <span class="math inline">\(I^2\)</span> (Caruana 1986, Guo 2011) that falls back to the weighted mean without a valid fit.</li>
+<li>New <code>intensity_method</code> (<code>"func"</code>, <code>"gaussian_apex"</code>, <code>"gaussian_area"</code>, <code>"trapezoid"</code>).</li>
+<li>New <code>deconvolve</code>: sub-peaks of a split group are refitted after subtracting the Gaussian tails of the others, until m/z and amplitudes are stable. Only sub-peaks with a valid fit are subtracted.</li>
+<li><code>"gaussian_area"</code> implies <code>deconvolve = TRUE</code>; without tail subtraction the area of an equal doublet 3 sigma apart is 19% too high.</li>
+<li><code>"trapezoid"</code> with <code>deconvolve = TRUE</code> integrates each sub-peak over the whole split group.</li>
+<li><code>"gaussian_area"</code> and <code>"trapezoid"</code> report zero area for a peak of a single point, which drops it.</li>
+<li><code>intensity_exponent</code> must be at least 0.</li>
+<li><code>min_datapoints_ms*</code> and the positive-intensity filter apply to single-point groups as to any other, for every estimator.</li>
+</ul>
+</section>
+<section id="spectra-and-files" class="level3">
+<h3 class="anchored" data-anchor-id="spectra-and-files">Spectra and files</h3>
+<ul>
+<li>Spectra already flagged <code>centroided = TRUE</code> are copied unchanged instead of being grouped again, as are MS3+ spectra and spectra without an MS level. The order of spectra is kept.</li>
+<li>A spectrum in which no peak passes the filters is written as an empty centroid spectrum. Its profile points used to be written back.</li>
+<li>Metadata equal to zero (such as <code>rtime = 0</code>) is kept; unknown polarity is written as <code>-1</code>.</li>
+<li>The output records peak picking (<code>MS:1000035</code>) in <code>&lt;dataProcessingList&gt;</code>.</li>
+<li><code>&lt;run id&gt;</code> is a valid XML NCName, the indexedmzML byte offsets point at their elements again after the <code>&lt;run id&gt;</code> rewrite, and the SHA-1 <code>&lt;fileChecksum&gt;</code> is recomputed (also for files above 2 GiB). Adds <code>digest</code> to Imports.</li>
+<li><code>inf</code>, <code>-inf</code>, and <code>-nan</code> literals written by mzR are replaced by valid <code>xs:double</code> values, as <code>nan</code> already was.</li>
+<li>The output is fixed before it is moved into place, so a failure never leaves an unfinished file at the output path.</li>
+<li>An output path equal to the input path is refused (<code>FALSE</code>).</li>
+<li>New <code>batch_size</code> (default <code>4096L</code>).</li>
+</ul>
+</section>
+<section id="command-line" class="level3">
+<h3 class="anchored" data-anchor-id="command-line">Command line</h3>
+<ul>
+<li>New <code>--batch-size</code> and <code>--workers</code> (files of a directory in parallel).</li>
+<li>Exit status <code>1</code> on input or processing failure and <code>2</code> on usage errors; option values are parsed strictly.</li>
+</ul>
+</section>
+<section id="other" class="level3">
+<h3 class="anchored" data-anchor-id="other">Other</h3>
+<ul>
+<li>No startup message.</li>
+<li>Faster and leaner processing of large spectra.</li>
+</ul>
+</section>
 </section>
 <section id="centroidr-0.0.0.9004" class="level2">
 <h2 class="anchored" data-anchor-id="centroidr-0.0.0.9004">CentroidR 0.0.0.9004</h2>

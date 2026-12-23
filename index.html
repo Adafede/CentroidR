@@ -245,10 +245,10 @@ div.csl-indent {
   <li><a href="#use" id="toc-use" class="nav-link" data-scroll-target="#use">Use</a>
   <ul class="collapse">
   <li><a href="#single-file" id="toc-single-file" class="nav-link" data-scroll-target="#single-file">Single file</a></li>
-  <li><a href="#analyzer-presets" id="toc-analyzer-presets" class="nav-link" data-scroll-target="#analyzer-presets">Analyzer presets</a></li>
   <li><a href="#multiple-files" id="toc-multiple-files" class="nav-link" data-scroll-target="#multiple-files">Multiple files</a></li>
   <li><a href="#docker" id="toc-docker" class="nav-link" data-scroll-target="#docker">Docker</a></li>
   </ul></li>
+  <li><a href="#choosing-parameters" id="toc-choosing-parameters" class="nav-link" data-scroll-target="#choosing-parameters">Choosing parameters</a></li>
   <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">Limitations</a></li>
   <li><a href="#citation" id="toc-citation" class="nav-link" data-scroll-target="#citation">Citation</a></li>
   <li><a href="#additional-software-credits" id="toc-additional-software-credits" class="nav-link" data-scroll-target="#additional-software-credits">Additional software credits</a></li>
@@ -267,14 +267,21 @@ div.csl-indent {
 <h1>CentroidR <img src="https://raw.githubusercontent.com/adafede/CentroidR/main/man/figures/logo.svg" align="right" height="139"></h1>
 <!-- badges: start -->
 <p><a href="https://lifecycle.r-lib.org/articles/stages.html#experimental"><img src="https://img.shields.io/badge/lifecycle-experimental-orange.svg" class="img-fluid" alt="Lifecycle: experimental"></a> <a href="https://github.com/adafede/CentroidR/actions/workflows/R-CMD-check.yaml"><img src="https://github.com/adafede/CentroidR/actions/workflows/R-CMD-check.yaml/badge.svg" class="img-fluid" alt="R-CMD-check"></a> <a href="https://app.codecov.io/gh/adafede/CentroidR"><img src="https://codecov.io/gh/adafede/CentroidR/graph/badge.svg" class="img-fluid" alt="Codecov test coverage"></a> <a href="https://adafede.r-universe.dev/CentroidR"><img src="https://adafede.r-universe.dev/CentroidR/badges/version?&amp;color=blue&amp;style=classic.png" class="img-fluid" alt="r-universe badge"></a> <a href="https://hub.docker.com/r/adafede/centroidr/"><img src="https://badgen.net/badge/docker/centroidr?icon&amp;label.png" class="img-fluid" alt="Docker"></a> <a href="https://doi.org/10.5281/zenodo.17250307"><img src="https://zenodo.org/badge/921724027.svg" class="img-fluid" alt="DOI"></a> <!-- badges: end --></p>
-<p>Experimental R package and CLI for centroiding profile-mode <code>mzML</code> mass spectra.</p>
-<p>Inspired by the original workflow at <a href="https://github.com/EuracBiomedicalResearch/batch_centroid" class="uri">https://github.com/EuracBiomedicalResearch/batch_centroid</a>, <code>CentroidR</code> supports independent MS1 and MS2 tolerances, 1D Morse-Smale topological prominence valley splitting, optional local edge-baseline subtraction, power-weighted or apex-centered log-quadratic Gaussian m/z estimation, iterative Gauss-Seidel multiplet tail subtraction, and analyzer-specific m/z domain scaling (<code>tof</code>, <code>orbitrap</code>, <code>fticr</code>, <code>linear</code>, <code>legacy</code>).</p>
+<p>Experimental R package and command-line script that turn profile-mode <code>mzML</code> mass spectra into centroided <code>mzML</code>.</p>
+<p>Based on the workflow at <a href="https://github.com/EuracBiomedicalResearch/batch_centroid" class="uri">https://github.com/EuracBiomedicalResearch/batch_centroid</a>. In each MS1 and MS2 spectrum, <code>CentroidR</code>:</p>
+<ol type="1">
+<li>groups adjacent profile points with an m/z tolerance that follows the analyzer’s sampling law (TOF, Orbitrap, FT-ICR, or constant),</li>
+<li>splits a group at the valleys between its local maxima,</li>
+<li>reports one m/z and one intensity per peak: intensity-weighted mean or Gaussian fit for m/z; maximum, fitted apex, or area for intensity.</li>
+</ol>
+<p>Overlapping peaks can be refitted after subtracting each other’s Gaussian tails (<code>deconvolve</code>), and a local baseline can be removed (<code>baseline_subtract</code>).</p>
 <section id="requirements" class="level2">
 <h2 class="anchored" data-anchor-id="requirements">Requirements</h2>
 <ul>
-<li><strong>Profile-mode <code>mzML</code> files</strong> (<code>R &gt;= 4.5.0</code> when running outside Docker).</li>
+<li>Profile-mode <code>mzML</code> files.</li>
+<li>R &gt;= 4.5.0, or Docker.</li>
 </ul>
-<p>Vendor raw files (including Sciex <code>.wiff</code> and <code>.wiff2</code>) can be converted to profile <code>mzML</code> first with ProteoWizard <code>msconvert</code>:</p>
+<p>Vendor raw files (including Sciex <code>.wiff</code> and <code>.wiff2</code>) can be converted to profile <code>mzML</code> with ProteoWizard <code>msconvert</code>:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-it</span> <span class="at">--rm</span> <span class="at">-e</span> WINEDEBUG=-all <span class="at">-v</span> .:/data <span class="dt">\</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses <span class="dt">\</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  wine msconvert <span class="st">"/data/raw/spectra.wiff"</span> <span class="at">--ignoreUnknownInstrumentError</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -293,6 +300,7 @@ div.csl-indent {
 </section>
 <section id="use" class="level2">
 <h2 class="anchored" data-anchor-id="use">Use</h2>
+<p>The output path is the input path with <code>pattern</code> replaced by <code>replacement</code>.</p>
 <section id="single-file" class="level3">
 <h3 class="anchored" data-anchor-id="single-file">Single file</h3>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
@@ -300,80 +308,103 @@ div.csl-indent {
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"/profile/"</span>,</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"/profile_centroided/"</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>For Gaussian m/z centroiding, continuous apex interpolation, multiplet tail subtraction, and edge-baseline subtraction (using the default <code>"tof"</code> scaling):</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"path_to_your/profile/spectra.mzML"</span>,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"/profile/"</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"/profile_centroided/"</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">centroid_method =</span> <span class="st">"gaussian"</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity_method =</span> <span class="st">"gaussian_apex"</span>,</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">deconvolve =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline_subtract =</span> <span class="cn">TRUE</span></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</section>
-<section id="analyzer-presets" class="level3">
-<h3 class="anchored" data-anchor-id="analyzer-presets">Analyzer presets</h3>
-<p><code>domain_scaling</code> defaults to <code>"tof"</code> (<code>mz_ref = 100</code>). Adjacent profile points are grouped while their distance stays below the tolerance, so set <code>mz_tol_da_*</code> to about 1.5 times the profile point spacing at <code>mz_ref</code>: above one spacing, or every point ends up in its own group, and below two, so that one missing point separates two peaks. Recommended presets:</p>
-<ul>
-<li><strong>TOF</strong> (default): <code>domain_scaling = "tof"</code>, <code>mz_ref = 100</code></li>
-<li><strong>Orbitrap</strong>: <code>domain_scaling = "orbitrap"</code>, <code>mz_ref = 200</code></li>
-<li><strong>FT-ICR</strong>: <code>domain_scaling = "fticr"</code>, <code>mz_ref = 400</code></li>
-<li><strong>Constant m/z spacing</strong>: <code>domain_scaling = "linear"</code></li>
-<li><strong>Backward compatibility (0.0.0.9004)</strong>: <code>domain_scaling = "legacy"</code></li>
-</ul>
-<p>From the command line:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--file</span> <span class="st">"path_to_your/profile/spectra.mzML"</span> <span class="dt">\</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pattern</span> <span class="st">"/profile/"</span> <span class="dt">\</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--replacement</span> <span class="st">"/profile_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The same from the command line:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--file</span> <span class="st">"path_to_your/profile/spectra.mzML"</span> <span class="dt">\</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pattern</span> <span class="st">"/profile/"</span> <span class="dt">\</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--replacement</span> <span class="st">"/profile_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="multiple-files" class="level3">
 <h3 class="anchored" data-anchor-id="multiple-files">Multiple files</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="st">"path_to_your/profiles/"</span> <span class="sc">|&gt;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list.files</span>(<span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">lapply</span>(</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    CentroidR<span class="sc">::</span>centroid_one_file,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">pattern =</span> <span class="st">"/profiles/"</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">replacement =</span> <span class="st">"/profiles_centroided/"</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>From the command line:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--directory</span> <span class="st">"path_to_your/profiles/"</span> <span class="dt">\</span></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pattern</span> <span class="st">"/profiles/"</span> <span class="dt">\</span></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--replacement</span> <span class="st">"/profiles_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="at">--help</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="st">"path_to_your/profiles/"</span> <span class="sc">|&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list.files</span>(<span class="at">pattern =</span> <span class="st">"</span><span class="sc">\\</span><span class="st">.mzML$"</span>, <span class="at">full.names =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">lapply</span>(</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    CentroidR<span class="sc">::</span>centroid_one_file,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">pattern =</span> <span class="st">"/profiles/"</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">replacement =</span> <span class="st">"/profiles_centroided/"</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The same from the command line (add <code>--workers 4</code> to process files in parallel):</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="dt">\</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--directory</span> <span class="st">"path_to_your/profiles/"</span> <span class="dt">\</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pattern</span> <span class="st">"/profiles/"</span> <span class="dt">\</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--replacement</span> <span class="st">"/profiles_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Every argument of <code>centroid_one_file()</code> has a command-line option:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">Rscript</span> inst/scripts/centroiding.R <span class="at">--help</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
 <section id="docker" class="level3">
 <h3 class="anchored" data-anchor-id="docker">Docker</h3>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> pull adafede/centroidr</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Build from source:</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># docker build -f inst/Dockerfile -t adafede/centroidr .</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>The container sets <code>WORKDIR /home/bioc-user</code> with <code>centroiding.R</code> in the working directory, so mount host data to <code>/data</code>:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="dt">\</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-v</span> /path/to/your:/data <span class="dt">\</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  adafede/centroidr <span class="dt">\</span></span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  Rscript centroiding.R <span class="dt">\</span></span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">--file</span> <span class="st">"/data/profile/spectra.mzML"</span> <span class="dt">\</span></span>
-<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">--pattern</span> <span class="st">"/profile/"</span> <span class="dt">\</span></span>
-<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">--replacement</span> <span class="st">"/profile_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb11"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="dt">\</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-v</span> /path/to/your:/data <span class="dt">\</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>  adafede/centroidr <span class="dt">\</span></span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>  Rscript centroiding.R <span class="dt">\</span></span>
-<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">--directory</span> <span class="st">"/data/profiles/"</span> <span class="dt">\</span></span>
-<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">--pattern</span> <span class="st">"/profiles/"</span> <span class="dt">\</span></span>
-<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">--replacement</span> <span class="st">"/profiles_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>To print all CLI options:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> adafede/centroidr Rscript centroiding.R <span class="at">--help</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> pull adafede/centroidr</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Build from source:</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="co"># docker build -f inst/Dockerfile -t adafede/centroidr .</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The script is in the container’s working directory; mount your data to <code>/data</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">--rm</span> <span class="dt">\</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-v</span> /path/to/your:/data <span class="dt">\</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  adafede/centroidr <span class="dt">\</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  Rscript centroiding.R <span class="dt">\</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">--directory</span> <span class="st">"/data/profiles/"</span> <span class="dt">\</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">--pattern</span> <span class="st">"/profiles/"</span> <span class="dt">\</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">--replacement</span> <span class="st">"/profiles_centroided/"</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </section>
+</section>
+<section id="choosing-parameters" class="level2">
+<h2 class="anchored" data-anchor-id="choosing-parameters">Choosing parameters</h2>
+<p>The defaults (TOF scaling, a tolerance of 0.0025 m/z at m/z 100 plus 5 ppm) do not suit every instrument. Three choices matter most; the guide on the <a href="https://adafede.github.io/CentroidR/">package website</a> shows their effect.</p>
+<ul>
+<li><p><strong>Analyzer</strong>: <code>domain_scaling</code> and <code>mz_ref</code> describe how the profile point spacing grows with m/z.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Analyzer</th>
+<th><code>domain_scaling</code></th>
+<th><code>mz_ref</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TOF (default)</td>
+<td><code>"tof"</code></td>
+<td><code>100</code></td>
+</tr>
+<tr class="even">
+<td>Orbitrap</td>
+<td><code>"orbitrap"</code></td>
+<td><code>200</code></td>
+</tr>
+<tr class="odd">
+<td>FT-ICR</td>
+<td><code>"fticr"</code></td>
+<td><code>400</code></td>
+</tr>
+<tr class="even">
+<td>Constant m/z spacing</td>
+<td><code>"linear"</code></td>
+<td>unused</td>
+</tr>
+</tbody>
+</table>
+<p><code>"legacy"</code> reproduces the grouping of version 0.0.0.9004.</p></li>
+<li><p><strong>Tolerance</strong>: set <code>mz_tol_da_ms1</code> and <code>mz_tol_da_ms2</code> to about 1.5 times the profile point spacing at <code>mz_ref</code>. At one spacing or less every point forms its own group; at two or more a missing point no longer separates two peaks.</p></li>
+<li><p><strong>Estimators</strong>: the defaults report the intensity-weighted mean m/z and the maximum intensity. For overlapping peaks, Gaussian estimates with tail and baseline subtraction are more accurate:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"path_to_your/profile/spectra.mzML"</span>,</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pattern =</span> <span class="st">"/profile/"</span>,</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">replacement =</span> <span class="st">"/profile_centroided/"</span>,</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">centroid_method =</span> <span class="st">"gaussian"</span>,</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">intensity_method =</span> <span class="st">"gaussian_apex"</span>,</span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">deconvolve =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">baseline_subtract =</span> <span class="cn">TRUE</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
+</ul>
 </section>
 <section id="limitations" class="level2">
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
 <ul>
-<li><strong>Format</strong>: Only <code>mzML</code> input and output via <code>Spectra::MsBackendMzR()</code> are supported. Vendor raw files must be converted to profile <code>mzML</code> beforehand.</li>
-<li><strong>MS levels</strong>: MS1 and MS2 scans are centroided with independent parameters; MS3+ or missing-level scans, and scans already flagged as centroided, are preserved unmodified in original chronological order.</li>
-<li><strong>Parallelism</strong>: Processing within a single file runs serially (<code>BiocParallel::SerialParam()</code>) in configurable batches (<code>batch_size = 4096L</code> by default); <code>--directory</code> runs in <code>inst/scripts/centroiding.R</code> can parallelize across files with <code>--workers</code>.</li>
-<li><strong>Output handling</strong>: Output paths that resolve to the input file itself are refused (<code>FALSE</code>) to prevent in-place overwrite, while already-existing output files are skipped (<code>TRUE</code>).</li>
+<li><strong>Format</strong>: input and output are <code>mzML</code> only, read and written with <code>Spectra::MsBackendMzR()</code>.</li>
+<li><strong>MS levels</strong>: only MS1 and MS2 spectra are centroided. Other levels, and spectra already flagged as centroided, are copied unchanged. The order of spectra is kept.</li>
+<li><strong>Empty spectra</strong>: a spectrum in which no peak passes the filters stays in the output without peaks.</li>
+<li><strong>Areas</strong>: <code>intensity_method = "gaussian_area"</code> and <code>"trapezoid"</code> report intensity times m/z, and drop peaks made of a single point.</li>
+<li><strong>Parallelism</strong>: one file is processed serially in batches of <code>batch_size</code> spectra; only the command-line script parallelizes, across files.</li>
+<li><strong>Existing output</strong>: a file whose output already exists is skipped, and an output path equal to the input path is refused.</li>
 </ul>
 </section>
 <section id="citation" class="level2">

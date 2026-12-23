@@ -41,7 +41,10 @@ Do not violate these invariants when modifying `CentroidR`.
   local maxima with half-window `hws` and splitting at the valley minimizing
   `valley / min(left_barrier, right_barrier)` when `peak_floor > 0`,
   `v_val < peak_floor` (preventing flat-plateau splits at `valley_ratio = 1`),
-  and that ratio is `<= valley_ratio`. Splitting shares the valley index
+  and that ratio is `<= valley_ratio`. When `min(ints) >= 0`, all valleys with
+  `v_val == 0` are cut in one pass before scoring (same segments as cutting
+  them one by one, without one recursion level per peak). Splitting shares the
+  valley index
   symmetrically (`seq_len(split_at)` and `split_at:length(idx)`), yielding exact
   reflection symmetry and 100% trapezoidal area conservation (full valley value
   at the shared boundary for continuous integration); on un-deconvolved hard

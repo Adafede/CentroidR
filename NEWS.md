@@ -9,6 +9,10 @@
   amplitudes are stable instead of stopping after two passes. Two passes left
   an equal doublet 2.5 sigma apart with amplitudes off by -11% and +4% and
   Gaussian areas off by -21% and +19%.
+- Valley splitting cuts a group at all zero-intensity valleys in one pass. A
+  continuously sampled spectrum with zeros between its peaks needed one
+  recursion level per peak and failed with a stack overflow beyond a few
+  thousand peaks.
 - Harden peak math, deconvolution, path guards, and streaming mzML indexing:
   stream SHA-1 `<fileChecksum>` for files exceeding 2 GiB, share split-valley
   points symmetrically with sum conservation, isolate per-worker CLI logs,

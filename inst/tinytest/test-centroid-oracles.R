@@ -351,3 +351,21 @@ expect_equal(
   c(.trapezoid_area(mz_e[1:12], int_e[1:12]), 0.3),
   tolerance = 1e-5
 )
+
+## 1f. "gaussian_area" always subtracts the tails of split groups: a Gaussian
+## fitted to a segment that still holds its neighbour's tail overestimates.
+area_run <- centroid_temp_spectra(
+  make_test_spectra(1L, list(mz_c), list(int_c)),
+  min_datapoints_ms1 = 1L,
+  mz_tol_da_ms1 = 0.05,
+  intensity_method = "gaussian_area",
+  valley_ratio = 0.95,
+  domain_scaling = "linear",
+  tag = "area_dec_"
+)
+expect_equal(
+  Spectra::intensity(Spectra::Spectra(area_run$outfile))[[1L]],
+  rep(1000 * 0.004 * sqrt(2 * pi), 2L),
+  tolerance = 1e-4
+)
+unlink(area_run$dir, recursive = TRUE)

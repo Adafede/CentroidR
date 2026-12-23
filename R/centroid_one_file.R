@@ -53,6 +53,9 @@
 #'   maximum without a valid fit), `"gaussian_area"` (\eqn{A \sigma
 #'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
 #'   or `"trapezoid"` (trapezoidal integral over m/z, intensity times m/z).
+#'   `"gaussian_area"` implies `deconvolve = TRUE`, because the area of a
+#'   Gaussian fitted to a sub-peak that still holds its neighbours' tails is
+#'   too large.
 #'   A group of a single point spans no m/z width: its area is zero and it is
 #'   dropped by `"gaussian_area"` and `"trapezoid"`.
 #' @param deconvolve logical(1). If `TRUE`, sub-peaks of a split group are

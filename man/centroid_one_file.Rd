@@ -99,6 +99,9 @@ outside the fitted points), or \code{"func"} (\verb{mz_fun_ms*}). Default:
 maximum without a valid fit), \code{"gaussian_area"} (\eqn{A \sigma
 \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
 or \code{"trapezoid"} (trapezoidal integral over m/z, intensity times m/z).
+\code{"gaussian_area"} implies \code{deconvolve = TRUE}, because the area of a
+Gaussian fitted to a sub-peak that still holds its neighbours' tails is
+too large.
 A group of a single point spans no m/z width: its area is zero and it is
 dropped by \code{"gaussian_area"} and \code{"trapezoid"}.}
 

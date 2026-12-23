@@ -2,6 +2,10 @@
 
 ## CentroidR 0.0.0.9005
 
+- `intensity_method = "gaussian_area"` implies `deconvolve = TRUE`. Without tail
+  subtraction the Gaussian fitted to each sub-peak of a split group included
+  its neighbours' tails and overestimated the area (+19% for an equal doublet
+  3 sigma apart).
 - `intensity_method = "gaussian_area"` and `"trapezoid"` report zero area for a
   peak of a single point (and for points of identical m/z), which drops it. They
   reported its height, a value in other units and orders of magnitude above the

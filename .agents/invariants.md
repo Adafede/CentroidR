@@ -11,7 +11,9 @@ Do not violate these invariants when modifying `CentroidR`.
   else `0`). Analytical `area = amp * sigma * sqrt(2 * pi)` uses net `amp`, and
   `.deconvolve_subpeaks()` subtracts net `amp * exp(...)` tails. Never
   substitute `apex` for `amp`.
-- **Deconvolution routing**: In `.peaks_combine()`, `deconvolve = TRUE` applies
+- **Deconvolution routing**: `.validate_centroid_args()` forces
+  `cfg$deconvolve = TRUE` for `intensity_method = "gaussian_area"` (logged as
+  such). In `.peaks_combine()`, `deconvolve = TRUE` applies
   Gauss-Seidel tail subtraction (swept until `mu0` and `amp0` change by at most
   `1e-9` relative, at most 100 sweeps) only when a grouped peak splits into
   `length(segments) > 1L` segments. Unsplit singletons route through

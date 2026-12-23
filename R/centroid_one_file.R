@@ -110,9 +110,10 @@
 #' @details
 #' MS1 and MS2 spectra are processed separately with their own tolerances so
 #' the two levels can be tuned independently. Spectra of any other `msLevel`
-#' (such as MS3+) are preserved unmodified with their original `centroided`
-#' flag, and all spectra retain their original chronological scan acquisition
-#' order in the exported `mzML`.
+#' (such as MS3+) and spectra already flagged `centroided = TRUE` in the input
+#' are preserved unmodified with their original `centroided` flag, and all
+#' spectra retain their original chronological scan acquisition order in the
+#' exported `mzML`.
 #'
 #' Within a spectrum, adjacent profile points are grouped by the tolerance
 #' model of `domain_scaling`. Each group is then split recursively at valleys

@@ -167,8 +167,8 @@ docker run --rm adafede/centroidr Rscript centroiding.R --help
 - **Format**: Only `mzML` input and output via `Spectra::MsBackendMzR()` are
   supported. Vendor raw files must be converted to profile `mzML` beforehand.
 - **MS levels**: MS1 and MS2 scans are centroided with independent parameters;
-  MS3+ or missing-level scans are preserved unmodified in original chronological
-  order.
+  MS3+ or missing-level scans, and scans already flagged as centroided, are
+  preserved unmodified in original chronological order.
 - **Parallelism**: Processing within a single file runs serially
   (`BiocParallel::SerialParam()`) in configurable batches (`batch_size = 4096L`
   by default); `--directory` runs in `inst/scripts/centroiding.R` can

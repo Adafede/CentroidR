@@ -168,9 +168,10 @@ centroided MS1 and MS2 spectra to a new mzML file.
 \details{
 MS1 and MS2 spectra are processed separately with their own tolerances so
 the two levels can be tuned independently. Spectra of any other \code{msLevel}
-(such as MS3+) are preserved unmodified with their original \code{centroided}
-flag, and all spectra retain their original chronological scan acquisition
-order in the exported \code{mzML}.
+(such as MS3+) and spectra already flagged \code{centroided = TRUE} in the input
+are preserved unmodified with their original \code{centroided} flag, and all
+spectra retain their original chronological scan acquisition order in the
+exported \code{mzML}.
 
 Within a spectrum, adjacent profile points are grouped by the tolerance
 model of \code{domain_scaling}. Each group is then split recursively at valleys

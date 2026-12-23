@@ -56,8 +56,11 @@
   custom_int_fun_ms2 = base::max
 ) {
   ## Record input indices per level so empty MS1/MS2 restoration maps back to
-  ## the right scan and non-MS1/MS2 levels (e.g. MS3) keep original order.
+  ## the right scan and untouched spectra (e.g. MS3) keep original order.
+  ## Spectra already flagged centroided hold peaks, not profile points:
+  ## grouping them would merge peaks closer than the tolerance.
   ms_levels <- Spectra::msLevel(spectra)
+  ms_levels[Spectra::centroided(spectra) %in% TRUE] <- NA_integer_
   level_specs <- list(
     list(
       idx = which(!is.na(ms_levels) & ms_levels == 1L),

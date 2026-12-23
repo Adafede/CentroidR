@@ -2,6 +2,9 @@
 
 ## CentroidR 0.0.0.9005
 
+- Spectra already flagged `centroided = TRUE` in the input are passed through
+  unmodified. They were grouped like profile points, which merged centroids
+  closer than the tolerance into one peak.
 - Harden peak math, deconvolution, path guards, and streaming mzML indexing:
   stream SHA-1 `<fileChecksum>` for files exceeding 2 GiB, share split-valley
   points symmetrically with sum conservation, isolate per-worker CLI logs,

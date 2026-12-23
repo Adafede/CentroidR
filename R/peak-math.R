@@ -32,6 +32,19 @@
     integer(1L)
   )
   v_vals <- ints[v_locs]
+  ## A zero valley has the lowest possible ratio, so every one of them is a
+  ## split point. Taking them all at once keeps zero-padded profile spectra
+  ## linear in the number of peaks instead of one recursion level per peak.
+  if (min(ints) >= 0 && any(v_vals == 0)) {
+    cuts <- c(1L, v_locs[v_vals == 0], length(idx))
+    return(unlist(
+      lapply(seq_len(length(cuts) - 1L), function(k) {
+        pos <- cuts[[k]]:cuts[[k + 1L]]
+        .split_peak_group_rec(idx[pos], ints[pos], valley_ratio, hws)
+      }),
+      recursive = FALSE
+    ))
+  }
   max_ints <- ints[maxima]
   split_at <- NA_integer_
   split_score <- Inf

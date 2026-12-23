@@ -335,3 +335,12 @@ expect_equal(
   .split_peak_group(1:3, spl_edges, valley_ratio = 0.2, hws = 1L),
   list(1:2, 2:3)
 )
+
+## A continuously sampled group whose peaks are separated by zero intensities
+## splits at every zero valley without one recursion level per peak.
+zero_run <- rep(c(0, 0, 10, 100, 10, 0), 400L)
+old_expr <- options(expressions = 100L)
+zero_segs <- .split_peak_group(seq_along(zero_run), zero_run)
+options(old_expr)
+expect_equal(length(zero_segs), 400L)
+expect_true(all(vapply(zero_segs, function(i) max(zero_run[i]), 1) == 100))

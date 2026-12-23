@@ -65,10 +65,9 @@
   scores <- rep(Inf, n_valleys)
   for (j in seq_len(n_valleys)) {
     v_val <- v_vals[[j]]
-    ## 1D Morse-Smale topological basin barrier: pair saddle v_j with the
-    ## highest maxima in its left and right basins bounded by any strictly
-    ## deeper valley, so small noise ripples inside a valley do not mask two
-    ## well-separated major peaks.
+    ## Score valley j against the highest maximum on each side up to the next
+    ## strictly deeper valley, so a noise ripple between two major peaks is
+    ## compared with those peaks and not with its own small maxima.
     k_left <- j - 1L
     while (k_left >= 1L && v_vals[[k_left]] >= v_val) {
       k_left <- k_left - 1L

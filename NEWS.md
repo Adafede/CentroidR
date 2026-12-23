@@ -2,144 +2,83 @@
 
 ## CentroidR 0.0.0.9005
 
-- The exported `mzML` records peak picking (`MS:1000035`) in its
-  `<dataProcessingList>` when at least one spectrum was centroided. Centroided
-  files carried no trace of the processing that produced them.
-- Documentation: `mz_tol_da_*` should be about 1.5 times the profile point
-  spacing at `mz_ref`, not equal to it. With a tolerance equal to the spacing
-  and `mz_tol_ppm_* = 0`, nearly every point of a TOF spectrum forms its own
-  group.
-- Valley splitting no longer depends on the direction of the m/z axis. Tied
-  valley minima (common once `baseline_subtract = TRUE` clamps intensities to
-  zero) were split at the first one and plateau maxima counted at their first
-  point only; ties are now split at their center and plateaus flagged at both
-  ends.
+Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
+"legacy"` reproduces the earlier grouping.
+
+### Grouping
+
+- New `domain_scaling` (`"tof"`, `"orbitrap"`, `"fticr"`, `"linear"`,
+  `"legacy"`) and `mz_ref`: the tolerance follows the analyzer's sampling law,
+  $\delta(m) = t (m / m_{ref})^\alpha + 10^{-6} p\,m$. The default changes
+  from the `sqrt(m)` grouping of 0.0.0.9004 (now `"legacy"`) to `"tof"` with
+  `mz_ref = 100`. The effective tolerance of `"legacy"` is about twice the
+  nominal one and depends on the lowest m/z of each spectrum.
+- `mz_tol_da_*` should be about 1.5 times the profile point spacing at
+  `mz_ref`. At one spacing or less, nearly every point forms its own group.
+- Unsorted m/z values are sorted, and non-finite m/z or intensity values are
+  dropped, before grouping.
+
+### Splitting
+
+- New `valley_ratio`, `valley_hws`, and `baseline_subtract`.
+- A valley is scored against the highest maxima on each side up to the next
+  deeper valley, instead of its immediate neighbors, so a noise ripple inside
+  a valley no longer prevents a split.
+- A group is cut at all its zero-intensity valleys in one pass; spectra with
+  thousands of zero-separated peaks no longer overflow the stack.
+- The split does not depend on the direction of the m/z axis: tied valley
+  minima are cut at their center and plateau maxima are found from both ends.
+
+### Estimation
+
+- New `centroid_method` (`"weighted"`, `"gaussian"`, `"func"`): `"gaussian"`
+  is a log-quadratic fit weighted by $I^2$ (Caruana 1986, Guo 2011) that falls
+  back to the weighted mean without a valid fit.
+- New `intensity_method` (`"func"`, `"gaussian_apex"`, `"gaussian_area"`,
+  `"trapezoid"`).
+- New `deconvolve`: sub-peaks of a split group are refitted after subtracting
+  the Gaussian tails of the others, until m/z and amplitudes are stable. Only
+  sub-peaks with a valid fit are subtracted.
+- `"gaussian_area"` implies `deconvolve = TRUE`; without tail subtraction the
+  area of an equal doublet 3 sigma apart is 19% too high.
+- `"trapezoid"` with `deconvolve = TRUE` integrates each sub-peak over the
+  whole split group.
+- `"gaussian_area"` and `"trapezoid"` report zero area for a peak of a single
+  point, which drops it.
+- `intensity_exponent` must be at least 0.
+- `min_datapoints_ms*` and the positive-intensity filter apply to single-point
+  groups as to any other, for every estimator.
+
+### Spectra and files
+
+- Spectra already flagged `centroided = TRUE` are copied unchanged instead of
+  being grouped again, as are MS3+ spectra and spectra without an MS level.
+  The order of spectra is kept.
 - A spectrum in which no peak passes the filters is written as an empty
-  centroid spectrum. Its profile points with intensity > 0 used to be restored
-  and the spectrum kept flagged as profile, so one output file mixed centroid
-  and profile spectra.
-- `intensity_method = "gaussian_area"` implies `deconvolve = TRUE`. Without tail
-  subtraction the Gaussian fitted to each sub-peak of a split group included
-  its neighbors' tails and overestimated the area (+19% for an equal doublet
-  3 sigma apart).
-- `intensity_method = "gaussian_area"` and `"trapezoid"` report zero area for a
-  peak of a single point (and for points of identical m/z), which drops it. They
-  reported its height, a value in other units and orders of magnitude above the
-  areas in the same spectrum.
-- `deconvolve = TRUE` with `intensity_method = "trapezoid"` integrates each
-  sub-peak over the whole split group after subtracting the other tails. It
-  integrated the sub-peak's own segment only, which cut off its own tails (-11%
-  for an equal doublet 3 sigma apart).
-- Spectra already flagged `centroided = TRUE` in the input are passed through
-  unmodified. They were grouped like profile points, which merged centroids
-  closer than the tolerance into one peak.
-- `deconvolve = TRUE` repeats the Gauss-Seidel tail subtraction until m/z and
-  amplitudes are stable instead of stopping after two passes. Two passes left
-  an equal doublet 2.5 sigma apart with amplitudes off by -11% and +4% and
-  Gaussian areas off by -21% and +19%.
-- Valley splitting cuts a group at all zero-intensity valleys in one pass. A
-  continuously sampled spectrum with zeros between its peaks needed one
-  recursion level per peak and failed with a stack overflow beyond a few
-  thousand peaks.
-- Harden peak math, deconvolution, path guards, and streaming mzML indexing:
-  stream SHA-1 `<fileChecksum>` for files exceeding 2 GiB, share split-valley
-  points symmetrically with sum conservation, isolate per-worker CLI logs,
-  remove duplicate metadata aggregation, and default unknown spectrum polarity
-  to `-1L`.
-- Reduce memory allocation and runtime in `.peaks_combine()`,
-  `.eval_intensity_gate()`, and `.fit_gaussian_peak()` via direct factor
-  splitting, radix-sorted group maxima, and skipping unused trapezoidal fallback
-  area integration when `intensity_method != "gaussian_area"`.
-- Raise CI coverage floor to 99%, add executable examples in
-  `centroid_one_file()`, and fix roxygen formatting for `valley_hws`.
-- Switch default `domain_scaling` from `"legacy"` to `"tof"` (`mz_ref = 100`)
-  and document analyzer presets for TOF, Orbitrap (`mz_ref = 200`), and FT-ICR
-  (`mz_ref = 400`) in `centroid_one_file()`, `README.qmd`, and the user guide
-  article (`vignettes/articles/centroiding-guide.qmd`).
-- Add `digest` to `inst/Dockerfile` and `CONTRIBUTING.md`.
-- Make output publishing atomic across XML rewriting: `.fix_xml()` now runs on
-  the sibling temporary file before `.replace_file()` moves it to the target
-  path, so an XML error or interruption never leaves an unfixed output file.
-- Enforce `min_datapoints_ms*` and custom `intensity_method` / `int_fun_ms*`
-  gating uniformly on isolated single-point groups as well as multi-point
-  groups, while keeping the zero-copy fast path for `min_datapoints_ms* = 1L`
-  with `intensity_method = "func"`.
-- Normalize ProteoWizard/mzR non-`xs:double` literals (`inf`, `-inf`, `-nan`)
-  alongside `nan` in `.fix_xml()`, recomputing indexedmzML byte offsets when
-  `-nan` shortens byte lengths.
-- Speed up pure-R processing by slicing MS levels directly, skipping empty MS
-  levels, avoiding split-list wrapping when no group splits, adding vectorized
-  `base::max`/`base::sum` intensity gating, guarding XML literal regex scans,
-  and deferring Gaussian fallback centroid calculation until needed.
-- Expose `batch_size = 4096L` in `centroid_one_file()` and `--batch-size` and
-  `--workers` (via `BiocParallel::SnowParam()`) in `inst/scripts/centroiding.R`.
-- Harden edge-case handling: sort non-monotonic `m/z` values uniformly across
-  all `domain_scaling` modes, reject non-finite `m/z` in `.group_mz_domain()`,
-  filter non-finite (`NaN`/`Inf`) peaks consistently in `.peaks_combine()`, and
-  validate indexedmzML `<offset>`, `<indexListOffset>`, and
-  `<fileChecksum>` elements in `.fix_xml()`.
-- The indexedmzML SHA-1 `<fileChecksum>` is recomputed after the `<run id>`
-  rewrite. Adds `digest` to Imports.
-- `<run id>` is written as a valid XML NCName: characters outside
-  `[A-Za-z0-9._-]` become `_`, and `_` is prepended when the file name does not
-  start with a letter or `_`.
-- The log-quadratic Gaussian fit (`centroid_method = "gaussian"`) is weighted by
-  $y^2$ as in Guo (2011) instead of $y^p$ with `intensity_exponent`;
-  `intensity_exponent` only affects the power-weighted mean.
-- Fix indexedmzML byte offsets after the `<run id>` rewrite; every index entry
-  pointed as many bytes away from its element as the output file name differs in
-  length from `Experiment_1`.
-- `deconvolve = TRUE` subtracts Gaussian tails only from sub-peaks with a valid
-  log-quadratic fit. Sub-peaks without one used `int_fun_ms*` (for example
-  `sum`) as amplitude and half their m/z range as width, which shifted the m/z
-  and apex of neighboring peaks. Without a valid fit, `"gaussian_apex"` now
-  reports the observed maximum instead of `int_fun_ms*`.
-- `domain_scaling` `"linear"`, `"tof"`, `"orbitrap"`, and `"fticr"` use the
-  boundary rule of `MsCoreUtils::group()` (left point, `>=`); `"linear"` now
-  equals `"legacy"` with `time_domain = FALSE`.
-- Valley splitting uses the same edge-baseline rule as the estimators under
-  `baseline_subtract = TRUE`.
-- Document the effective tolerance of `domain_scaling = "legacy"` with
-  `time_domain = TRUE`, which is about twice the nominal Da and ppm values and
-  depends on the lowest m/z of each spectrum.
-- Replace immediate-neighbor valley scoring in `.split_peak_group()` with a 1D
-  Morse-Smale topological prominence (watershed basin) saddle ratio so small
-  noise ripples inside a valley no longer prevent splitting two well-separated
-  major peaks.
-- Add `centroid_method = c("weighted", "gaussian", "func")` implementing an
-  apex-centered weighted log-quadratic (Guo-Caruana) Gaussian estimator that
-  eliminates sampling-phase (pixel-locking) and asymmetric truncation $m/z$
-  bias, with automatic fallback on $< 3$ points or non-concave profiles.
-- Add
-  `intensity_method = c("func", "gaussian_apex", "gaussian_area", "trapezoid")`
-  to support continuous log-quadratic apex interpolation (eliminating
-  picket-fence intensity attenuation), analytical Gaussian peak area
-  ($A\sigma\sqrt{2\pi}$), and numerical trapezoidal integration.
-- Add `deconvolve = TRUE` to perform 2-pass Gauss-Seidel Gaussian tail
-  subtraction across split multiplet sub-peaks before estimating centroids and
-  abundances.
-- Add `domain_scaling = c("tof", "orbitrap", "fticr", "linear", "legacy")` and
-  `mz_ref` for exact local Jacobian mass-analyzer spacing laws
-  ($\Delta m \propto m^\alpha$ with $\alpha \in \{0, 0.5, 1.5, 2.0\}$) directly
-  in $m/z$ space without $2 \times$ ppm distortion or sensitivity to `min(mz)`.
-- Add `valley_ratio`, `valley_hws`, and `baseline_subtract` parameters to
-  `centroid_one_file()` and the CLI (`inst/scripts/centroiding.R`) for local
-  edge-baseline subtraction and fine-grained valley splitting control.
-- Fix `.fit_gaussian_peak()` and `.deconvolve_subpeaks()` so net Gaussian
-  amplitude and continuous apex above baseline remain distinct, preventing
-  baseline-inflated Gaussian areas and deconvolved tail subtraction.
-- Route unsplit peak groups cleanly and support all
-  `centroid_method`/`intensity_method` combinations under `deconvolve = TRUE`;
-  enforce `intensity_exponent >= 0` and clamp negative intensities in weight and
-  trapezoidal calculations.
-- Refuse in-place self-overwrite when `pattern`/`replacement` resolves `outf` to
-  the input `file` (returning `FALSE`), preserve valid zero-valued spectrum
-  metadata (such as `rtime = 0`), preserve MS3+ and missing-level scans
-  unmodified in original acquisition order, isolate batch temporary files per
-  run, and skip redundant single-batch re-export.
-- Remove package startup banner (`.onAttach()`).
-- Enforce non-zero CLI exit codes (`1` on runtime/input failure, `2` on invalid
-  options or usage) and strict option parsing in `inst/scripts/centroiding.R`.
+  centroid spectrum. Its profile points used to be written back.
+- Metadata equal to zero (such as `rtime = 0`) is kept; unknown polarity is
+  written as `-1`.
+- The output records peak picking (`MS:1000035`) in `<dataProcessingList>`.
+- `<run id>` is a valid XML NCName, the indexedmzML byte offsets point at their
+  elements again after the `<run id>` rewrite, and the SHA-1 `<fileChecksum>`
+  is recomputed (also for files above 2 GiB). Adds `digest` to Imports.
+- `inf`, `-inf`, and `-nan` literals written by mzR are replaced by valid
+  `xs:double` values, as `nan` already was.
+- The output is fixed before it is moved into place, so a failure never leaves
+  an unfinished file at the output path.
+- An output path equal to the input path is refused (`FALSE`).
+- New `batch_size` (default `4096L`).
+
+### Command line
+
+- New `--batch-size` and `--workers` (files of a directory in parallel).
+- Exit status `1` on input or processing failure and `2` on usage errors;
+  option values are parsed strictly.
+
+### Other
+
+- No startup message.
+- Faster and leaner processing of large spectra.
 
 ## CentroidR 0.0.0.9004
 

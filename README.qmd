@@ -34,22 +34,29 @@ badge](https://adafede.r-universe.dev/CentroidR/badges/version?&color=blue&style
 [![DOI](https://zenodo.org/badge/921724027.svg)](https://doi.org/10.5281/zenodo.17250307)
 <!-- badges: end -->
 
-Experimental R package and CLI for centroiding profile-mode `mzML` mass spectra.
+Experimental R package and command-line script that turn profile-mode `mzML`
+mass spectra into centroided `mzML`.
 
-Inspired by the original workflow at
-<https://github.com/EuracBiomedicalResearch/batch_centroid>, `CentroidR`
-supports independent MS1 and MS2 tolerances, 1D Morse-Smale topological
-prominence valley splitting, optional local edge-baseline subtraction,
-power-weighted or apex-centered log-quadratic Gaussian m/z estimation, iterative
-Gauss-Seidel multiplet tail subtraction, and analyzer-specific m/z domain
-scaling (`tof`, `orbitrap`, `fticr`, `linear`, `legacy`).
+Based on the workflow at
+<https://github.com/EuracBiomedicalResearch/batch_centroid>. In each MS1 and MS2
+spectrum, `CentroidR`:
+
+1. groups adjacent profile points with an m/z tolerance that follows the
+   analyzer's sampling law (TOF, Orbitrap, FT-ICR, or constant),
+2. splits a group at the valleys between its local maxima,
+3. reports one m/z and one intensity per peak: intensity-weighted mean or
+   Gaussian fit for m/z; maximum, fitted apex, or area for intensity.
+
+Overlapping peaks can be refitted after subtracting each other's Gaussian tails
+(`deconvolve`), and a local baseline can be removed (`baseline_subtract`).
 
 ## Requirements
 
-- **Profile-mode `mzML` files** (`R >= 4.5.0` when running outside Docker).
+- Profile-mode `mzML` files.
+- R >= 4.5.0, or Docker.
 
 Vendor raw files (including Sciex `.wiff` and `.wiff2`) can be converted to
-profile `mzML` first with ProteoWizard `msconvert`:
+profile `mzML` with ProteoWizard `msconvert`:
 
 ```bash
 docker run -it --rm -e WINEDEBUG=-all -v .:/data \
@@ -74,6 +81,8 @@ install.packages(
 
 ## Use
 
+The output path is the input path with `pattern` replaced by `replacement`.
+
 ### Single file
 
 ```r
@@ -84,36 +93,7 @@ CentroidR::centroid_one_file(
 )
 ```
 
-For Gaussian m/z centroiding, continuous apex interpolation, multiplet tail
-subtraction, and edge-baseline subtraction (using the default `"tof"` scaling):
-
-```r
-CentroidR::centroid_one_file(
-  file = "path_to_your/profile/spectra.mzML",
-  pattern = "/profile/",
-  replacement = "/profile_centroided/",
-  centroid_method = "gaussian",
-  intensity_method = "gaussian_apex",
-  deconvolve = TRUE,
-  baseline_subtract = TRUE
-)
-```
-
-### Analyzer presets
-
-`domain_scaling` defaults to `"tof"` (`mz_ref = 100`). Adjacent profile points
-are grouped while their distance stays below the tolerance, so set
-`mz_tol_da_*` to about 1.5 times the profile point spacing at `mz_ref`: above
-one spacing, or every point ends up in its own group, and below two, so that
-one missing point separates two peaks. Recommended presets:
-
-- **TOF** (default): `domain_scaling = "tof"`, `mz_ref = 100`
-- **Orbitrap**: `domain_scaling = "orbitrap"`, `mz_ref = 200`
-- **FT-ICR**: `domain_scaling = "fticr"`, `mz_ref = 400`
-- **Constant m/z spacing**: `domain_scaling = "linear"`
-- **Backward compatibility (0.0.0.9004)**: `domain_scaling = "legacy"`
-
-From the command line:
+The same from the command line:
 
 ```bash
 Rscript inst/scripts/centroiding.R \
@@ -134,7 +114,8 @@ Rscript inst/scripts/centroiding.R \
   )
 ```
 
-From the command line:
+The same from the command line (add `--workers 4` to process files in
+parallel):
 
 ```bash
 Rscript inst/scripts/centroiding.R \
@@ -142,6 +123,8 @@ Rscript inst/scripts/centroiding.R \
   --pattern "/profiles/" \
   --replacement "/profiles_centroided/"
 ```
+
+Every argument of `centroid_one_file()` has a command-line option:
 
 ```bash
 Rscript inst/scripts/centroiding.R --help
@@ -155,18 +138,7 @@ docker pull adafede/centroidr
 # docker build -f inst/Dockerfile -t adafede/centroidr .
 ```
 
-The container sets `WORKDIR /home/bioc-user` with `centroiding.R` in the working
-directory, so mount host data to `/data`:
-
-```bash
-docker run --rm \
-  -v /path/to/your:/data \
-  adafede/centroidr \
-  Rscript centroiding.R \
-    --file "/data/profile/spectra.mzML" \
-    --pattern "/profile/" \
-    --replacement "/profile_centroided/"
-```
+The script is in the container's working directory; mount your data to `/data`:
 
 ```bash
 docker run --rm \
@@ -178,26 +150,57 @@ docker run --rm \
     --replacement "/profiles_centroided/"
 ```
 
-To print all CLI options:
+## Choosing parameters
 
-```bash
-docker run --rm adafede/centroidr Rscript centroiding.R --help
-```
+The defaults (TOF scaling, a tolerance of 0.0025 m/z at m/z 100 plus 5 ppm) do
+not suit every instrument. Three choices matter most; the guide on the
+[package website](https://adafede.github.io/CentroidR/) shows their effect.
+
+- **Analyzer**: `domain_scaling` and `mz_ref` describe how the profile point
+  spacing grows with m/z.
+
+  | Analyzer             | `domain_scaling` | `mz_ref` |
+  | ---                  | ---              | ---      |
+  | TOF (default)        | `"tof"`          | `100`    |
+  | Orbitrap             | `"orbitrap"`     | `200`    |
+  | FT-ICR               | `"fticr"`        | `400`    |
+  | Constant m/z spacing | `"linear"`       | unused   |
+
+  `"legacy"` reproduces the grouping of version 0.0.0.9004.
+- **Tolerance**: set `mz_tol_da_ms1` and `mz_tol_da_ms2` to about 1.5 times the
+  profile point spacing at `mz_ref`. At one spacing or less every point forms
+  its own group; at two or more a missing point no longer separates two peaks.
+- **Estimators**: the defaults report the intensity-weighted mean m/z and the
+  maximum intensity. For overlapping peaks, Gaussian estimates with tail and
+  baseline subtraction are more accurate:
+
+  ```r
+  CentroidR::centroid_one_file(
+    file = "path_to_your/profile/spectra.mzML",
+    pattern = "/profile/",
+    replacement = "/profile_centroided/",
+    centroid_method = "gaussian",
+    intensity_method = "gaussian_apex",
+    deconvolve = TRUE,
+    baseline_subtract = TRUE
+  )
+  ```
 
 ## Limitations
 
-- **Format**: Only `mzML` input and output via `Spectra::MsBackendMzR()` are
-  supported. Vendor raw files must be converted to profile `mzML` beforehand.
-- **MS levels**: MS1 and MS2 scans are centroided with independent parameters;
-  MS3+ or missing-level scans, and scans already flagged as centroided, are
-  preserved unmodified in original chronological order.
-- **Parallelism**: Processing within a single file runs serially
-  (`BiocParallel::SerialParam()`) in configurable batches (`batch_size = 4096L`
-  by default); `--directory` runs in `inst/scripts/centroiding.R` can
-  parallelize across files with `--workers`.
-- **Output handling**: Output paths that resolve to the input file itself are
-  refused (`FALSE`) to prevent in-place overwrite, while already-existing output
-  files are skipped (`TRUE`).
+- **Format**: input and output are `mzML` only, read and written with
+  `Spectra::MsBackendMzR()`.
+- **MS levels**: only MS1 and MS2 spectra are centroided. Other levels, and
+  spectra already flagged as centroided, are copied unchanged. The order of
+  spectra is kept.
+- **Empty spectra**: a spectrum in which no peak passes the filters stays in the
+  output without peaks.
+- **Areas**: `intensity_method = "gaussian_area"` and `"trapezoid"` report
+  intensity times m/z, and drop peaks made of a single point.
+- **Parallelism**: one file is processed serially in batches of `batch_size`
+  spectra; only the command-line script parallelizes, across files.
+- **Existing output**: a file whose output already exists is skipped, and an
+  output path equal to the input path is refused.
 
 ## Citation
 

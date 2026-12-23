@@ -345,7 +345,7 @@ options(old_expr)
 expect_equal(length(zero_segs), 400L)
 expect_true(all(vapply(zero_segs, function(i) max(zero_run[i]), 1) == 100))
 
-## Tied valley minima are split at the centre of their span, so a mirrored
+## Tied valley minima are split at the center of their span, so a mirrored
 ## group is split into mirrored segments.
 tie_ints <- c(0, 0, 1.5, 1.6, 0, 4.6, 0, 0.4, 0, 4.7, 0)
 expect_identical(

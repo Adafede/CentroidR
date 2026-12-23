@@ -9,7 +9,7 @@
 - Valley splitting no longer depends on the direction of the m/z axis. Tied
   valley minima (common once `baseline_subtract = TRUE` clamps intensities to
   zero) were split at the first one and plateau maxima counted at their first
-  point only; ties are now split at their centre and plateaus flagged at both
+  point only; ties are now split at their center and plateaus flagged at both
   ends.
 - A spectrum in which no peak passes the filters is written as an empty
   centroid spectrum. Its profile points with intensity > 0 used to be restored
@@ -17,7 +17,7 @@
   and profile spectra.
 - `intensity_method = "gaussian_area"` implies `deconvolve = TRUE`. Without tail
   subtraction the Gaussian fitted to each sub-peak of a split group included
-  its neighbours' tails and overestimated the area (+19% for an equal doublet
+  its neighbors' tails and overestimated the area (+19% for an equal doublet
   3 sigma apart).
 - `intensity_method = "gaussian_area"` and `"trapezoid"` report zero area for a
   peak of a single point (and for points of identical m/z), which drops it. They

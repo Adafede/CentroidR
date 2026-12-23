@@ -29,7 +29,7 @@
     return(list(idx))
   }
   n_valleys <- length(maxima) - 1L
-  ## A valley with tied minima is split at the centre of their span, so a
+  ## A valley with tied minima is split at the center of their span, so a
   ## mirrored group splits into mirrored segments: the left peak ends at
   ## `v_left`, the right peak starts at `v_right`, and the two are the same
   ## shared point unless the span has an even number of points.

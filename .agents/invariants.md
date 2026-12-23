@@ -51,7 +51,7 @@ Do not violate these invariants when modifying `CentroidR`.
   gives mirrored segments unless two valleys have the same non-zero ratio:
   plateau maxima are flagged at both ends
   (`localMaxima()` forward and reversed) and a valley with tied minima is cut
-  at the centre of their span (`v_left`/`v_right`, one shared point for an odd
+  at the center of their span (`v_left`/`v_right`, one shared point for an odd
   span, two adjacent points for an even one). Splitting shares the valley
   index
   symmetrically (`seq_len(split_at)` and `split_at:length(idx)`), yielding exact

@@ -1,7 +1,5 @@
 # Contributing to CentroidR
 
-Thank you for contributing to `CentroidR`.
-
 ## Prerequisites
 
 - **R**: `>= 4.5.0`
@@ -17,7 +15,9 @@ Thank you for contributing to `CentroidR`.
 Install R dependencies for local development:
 
 ```r
-install.packages(c("BiocManager", "digest", "tinytest", "roxygen2", "covr", "lintr", "spelling"))
+install.packages(c(
+  "BiocManager", "digest", "tinytest", "roxygen2", "covr", "lintr", "spelling"
+))
 BiocManager::install(c("BiocParallel", "MsCoreUtils", "mzR", "Spectra"))
 ```
 
@@ -39,8 +39,7 @@ res <- tinytest::run_test_file("inst/tinytest/test-centroid-math-algorithms.R")
 stopifnot(all(as.logical(res)))
 ```
 
-Note that `tinytest` is the only package in `Suggests`; do not add `testthat`,
-`xml2`, or other test-only dependencies without updating `DESCRIPTION`.
+`tinytest` is the only package in `Suggests`: tests may use nothing else.
 
 ### Check test coverage
 
@@ -65,8 +64,8 @@ Rscript -e 'lints <- lintr::lint_package(); print(lints); stopifnot(length(lints
 prek run --all-files
 ```
 
-`air` is the canonical code formatter, and `.lintr` disables
-`indentation_linter` to avoid conflicting with `air`.
+`air` decides the formatting; `.lintr` disables `indentation_linter` so the two
+never disagree.
 
 ### Update documentation
 
@@ -80,7 +79,7 @@ Rscript -e 's <- spelling::spell_check_package(); print(s); stopifnot(nrow(s) ==
 
 ### Run R CMD check
 
-Verify a clean package build with zero errors and zero warnings:
+CI fails on any warning:
 
 ```bash
 R CMD build --no-manual .
@@ -90,6 +89,9 @@ R CMD check --no-manual CentroidR_*.tar.gz
 ## Submitting changes
 
 1. Keep each pull request focused on one logical change.
-2. Add regression tests in `inst/tinytest/` for bug fixes or new behavior.
-3. Confirm `tinytest`, `lintr`, `air format . --check`, `jarl check .`, and
+2. Add a test in `inst/tinytest/` that fails without the change. For numerical
+   changes, test against a known answer (a simulated peak), not against the
+   current output.
+3. Describe in `NEWS.md` what changes in the output files.
+4. Confirm `tinytest`, `lintr`, `air format . --check`, `jarl check .`, and
    `R CMD check` pass before opening the pull request.

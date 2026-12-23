@@ -11,34 +11,41 @@ library(CentroidR)
 library(Spectra)
 ```
 
-## Analyzer presets (`domain_scaling`, `mz_ref`, `mz_tol_da_*`)
+`centroid_one_file()` reads a profile-mode `mzML` file and writes a centroided
+one. Each MS1 and MS2 spectrum goes through three steps:
 
-`centroid_one_file()` groups adjacent profile points whenever
-`m' - m >= delta(m)`, where:
+1. **Grouping**: adjacent profile points closer than a tolerance form a group.
+2. **Splitting**: a group is cut at the valleys between its local maxima.
+3. **Estimation**: each peak is reduced to one m/z and one intensity.
+
+This guide covers the choices that matter in each step, then large files.
+
+## Grouping: analyzer and tolerance
+
+A new group starts between two adjacent points `m < m'` when
+`m' - m >= delta(m)`. With `t = mz_tol_da_ms*` and `p = mz_tol_ppm_ms*`:
 
 - `domain_scaling = "tof"` (default), `"orbitrap"`, `"fticr"`:
-  `delta(m) = t * (m / mz_ref)^alpha + 1e-6 * p * m` with `alpha = 0.5` (TOF),
-  `1.5` (Orbitrap), and `2.0` (FT-ICR).
+  `delta(m) = t * (m / mz_ref)^alpha + 1e-6 * p * m`, where `alpha` follows how
+  the profile point spacing of the analyzer grows with m/z.
 - `domain_scaling = "linear"`: `delta(m) = t + 1e-6 * p * m`.
-- `domain_scaling = "legacy"`: `MsCoreUtils::group()` on `sqrt(m)` when
-  `time_domain = TRUE` (kept for reproducing `0.0.0.9004` results; effective
-  tolerance is roughly `2x` nominal and scales with `min(mz)`).
+- `domain_scaling = "legacy"`: the grouping of version `0.0.0.9004`, on
+  `sqrt(m)` when `time_domain = TRUE`. Its effective tolerance is about twice
+  the nominal one and depends on the lowest m/z of each spectrum; use it only
+  to reproduce earlier results.
 
-Adjacent points are grouped while their distance stays below `delta(m)`, so
-`mz_tol_da_*` should be about 1.5 times the profile point spacing at `mz_ref`:
-above one spacing, or every point ends up in its own group, and below two, so
-that one missing point separates two peaks. Recommended presets:
+| Analyzer             | `domain_scaling` | `mz_ref` | `alpha` |
+| ---                  | ---              | ---      | ---     |
+| TOF (default)        | `"tof"`          | `100`    | `0.5`   |
+| Orbitrap             | `"orbitrap"`     | `200`    | `1.5`   |
+| FT-ICR               | `"fticr"`        | `400`    | `2.0`   |
+| Constant m/z spacing | `"linear"`       | unused   | `0`     |
 
-  | Analyzer                            | `domain_scaling` | `mz_ref` | Exponent `alpha`  |
-  | ---                                 | ---              | ---      | ---               |
-  | TOF (default)                       | `"tof"`          | `100`    | `0.5`             |
-  | Orbitrap                            | `"orbitrap"`     | `200`    | `1.5`             |
-  | FT-ICR                              | `"fticr"`        | `400`    | `2.0`             |
-  | Constant m/z spacing                | `"linear"`       | unused   | `0.0`             |
-  | Backward compatibility (0.0.0.9004) | `"legacy"`       | unused   | `0.5` (`sqrt(m)`) |
+Set `mz_tol_da_ms*` to about 1.5 times the profile point spacing at `mz_ref`.
+At one spacing or less every point forms its own group; at two or more a
+missing point no longer separates two peaks.
 
-Compare the effective local tolerance `delta(m)` (in Da) across `m/z` when
-`t = 0.0025` Da and `p = 5` ppm:
+The tolerance `delta(m)` for `t = 0.0025` and `p = 5`:
 
 ```{r}
 #| label: analyzer-presets
@@ -60,19 +67,29 @@ preset_table <- data.frame(
 print(preset_table, row.names = FALSE)
 ```
 
-## Overlapping peaks: estimators, deconvolution, and baseline subtraction
+## Splitting and estimation: overlapping peaks
 
-With overlapping peaks on a non-zero baseline, the default power-weighted mean
-(`centroid_method = "weighted"`, `intensity_method = "func"`) shifts centroids
-toward the shared saddle and attenuates peak heights on coarse grids. Enabling
-log-quadratic Gaussian fitting (`centroid_method = "gaussian"`), interpolated
-apex intensity (`intensity_method = "gaussian_apex"`), iterative Gauss-Seidel
-tail subtraction (`deconvolve = TRUE`), and edge-baseline subtraction
-(`baseline_subtract = TRUE`) recovers both the minor peak position and apex
-height accurately.
+A group is split at a valley when the valley intensity is at most
+`valley_ratio` times the lower of the two maxima around it. The defaults then
+report the intensity-weighted mean m/z (`centroid_method = "weighted"`) and the
+maximum intensity (`intensity_method = "func"` with `int_fun_ms* = max`). On
+overlapping peaks both are biased: each peak holds part of its neighbor's
+tail, and the highest sampled point is rarely the apex.
+
+Four options address this:
+
+- `centroid_method = "gaussian"` fits a Gaussian to each peak for its m/z.
+- `intensity_method = "gaussian_apex"` reports the height of that fit.
+- `deconvolve = TRUE` subtracts the fitted tails of the other peaks of the
+  group and refits, until the estimates are stable.
+- `baseline_subtract = TRUE` removes the lower edge intensity of the group
+  before splitting and fitting.
+
+The example simulates two Gaussian peaks, 35 ppm apart and with a 4:1 intensity
+ratio, on a constant baseline:
 
 ```{r}
-#| label: overlapping-peaks
+#| label: overlapping-profile
 
 sigma <- 0.00425
 m_true <- c(500.0000, 500.0175)
@@ -83,6 +100,23 @@ mz_prof <- m_true[1] + (seq(-4, 13) + 0.25) * 0.0022
 int_prof <- a_true[1] * exp(-0.5 * ((mz_prof - m_true[1]) / sigma)^2) +
   a_true[2] * exp(-0.5 * ((mz_prof - m_true[2]) / sigma)^2) +
   baseline
+
+plot(
+  mz_prof,
+  int_prof,
+  type = "b",
+  pch = 16,
+  xlab = "m/z",
+  ylab = "Intensity"
+)
+abline(v = m_true, lty = 2)
+```
+
+Centroid it with the default estimators and with the Gaussian ones:
+
+```{r}
+#| label: overlapping-run
+#| output: false
 
 sp_prof <- Spectra(data.frame(
   msLevel = 1L,
@@ -111,7 +145,7 @@ centroid_one_file(
 centroid_one_file(
   file = in_mzml,
   pattern = "profile_",
-  replacement = "deconv_",
+  replacement = "gaussian_",
   min_datapoints_ms1 = 3L,
   mz_tol_da_ms1 = 0.05,
   mz_tol_ppm_ms1 = 0,
@@ -122,25 +156,31 @@ centroid_one_file(
   valley_ratio = 0.5,
   valley_hws = 1L
 )
+```
+
+Errors against the simulated positions and heights:
+
+```{r}
+#| label: overlapping-errors
 
 read_peaks <- function(path) {
   peaksData(Spectra(path, backend = MsBackendMzR()))[[1L]]
 }
 
 pk_w <- read_peaks(file.path(tmp_dir, "weighted_overlap.mzML"))
-pk_d <- read_peaks(file.path(tmp_dir, "deconv_overlap.mzML"))
-stopifnot(nrow(pk_w) == 2L, nrow(pk_d) == 2L)
+pk_g <- read_peaks(file.path(tmp_dir, "gaussian_overlap.mzML"))
+stopifnot(nrow(pk_w) == 2L, nrow(pk_g) == 2L)
 
+h_true <- a_true + baseline
 comparison <- data.frame(
-  method = c("weighted", "weighted", "gaussian_deconv", "gaussian_deconv"),
+  estimators = rep(c("default", "gaussian"), each = 2L),
   peak = c(1L, 2L, 1L, 2L),
-  mz_ppm_err = round(
-    c(pk_w[, "mz"] - m_true, pk_d[, "mz"] - m_true) / rep(m_true, 2L) * 1e6,
+  mz_error_ppm = round(
+    c(pk_w[, "mz"] - m_true, pk_g[, "mz"] - m_true) / m_true * 1e6,
     2
   ),
-  int_rel_err_pct = round(
-    (c(pk_w[, "intensity"], pk_d[, "intensity"]) - rep(a_true + baseline, 2L)) /
-      rep(a_true + baseline, 2L) * 100,
+  intensity_error_pct = round(
+    (c(pk_w[, "intensity"], pk_g[, "intensity"]) - h_true) / h_true * 100,
     2
   )
 )
@@ -149,15 +189,17 @@ print(comparison, row.names = FALSE)
 unlink(tmp_dir, recursive = TRUE)
 ```
 
-With `intensity_method = "gaussian_area"` or `"trapezoid"`, single-point peaks
-span no m/z width, have zero area, and are dropped whatever
-`min_datapoints_ms*` is.
+### Areas
 
-## Large files and directory runs (`batch_size` and `--workers`)
+`intensity_method = "gaussian_area"` and `"trapezoid"` report an area, in
+intensity times m/z, instead of a height. `"gaussian_area"` always subtracts
+tails (`deconvolve = TRUE`). A peak made of a single point has no width, so
+its area is zero and it is dropped whatever `min_datapoints_ms*` is.
 
-Within a file, `batch_size` (default `4096L`) bounds peak memory by processing
-scans in sequential chunks before concatenating and updating the `indexedmzML`
-index and SHA-1 checksum:
+## Large files and many files
+
+`batch_size` (default `4096L`) is the number of spectra held in memory at a
+time. Lower it for files with very large spectra:
 
 ```r
 CentroidR::centroid_one_file(
@@ -168,17 +210,14 @@ CentroidR::centroid_one_file(
 )
 ```
 
-For multi-file directories, the CLI (`inst/scripts/centroiding.R`) parallelizes
-across files via `--workers` (`BiocParallel::SnowParam()`) while keeping
-per-file batching bounded by `--batch-size`:
+One file is always processed serially. The command-line script processes the
+files of a directory in parallel with `--workers`:
 
 ```bash
 Rscript inst/scripts/centroiding.R \
   --directory "/path/to/profiles/" \
   --pattern "/profiles/" \
   --replacement "/profiles_centroided/" \
-  --domain-scaling tof \
-  --mz-ref 100 \
   --batch-size 1024 \
   --workers 4
 ```

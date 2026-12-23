@@ -69,22 +69,20 @@
 #' @param valley_ratio numeric(1) in `[0, 1]`. A group is split at the valley
 #'   minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most
 #'   `valley_ratio`, where \eqn{v} is the valley intensity and \eqn{h_l},
-#'   \eqn{h_r} are the highest maxima on each side up to the next deeper valley
-#'   (topological persistence of the 1D Morse-Smale complex). Default: 0.2.
+#'   \eqn{h_r} are the highest maxima on each side up to the next deeper
+#'   valley. Default: 0.2.
 #' @param valley_hws integer(1). Half-window size of the local maxima search
 #'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be
 #'   at least 1. Default: 2L.
 #' @param baseline_subtract logical(1). If `TRUE`, the smaller of the two edge
 #'   intensities of a parent group (if positive and below the group maximum)
-#'   is subtracted once before valley splitting and estimation. For
-#'   `"gaussian_apex"` (split or unsplit, deconvolved or not) the subtracted
-#'   baseline is restored (`amp + base_applied`); for `"gaussian_area"` and
-#'   `"trapezoid"` net baseline-subtracted areas are reported; for `"func"`
-#'   unsplit and non-deconvolved split groups evaluate `int_fun_ms*` on raw
-#'   intensities, while deconvolved split sub-peaks evaluate `int_fun_ms*` on
-#'   tail-corrected intensities with the parent baseline restored
-#'   (`ints_corr + grp_base`). `min_datapoints_ms*` gating always uses raw
-#'   intensities (`> 0`). Default: FALSE.
+#'   is subtracted once before valley splitting and estimation. Reported
+#'   heights include it again: `"gaussian_apex"` is the fitted amplitude plus
+#'   the baseline, and `"func"` applies `int_fun_ms*` to the raw intensities
+#'   (to the tail-corrected intensities plus the baseline when a split group
+#'   is deconvolved). `"gaussian_area"` and `"trapezoid"` report the area
+#'   above the baseline. `min_datapoints_ms*` always counts positive raw
+#'   intensities. Default: FALSE.
 #' @param domain_scaling character(1). Grouping tolerance model. A new group
 #'   starts where adjacent profile points at \eqn{m < m'} satisfy
 #'   \eqn{m' - m \ge \delta(m)}:
@@ -106,19 +104,15 @@
 #' @param batch_size integer(1). Maximum number of spectra processed per memory
 #'   batch. Must be at least 1. Default: 4096L.
 #'
-#' @return logical(1). `TRUE` if the file was centroided, or `TRUE` if it was
-#'   skipped because the output file already existed; `FALSE` if the input was
-#'   missing, if `pattern`/`replacement` resolved to the input file itself
-#'   (preventing in-place overwrite), or if centroiding failed. Invalid argument
-#'   types raise an error instead of returning `FALSE`.
+#' @return logical(1). `TRUE` if the file was centroided or its output already
+#'   existed; `FALSE` if the input is missing, the output path equals the input
+#'   path, or centroiding failed. Invalid arguments raise an error.
 #'
 #' @details
 #' MS1 and MS2 spectra are processed separately with their own tolerances so
 #' the two levels can be tuned independently. Spectra of any other `msLevel`
 #' (such as MS3+) and spectra already flagged `centroided = TRUE` in the input
-#' are preserved unmodified with their original `centroided` flag, and all
-#' spectra retain their original chronological scan acquisition order in the
-#' exported `mzML`.
+#' are copied unchanged. The order of spectra is kept.
 #'
 #' Within a spectrum, adjacent profile points are grouped by the tolerance
 #' model of `domain_scaling`. Each group is then split recursively at valleys
@@ -146,12 +140,9 @@
 #' a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.
 #'
 #' A group is reduced only when it holds at least `min_datapoints_ms*` points
-#' of intensity > 0; otherwise it is dropped. This minimum-point threshold
-#' applies uniformly to isolated single-point groups as well as multi-point
-#' groups (with a fast pass-through when `min_datapoints_ms* == 1L` and
-#' `intensity_method = "func"`). Spectra left without any peak stay in the
-#' output as empty spectra, so no spectrum is lost. Every processed MS1 and MS2
-#' spectrum is flagged `centroided = TRUE`.
+#' of intensity > 0; otherwise it is dropped. Spectra left without any peak
+#' stay in the output as empty spectra, so no spectrum is lost. Every processed
+#' MS1 and MS2 spectrum is flagged `centroided = TRUE`.
 #'
 #' The output path is `sub(pattern, replacement, file)`.
 #'

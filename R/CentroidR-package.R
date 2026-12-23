@@ -1,10 +1,9 @@
 #' CentroidR: Centroid Profile Mass Spectrometry Data
 #'
-#' Infrastructure to centroid profile-mode mass spectrometry (`mzML`) files
-#' into peak-picked centroid spectra with configurable MS1 and MS2 tolerances,
-#' 1D Morse-Smale topological prominence valley splitting, weighted
-#' log-quadratic Gaussian or power-weighted m/z centroiding, overlapping
-#' multiplet tail deconvolution, and analyzer-specific m/z domain scaling.
+#' Centroids profile-mode mass spectra in `mzML` files. Adjacent profile points
+#' are grouped with an m/z tolerance that follows the analyzer's sampling law,
+#' groups are split at valleys, and each peak is reduced to one m/z and one
+#' intensity. See [centroid_one_file()].
 #'
 #' @section EDAM Ontology Annotations:
 #' - **Topics**:

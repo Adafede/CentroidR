@@ -117,8 +117,8 @@ Default: FALSE.}
 \item{valley_ratio}{numeric(1) in \verb{[0, 1]}. A group is split at the valley
 minimizing \eqn{v / \min(h_l, h_r)} if that ratio is at most
 \code{valley_ratio}, where \eqn{v} is the valley intensity and \eqn{h_l},
-\eqn{h_r} are the highest maxima on each side up to the next deeper valley
-(topological persistence of the 1D Morse-Smale complex). Default: 0.2.}
+\eqn{h_r} are the highest maxima on each side up to the next deeper
+valley. Default: 0.2.}
 
 \item{valley_hws}{integer(1). Half-window size of the local maxima search
 (\code{MsCoreUtils::localMaxima()}) used for valley splitting. Must be
@@ -126,15 +126,13 @@ at least 1. Default: 2L.}
 
 \item{baseline_subtract}{logical(1). If \code{TRUE}, the smaller of the two edge
 intensities of a parent group (if positive and below the group maximum)
-is subtracted once before valley splitting and estimation. For
-\code{"gaussian_apex"} (split or unsplit, deconvolved or not) the subtracted
-baseline is restored (\code{amp + base_applied}); for \code{"gaussian_area"} and
-\code{"trapezoid"} net baseline-subtracted areas are reported; for \code{"func"}
-unsplit and non-deconvolved split groups evaluate \verb{int_fun_ms*} on raw
-intensities, while deconvolved split sub-peaks evaluate \verb{int_fun_ms*} on
-tail-corrected intensities with the parent baseline restored
-(\code{ints_corr + grp_base}). \verb{min_datapoints_ms*} gating always uses raw
-intensities (\verb{> 0}). Default: FALSE.}
+is subtracted once before valley splitting and estimation. Reported
+heights include it again: \code{"gaussian_apex"} is the fitted amplitude plus
+the baseline, and \code{"func"} applies \verb{int_fun_ms*} to the raw intensities
+(to the tail-corrected intensities plus the baseline when a split group
+is deconvolved). \code{"gaussian_area"} and \code{"trapezoid"} report the area
+above the baseline. \verb{min_datapoints_ms*} always counts positive raw
+intensities. Default: FALSE.}
 
 \item{domain_scaling}{character(1). Grouping tolerance model. A new group
 starts where adjacent profile points at \eqn{m < m'} satisfy
@@ -160,11 +158,9 @@ Default: 100.}
 batch. Must be at least 1. Default: 4096L.}
 }
 \value{
-logical(1). \code{TRUE} if the file was centroided, or \code{TRUE} if it was
-skipped because the output file already existed; \code{FALSE} if the input was
-missing, if \code{pattern}/\code{replacement} resolved to the input file itself
-(preventing in-place overwrite), or if centroiding failed. Invalid argument
-types raise an error instead of returning \code{FALSE}.
+logical(1). \code{TRUE} if the file was centroided or its output already
+existed; \code{FALSE} if the input is missing, the output path equals the input
+path, or centroiding failed. Invalid arguments raise an error.
 }
 \description{
 Processes an mzML file containing profile-mode mass spectra and writes
@@ -174,9 +170,7 @@ centroided MS1 and MS2 spectra to a new mzML file.
 MS1 and MS2 spectra are processed separately with their own tolerances so
 the two levels can be tuned independently. Spectra of any other \code{msLevel}
 (such as MS3+) and spectra already flagged \code{centroided = TRUE} in the input
-are preserved unmodified with their original \code{centroided} flag, and all
-spectra retain their original chronological scan acquisition order in the
-exported \code{mzML}.
+are copied unchanged. The order of spectra is kept.
 
 Within a spectrum, adjacent profile points are grouped by the tolerance
 model of \code{domain_scaling}. Each group is then split recursively at valleys
@@ -206,12 +200,9 @@ of each spectrum. With \code{t = 0.0025} and \code{p = 5} this is 0.006 at m/z 1
 a spectrum starting at m/z 100, and 0.024 at m/z 900 in the same spectrum.
 
 A group is reduced only when it holds at least \verb{min_datapoints_ms*} points
-of intensity > 0; otherwise it is dropped. This minimum-point threshold
-applies uniformly to isolated single-point groups as well as multi-point
-groups (with a fast pass-through when \verb{min_datapoints_ms* == 1L} and
-\code{intensity_method = "func"}). Spectra left without any peak stay in the
-output as empty spectra, so no spectrum is lost. Every processed MS1 and MS2
-spectrum is flagged \code{centroided = TRUE}.
+of intensity > 0; otherwise it is dropped. Spectra left without any peak
+stay in the output as empty spectra, so no spectrum is lost. Every processed
+MS1 and MS2 spectrum is flagged \code{centroided = TRUE}.
 
 The output path is \code{sub(pattern, replacement, file)}.
 

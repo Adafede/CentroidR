@@ -344,3 +344,27 @@ zero_segs <- .split_peak_group(seq_along(zero_run), zero_run)
 options(old_expr)
 expect_equal(length(zero_segs), 400L)
 expect_true(all(vapply(zero_segs, function(i) max(zero_run[i]), 1) == 100))
+
+## Tied valley minima are split at the centre of their span, so a mirrored
+## group is split into mirrored segments.
+tie_ints <- c(0, 0, 1.5, 1.6, 0, 4.6, 0, 0.4, 0, 4.7, 0)
+expect_identical(
+  .split_peak_group(seq_along(tie_ints), tie_ints),
+  list(1:8, 8:11)
+)
+## The same holds with plateau maxima.
+mirrored_split <- function(x, ...) {
+  rev(lapply(
+    .split_peak_group(seq_along(x), rev(x), ...),
+    function(i) rev(length(x) + 1L - i)
+  ))
+}
+for (tied in list(
+  tie_ints,
+  c(1, 0, 2, 5, 0, 2, 2, 0, 0, 3, 1, 6, 7, 3, 0, 4, 2, 1, 5, 0, 1, 2, 6)
+)) {
+  expect_identical(
+    mirrored_split(tied, baseline_subtract = TRUE),
+    .split_peak_group(seq_along(tied), tied, baseline_subtract = TRUE)
+  )
+}

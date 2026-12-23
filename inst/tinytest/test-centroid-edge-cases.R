@@ -16,7 +16,6 @@ source(
 .split_peak_group <- getFromNamespace(".split_peak_group", "CentroidR")
 .subtract_baseline <- getFromNamespace(".subtract_baseline", "CentroidR")
 .peak_group_mzs <- getFromNamespace(".peak_group_mzs", "CentroidR")
-.keep_empty <- getFromNamespace(".keep_empty", "CentroidR")
 .fix_xml <- getFromNamespace(".fix_xml", "CentroidR")
 .replace_file <- getFromNamespace(".replace_file", "CentroidR")
 
@@ -279,16 +278,6 @@ expect_equal(
   stats::weighted.mean(c(100, 100.002), c(10, 20)^3)
 )
 
-sp_nonfin <- make_test_spectra(
-  1L,
-  list(c(100, 100.001, 100.002, 100.003, 100.004)),
-  list(c(Inf, NaN, 10, 0, -5))
-)
-sp_empty_one <- make_test_spectra(1L, list(numeric(0)), list(numeric(0)))
-restored_pk <- Spectra::peaksData(.keep_empty(sp_nonfin, sp_empty_one))[[1L]]
-expect_equal(nrow(restored_pk), 1L)
-expect_equal(as.numeric(restored_pk[, "mz"]), 100.002)
-expect_equal(as.numeric(restored_pk[, "intensity"]), 10)
 
 ## Single-pass Gaussian unsplit path in .peaks_combine() + intensityFun gating
 g_mz <- 300 + (-3:3) * 0.002
@@ -674,17 +663,6 @@ expect_true(at_tag(col_offs[[2L]], "<chromatogram "))
 expect_equal(col_offs[[3L]], 0)
 expect_true(col_offs[[1L]] != col_offs[[2L]])
 unlink(col_dir, recursive = TRUE)
-
-sp_nonfin_orig <- make_test_spectra(
-  1L,
-  list(c(NaN, Inf, 150.0)),
-  list(c(100, 50, 25))
-)
-sp_nonfin_proc <- make_test_spectra(1L, list(numeric(0)), list(numeric(0)))
-sp_restored <- .keep_empty(sp_nonfin_orig, sp_nonfin_proc, order_map = 1L)
-pk_restored <- Spectra::peaksData(sp_restored)[[1L]]
-expect_true(all(is.finite(pk_restored[, "mz"])))
-expect_equal(as.numeric(pk_restored[, "mz"]), 150.0)
 
 expect_error(
   .group_mz_domain(

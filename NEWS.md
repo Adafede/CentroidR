@@ -2,6 +2,10 @@
 
 ## CentroidR 0.0.0.9005
 
+- A spectrum in which no peak passes the filters is written as an empty
+  centroid spectrum. Its profile points with intensity > 0 used to be restored
+  and the spectrum kept flagged as profile, so one output file mixed centroid
+  and profile spectra.
 - `intensity_method = "gaussian_area"` implies `deconvolve = TRUE`. Without tail
   subtraction the Gaussian fitted to each sub-peak of a split group included
   its neighbours' tails and overestimated the area (+19% for an equal doublet
@@ -59,8 +63,8 @@
   `--workers` (via `BiocParallel::SnowParam()`) in `inst/scripts/centroiding.R`.
 - Harden edge-case handling: sort non-monotonic `m/z` values uniformly across
   all `domain_scaling` modes, reject non-finite `m/z` in `.group_mz_domain()`,
-  filter non-finite (`NaN`/`Inf`) peaks consistently in `.peaks_combine()` and
-  `.keep_empty()`, and validate indexedmzML `<offset>`, `<indexListOffset>`, and
+  filter non-finite (`NaN`/`Inf`) peaks consistently in `.peaks_combine()`, and
+  validate indexedmzML `<offset>`, `<indexListOffset>`, and
   `<fileChecksum>` elements in `.fix_xml()`.
 - The indexedmzML SHA-1 `<fileChecksum>` is recomputed after the `<run id>`
   rewrite. Adds `digest` to Imports.
@@ -70,8 +74,6 @@
 - The log-quadratic Gaussian fit (`centroid_method = "gaussian"`) is weighted by
   $y^2$ as in Guo (2011) instead of $y^p$ with `intensity_exponent`;
   `intensity_exponent` only affects the power-weighted mean.
-- Spectra restored because no peak passed `min_datapoints_*` keep their input
-  `centroided` flag instead of being flagged as centroided.
 - Fix indexedmzML byte offsets after the `<run id>` rewrite; every index entry
   pointed as many bytes away from its element as the output file name differs in
   length from `Experiment_1`.
@@ -80,8 +82,6 @@
   `sum`) as amplitude and half their m/z range as width, which shifted the m/z
   and apex of neighboring peaks. Without a valid fit, `"gaussian_apex"` now
   reports the observed maximum instead of `int_fun_ms*`.
-- Restoring an emptied spectrum no longer turns a `NaN` intensity into a peak
-  with `NA` m/z and intensity.
 - `domain_scaling` `"linear"`, `"tof"`, `"orbitrap"`, and `"fticr"` use the
   boundary rule of `MsCoreUtils::group()` (left point, `>=`); `"linear"` now
   equals `"legacy"` with `time_domain = FALSE`.

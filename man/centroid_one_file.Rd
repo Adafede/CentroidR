@@ -205,10 +205,9 @@ A group is reduced only when it holds at least \verb{min_datapoints_ms*} points
 of intensity > 0; otherwise it is dropped. This minimum-point threshold
 applies uniformly to isolated single-point groups as well as multi-point
 groups (with a fast pass-through when \verb{min_datapoints_ms* == 1L} and
-\code{intensity_method = "func"}). Spectra left without any peak are
-restored from the input (points with intensity > 0), so no spectrum is lost,
-and keep their input \code{centroided} flag; all other MS1 and MS2 spectra are
-flagged \code{centroided = TRUE}.
+\code{intensity_method = "func"}). Spectra left without any peak stay in the
+output as empty spectra, so no spectrum is lost. Every processed MS1 and MS2
+spectrum is flagged \code{centroided = TRUE}.
 
 The output path is \code{sub(pattern, replacement, file)}.
 

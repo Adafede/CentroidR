@@ -145,10 +145,9 @@
 #' of intensity > 0; otherwise it is dropped. This minimum-point threshold
 #' applies uniformly to isolated single-point groups as well as multi-point
 #' groups (with a fast pass-through when `min_datapoints_ms* == 1L` and
-#' `intensity_method = "func"`). Spectra left without any peak are
-#' restored from the input (points with intensity > 0), so no spectrum is lost,
-#' and keep their input `centroided` flag; all other MS1 and MS2 spectra are
-#' flagged `centroided = TRUE`.
+#' `intensity_method = "func"`). Spectra left without any peak stay in the
+#' output as empty spectra, so no spectrum is lost. Every processed MS1 and MS2
+#' spectrum is flagged `centroided = TRUE`.
 #'
 #' The output path is `sub(pattern, replacement, file)`.
 #'

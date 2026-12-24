@@ -191,12 +191,13 @@ not suit every instrument. Three choices matter most; the guide on the
 - **Format**: input and output are `mzML` only, read and written with
   `Spectra::MsBackendMzR()`.
 - **MS levels**: only MS1 and MS2 spectra are centroided. Other levels, and
-  spectra already flagged as centroided, are copied unchanged. The order of
+  spectra already flagged as centroided, keep their peaks unchanged. The order of
   spectra is kept.
 - **Empty spectra**: a spectrum in which no peak passes the filters stays in the
   output without peaks.
 - **Areas**: `intensity_method = "gaussian_area"` and `"trapezoid"` report
   intensity times m/z, and drop peaks made of a single point.
+- **Chromatograms** are not carried over to the output.
 - **Parallelism**: one file is processed serially in batches of `batch_size`
   spectra; only the command-line script parallelizes, across files.
 - **Existing output**: a file whose output already exists is skipped, and an

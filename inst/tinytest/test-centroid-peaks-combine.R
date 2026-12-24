@@ -535,3 +535,26 @@ expect_equal(
   ]),
   c(5, 6)
 )
+
+## Peaks stay sorted by m/z when tail subtraction swaps two noisy sub-peaks,
+## and each keeps its own intensity.
+swapped <- .peaks_combine(
+  cbind(
+    mz = 500 + 1:11 * 0.002,
+    intensity = c(7, 10, 18, 2, 18, 5, 6, 4, 16, 6, 7)
+  ),
+  tolerance = 0.0025,
+  ppm = 5,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  centroid_method = "gaussian",
+  intensity_method = "gaussian_apex",
+  deconvolve = TRUE,
+  valley_ratio = 0.5
+)
+expect_false(is.unsorted(swapped[, "mz"]))
+expect_equal(
+  unname(swapped[, "intensity"]),
+  c(9.687875, 10.562948, 14.447216),
+  tolerance = 1e-6
+)

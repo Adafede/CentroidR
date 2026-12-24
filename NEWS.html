@@ -268,6 +268,8 @@ window.Quarto = {
 <li>New <code>deconvolve</code>: sub-peaks of a split group are refitted after subtracting the Gaussian tails of the others, until m/z and amplitudes are stable. Only sub-peaks with a valid fit are subtracted.</li>
 <li><code>"gaussian_area"</code> implies <code>deconvolve = TRUE</code>; without tail subtraction the area of an equal doublet 3 sigma apart is 19% too high.</li>
 <li><code>"trapezoid"</code> with <code>deconvolve = TRUE</code> integrates each sub-peak over the whole split group.</li>
+<li><code>"gaussian_area"</code> reports the trapezoidal area when the points hold less than 80% of the fitted area. An unsplit doublet 4 sigma apart used to get 1.9 times its area, and flat noise typically more than twice.</li>
+<li><code>"trapezoid"</code> no longer loses the area between two tied valley minima.</li>
 <li><code>"gaussian_area"</code> and <code>"trapezoid"</code> report zero area for a peak of a single point, which drops it.</li>
 <li><code>intensity_exponent</code> must be at least 0.</li>
 <li><code>min_datapoints_ms*</code> and the positive-intensity filter apply to single-point groups as to any other, for every estimator.</li>
@@ -276,6 +278,12 @@ window.Quarto = {
 <section id="spectra-and-files" class="level3">
 <h3 class="anchored" data-anchor-id="spectra-and-files">Spectra and files</h3>
 <ul>
+<li>Files with more spectra than <code>batch_size</code> (4096 by default) no longer lose the precursor scan of MS2 spectra or refer to a wrong one. Peaks were not affected; files that rely on <code>&lt;precursor spectrumRef&gt;</code> should be processed again.</li>
+<li>Peaks are always sorted by m/z. <code>centroid_method = "gaussian"</code> with <code>deconvolve = TRUE</code> could swap two noisy neighbors.</li>
+<li>The dissociation method and all other activation parameters are those of the input. Every spectrum with a collision energy used to be written as collision-induced dissociation, HCD included.</li>
+<li>Source files, instrument, software, start time, and earlier data processing are copied from the input, unless mzR wrote it.</li>
+<li>Total ion current is that of the input spectrum, instead of the sum of the reported intensities.</li>
+<li>Areas are no longer labeled as detector counts.</li>
 <li>Spectra already flagged <code>centroided = TRUE</code> are copied unchanged instead of being grouped again, as are MS3+ spectra and spectra without an MS level. The order of spectra is kept.</li>
 <li>A spectrum in which no peak passes the filters is written as an empty centroid spectrum. Its profile points used to be written back.</li>
 <li>Metadata equal to zero (such as <code>rtime = 0</code>) is kept; unknown polarity is written as <code>-1</code>.</li>

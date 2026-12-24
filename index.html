@@ -400,9 +400,10 @@ div.csl-indent {
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
 <ul>
 <li><strong>Format</strong>: input and output are <code>mzML</code> only, read and written with <code>Spectra::MsBackendMzR()</code>.</li>
-<li><strong>MS levels</strong>: only MS1 and MS2 spectra are centroided. Other levels, and spectra already flagged as centroided, are copied unchanged. The order of spectra is kept.</li>
+<li><strong>MS levels</strong>: only MS1 and MS2 spectra are centroided. Other levels, and spectra already flagged as centroided, keep their peaks unchanged. The order of spectra is kept.</li>
 <li><strong>Empty spectra</strong>: a spectrum in which no peak passes the filters stays in the output without peaks.</li>
 <li><strong>Areas</strong>: <code>intensity_method = "gaussian_area"</code> and <code>"trapezoid"</code> report intensity times m/z, and drop peaks made of a single point.</li>
+<li><strong>Chromatograms</strong> are not carried over to the output.</li>
 <li><strong>Parallelism</strong>: one file is processed serially in batches of <code>batch_size</code> spectra; only the command-line script parallelizes, across files.</li>
 <li><strong>Existing output</strong>: a file whose output already exists is skipped, and an output path equal to the input path is refused.</li>
 </ul>

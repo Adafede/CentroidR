@@ -154,6 +154,7 @@
 #' Concatenate temporary batch files, fix XML metadata, and publish atomically
 #' @noRd
 .finalize_mzml_export <- function(
+  spectra,
   temp_files,
   outf,
   tmp_batch_dir,
@@ -169,6 +170,11 @@
       backend = Spectra::MsBackendMzR(),
       BPPARAM = serial_param
     )
+    ## mzR derives both numbers from the ids found in one file, so a batch loses
+    ## the precursor scans of other batches and restarts the numbering. The
+    ## export resolves each `<precursor spectrumRef>` from them.
+    sp_cen$acquisitionNum <- Spectra::acquisitionNum(spectra)
+    sp_cen$precScanNum <- Spectra::precScanNum(spectra)
     tmp_outf <- tempfile(
       pattern = "centroid_",
       tmpdir = tmp_batch_dir,
@@ -242,6 +248,7 @@
     serial_param = serial_param
   )
   .finalize_mzml_export(
+    spectra = spectra,
     temp_files = temp_files,
     outf = outf,
     tmp_batch_dir = tmp_batch_dir,

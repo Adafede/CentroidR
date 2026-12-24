@@ -52,7 +52,9 @@
 #'   (`int_fun_ms*`, default), `"gaussian_apex"` (fitted apex height
 #'   \eqn{A = \exp(c_0 - c_1^2 / 4 c_2)} plus subtracted baseline; observed
 #'   maximum without a valid fit), `"gaussian_area"` (\eqn{A \sigma
-#'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
+#'   \sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit, or if the points hold
+#'   less than 80% of the fitted area, as for overlapping peaks fitted as one
+#'   and for flat noise),
 #'   or `"trapezoid"` (trapezoidal integral over m/z, intensity times m/z).
 #'   `"gaussian_area"` implies `deconvolve = TRUE`, because the area of a
 #'   Gaussian fitted to a sub-peak that still holds its neighbors' tails is
@@ -151,10 +153,13 @@
 #' with byte offsets and SHA-1 `<fileChecksum>` recomputed after the rename.
 #' When at least one spectrum was centroided, its `<dataProcessingList>` records
 #' peak picking (`MS:1000035`) as a processing method of the `Spectra` software.
-#' Chromatograms, the instrument configuration, and earlier data processing are
-#' not carried over, and mzR writes any activation with a collision energy as
-#' collision-induced dissociation (`MS:1000133`), whatever the input states
-#' (such as HCD).
+#' Source files, instrument, software, and earlier data processing are copied
+#' from the input, except from a file written by mzR. Activation parameters
+#' (such as the dissociation method) and total ion current are those of the
+#' input spectrum; if it has no total ion current, the sum of the reported
+#' intensities is written. Base peak values describe the reported peaks. Areas
+#' are written without an intensity unit, as the PSI-MS vocabulary has none for
+#' them. Chromatograms are not carried over.
 #'
 #' @references
 #' Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm

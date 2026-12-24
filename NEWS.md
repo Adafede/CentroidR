@@ -43,6 +43,10 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
   area of an equal doublet 3 sigma apart is 19% too high.
 - `"trapezoid"` with `deconvolve = TRUE` integrates each sub-peak over the
   whole split group.
+- `"gaussian_area"` reports the trapezoidal area when the points hold less than
+  80% of the fitted area. An unsplit doublet 4 sigma apart used to get 1.9 times
+  its area, and flat noise typically more than twice.
+- `"trapezoid"` no longer loses the area between two tied valley minima.
 - `"gaussian_area"` and `"trapezoid"` report zero area for a peak of a single
   point, which drops it.
 - `intensity_exponent` must be at least 0.
@@ -51,6 +55,20 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
 
 ### Spectra and files
 
+- Files with more spectra than `batch_size` (4096 by default) no longer lose the
+  precursor scan of MS2 spectra or refer to a wrong one. Peaks were not
+  affected; files that rely on `<precursor spectrumRef>` should be processed
+  again.
+- Peaks are always sorted by m/z. `centroid_method = "gaussian"` with
+  `deconvolve = TRUE` could swap two noisy neighbors.
+- The dissociation method and all other activation parameters are those of the
+  input. Every spectrum with a collision energy used to be written as
+  collision-induced dissociation, HCD included.
+- Source files, instrument, software, start time, and earlier data processing
+  are copied from the input, unless mzR wrote it.
+- Total ion current is that of the input spectrum, instead of the sum of the
+  reported intensities.
+- Areas are no longer labeled as detector counts.
 - Spectra already flagged `centroided = TRUE` are copied unchanged instead of
   being grouped again, as are MS3+ spectra and spectra without an MS level.
   The order of spectra is kept.

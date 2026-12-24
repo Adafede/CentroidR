@@ -193,7 +193,9 @@ unlink(tmp_dir, recursive = TRUE)
 
 `intensity_method = "gaussian_area"` and `"trapezoid"` report an area, in
 intensity times m/z, instead of a height. `"gaussian_area"` always subtracts
-tails (`deconvolve = TRUE`). A peak made of a single point has no width, so
+tails (`deconvolve = TRUE`), and falls back to the trapezoidal area when the
+points hold less than 80% of the fitted area: the fit then describes several
+unsplit peaks or flat noise, not one peak. A peak made of a single point has no width, so
 its area is zero and it is dropped whatever `min_datapoints_ms*` is.
 
 ## Large files and many files

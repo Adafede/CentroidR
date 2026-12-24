@@ -98,7 +98,9 @@ outside the fitted points), or \code{"func"} (\verb{mz_fun_ms*}). Default:
 (\verb{int_fun_ms*}, default), \code{"gaussian_apex"} (fitted apex height
 \eqn{A = \exp(c_0 - c_1^2 / 4 c_2)} plus subtracted baseline; observed
 maximum without a valid fit), \code{"gaussian_area"} (\eqn{A \sigma
-\sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit),
+\sqrt{2\pi}}, intensity times m/z; trapezoidal area without a valid fit, or if the points hold
+less than 80\% of the fitted area, as for overlapping peaks fitted as one
+and for flat noise),
 or \code{"trapezoid"} (trapezoidal integral over m/z, intensity times m/z).
 \code{"gaussian_area"} implies \code{deconvolve = TRUE}, because the area of a
 Gaussian fitted to a sub-peak that still holds its neighbors' tails is
@@ -211,10 +213,13 @@ The exported file is an indexedmzML whose \verb{<run id>} is the output file nam
 with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
 When at least one spectrum was centroided, its \verb{<dataProcessingList>} records
 peak picking (\code{MS:1000035}) as a processing method of the \code{Spectra} software.
-Chromatograms, the instrument configuration, and earlier data processing are
-not carried over, and mzR writes any activation with a collision energy as
-collision-induced dissociation (\code{MS:1000133}), whatever the input states
-(such as HCD).
+Source files, instrument, software, and earlier data processing are copied
+from the input, except from a file written by mzR. Activation parameters
+(such as the dissociation method) and total ion current are those of the
+input spectrum; if it has no total ion current, the sum of the reported
+intensities is written. Base peak values describe the reported peaks. Areas
+are written without an intensity unit, as the PSI-MS vocabulary has none for
+them. Chromatograms are not carried over.
 }
 \section{EDAM Ontology}{
 

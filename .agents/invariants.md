@@ -37,6 +37,10 @@ a test; if a change needs to violate one, it changes results and belongs in
   splitting; estimators on sub-peaks then run with `baseline_subtract = FALSE`.
   `"gaussian_apex"` adds it back, areas stay net, `"func"` uses raw
   intensities.
+- **Gaussian area** falls back to the trapezoidal area above
+  `.MAX_AREA_EXTRAPOLATION` (1.25) times it; m/z, apex, and tails keep the fit.
+- **Tied valley minima**: each side gets half of the strip between them, so
+  trapezoidal areas are conserved.
 - **Areas**: a single point, or points of identical m/z, have area `0`. Never
   report a height where an area is expected. Deconvolved `"trapezoid"`
   integrates the whole split group minus the other tails, clamped at `0`.
@@ -63,6 +67,11 @@ a test; if a change needs to violate one, it changes results and belongs in
   with `-1L`.
 - **Provenance**: every export goes through `.export_mzml()`, which records
   peak picking (`MS:1000035`) only when something was centroided.
+- **Restored metadata**: `.spectrum_edits()` is indexed by spectrum position.
+  Activation and total ion current come from the input, areas lose their unit.
+  File-level metadata is copied unless mzR wrote the input (duplicate XML ids).
+- **Batches**: output must not depend on `batch_size`; mzR renumbers scans per
+  file, so `acquisitionNum` and `precScanNum` are taken from the input.
 - **Atomic output**: batches are written to a temp directory next to the
   output, removed on exit. `.fix_xml()` runs on the temp file before
   `.replace_file()` moves it, so a failure never leaves a half-fixed output.

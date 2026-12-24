@@ -105,6 +105,37 @@ for (i in seq_len(3)) {
   )
 }
 
+## The whole file is the same however it was chunked. Precursor references cross
+## chunk boundaries here, and scan numbers differ from spectrum positions.
+linked_ms <- c(1L, 2L, 2L, 1L, 2L, 2L)
+linked_file <- function(batch_size) {
+  run <- centroid_temp_spectra(
+    make_test_spectra(
+      linked_ms,
+      rep(list(c(100, 100.001, 100.002)), 6L),
+      rep(list(c(10, 50, 10)), 6L),
+      acquisitionNum = 101:106,
+      spectrumId = paste0(
+        "controllerType=0 controllerNumber=1 scan=",
+        101:106
+      ),
+      precScanNum = c(NA, 101L, 101L, NA, 104L, 104L),
+      precursorMz = ifelse(linked_ms == 2L, 100.001, NA)
+    ),
+    min_datapoints_ms1 = 1L,
+    batch_size = batch_size,
+    tag = "linked_"
+  )
+  on.exit(unlink(run$dir, recursive = TRUE))
+  readLines(run$outfile)
+}
+linked <- linked_file(4096L)
+expect_identical(
+  sub(".*scan=([0-9]+).*", "\\1", grepv("<precursor ", linked)),
+  c("101", "101", "104", "104")
+)
+expect_identical(linked_file(2L), linked)
+
 ## Bookkeeping around the temporary chunk directory
 
 ## Processed spectra are flagged as centroided so downstream consumers can tell.

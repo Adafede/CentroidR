@@ -213,6 +213,10 @@ for (k in seq_len(50L)) {
     lm_sig <- sqrt(-1 / (2 * b[3L]))
     lm_amp <- exp(b[1L] - b[2L]^2 / (4 * b[3L]))
     lm_area <- lm_amp * lm_sig * sqrt(2 * pi)
+    obs_area <- .trapezoid_area(mz_k, int_k)
+    if (lm_area > 1.25 * obs_area) {
+      lm_area <- obs_area
+    }
     expect_equal(fit_k$mz, lm_mz, tolerance = 1e-10)
     expect_equal(fit_k$sigma, lm_sig, tolerance = 1e-10)
     expect_equal(fit_k$amp, lm_amp, tolerance = 1e-10)
@@ -369,3 +373,59 @@ expect_equal(
   tolerance = 1e-4
 )
 unlink(area_run$dir, recursive = TRUE)
+
+## 1g. Two peaks that are not split are one group: its area is that of both, not
+## that of the single wide Gaussian fitted to them (1.9 times too large).
+mz_u <- seq(499.98, 500.04, by = 0.002)
+int_u <- 1000 *
+  (exp(-0.5 * ((mz_u - 500) / 0.004)^2) +
+    exp(-0.5 * ((mz_u - 500.016) / 0.004)^2))
+area_u <- function(mz, int) {
+  .peaks_combine(
+    cbind(mz = mz, intensity = int),
+    tolerance = 0.05,
+    ppm = 0,
+    intensityFun = base::max,
+    spectrumMsLevel = 1L,
+    intensity_method = "gaussian_area",
+    deconvolve = TRUE
+  )[, "intensity"]
+}
+expect_equal(
+  unname(area_u(mz_u, int_u)),
+  2 * 1000 * 0.004 * sqrt(2 * pi),
+  tolerance = 1e-3
+)
+
+## 1h. Nor does flat noise get the area of a peak much wider than its points.
+noise <- c(20, 22, 21, 22, 20)
+expect_equal(
+  unname(area_u(500 + 0:4 * 0.002, noise)),
+  .trapezoid_area(500 + 0:4 * 0.002, noise)
+)
+
+## 2c. Trapezoidal areas are conserved when a valley has two tied minima.
+mz_v <- 100 + 0:9 * 0.001
+int_v <- c(5, 50, 100, 50, 10, 10, 50, 100, 50, 5)
+for (base in c(FALSE, TRUE)) {
+  for (dec in c(FALSE, TRUE)) {
+    tied <- .peaks_combine(
+      cbind(mz = mz_v, intensity = int_v),
+      tolerance = 0.01,
+      ppm = 0,
+      intensityFun = base::max,
+      spectrumMsLevel = 1L,
+      intensity_method = "trapezoid",
+      baseline_subtract = base,
+      deconvolve = dec
+    )[, "intensity"]
+    expect_equal(length(tied), 2L)
+    expect_equal(tied[[1L]], tied[[2L]])
+    if (!dec) {
+      expect_equal(
+        sum(tied),
+        .trapezoid_area(mz_v, int_v, baseline_subtract = base)
+      )
+    }
+  }
+}

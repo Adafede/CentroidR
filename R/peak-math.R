@@ -206,6 +206,13 @@
   list(mz = mz_est, c0 = c0, c1 = c1, c2 = c2, h = h)
 }
 
+#' Largest ratio of a Gaussian area to the trapezoidal area of its points
+#'
+#' A sampled Gaussian peak stays below it even when cut one standard deviation
+#' from its apex. Several peaks fitted as one, and flat noise, exceed it.
+#' @noRd
+.MAX_AREA_EXTRAPOLATION <- 1.25
+
 #' @noRd
 .fit_gaussian_peak <- function(
   mz,
@@ -256,10 +263,13 @@
         amp_est <- apex_val * exp(quad$c0 - quad$c1^2 / (4 * quad$c2))
         apex_est <- amp_est + base_applied
         sigma_est <- sqrt(-1 / (2 * quad$c2)) * quad$h
-        area_est <- if (need_area) {
-          amp_est * sigma_est * sqrt(2 * pi)
-        } else {
-          0
+        area_est <- 0
+        if (need_area) {
+          area_est <- amp_est * sigma_est * sqrt(2 * pi)
+          area_obs <- .trapezoid_area(mz, ints_adj)
+          if (area_est > .MAX_AREA_EXTRAPOLATION * area_obs) {
+            area_est <- area_obs
+          }
         }
         if (
           is.finite(amp_est) &&
@@ -445,9 +455,9 @@
   }
   if (need_trapezoid) {
     ## A sub-peak's profile is what remains of the multiplet once the other
-    ## tails are gone. It is integrated over its own segment and over those of
-    ## the sub-peaks whose tail could be subtracted; a segment without a valid
-    ## fit still holds its own signal and is left out.
+    ## tails are gone. It is integrated over the whole multiplet, except over
+    ## the segments of other sub-peaks without a valid fit, which still hold
+    ## their own signal.
     tails <- vapply(
       seq_len(k_n),
       function(j) {
@@ -461,11 +471,10 @@
     )
     for (k in seq_len(k_n)) {
       resid <- .clamp_nonneg(int_grp - rowSums(tails[, -k, drop = FALSE]))
-      fits[[k]]$trapezoid <- sum(vapply(
-        segs_local[has_tail | seq_len(k_n) == k],
-        function(i) .trapezoid_area(mz_grp[i], resid[i]),
-        numeric(1)
-      ))
+      strips <- 0.5 * (resid[-n_grp] + resid[-1L]) * diff(mz_grp)
+      left_out <- segs_local[!has_tail & seq_len(k_n) != k]
+      strips[unlist(lapply(left_out, function(i) i[-length(i)]))] <- 0
+      fits[[k]]$trapezoid <- sum(strips)
     }
   }
   fits

@@ -548,6 +548,38 @@
   ints
 }
 
+#' Conserve trapezoidal areas across valleys with two tied minima
+#'
+#' Such a valley is cut between its minima, so the strip between them belongs to
+#' neither segment. Each side gets half of it.
+#' @noRd
+.adjust_tied_valley_areas <- function(
+  split_by_grp,
+  ints,
+  mz_raw,
+  int_raw,
+  baseline_subtract
+) {
+  last <- cumsum(lengths(split_by_grp))
+  for (g in which(lengths(split_by_grp) > 1L)) {
+    segs <- split_by_grp[[g]]
+    first_pt <- segs[[1L]][[1L]]
+    span <- first_pt:max(segs[[length(segs)]])
+    int_grp <- .subtract_baseline(int_raw[span], baseline_subtract)$ints
+    for (j in seq_len(length(segs) - 1L)) {
+      v_left <- max(segs[[j]])
+      v_right <- min(segs[[j + 1L]])
+      half <- 0.5 *
+        int_grp[[v_left - first_pt + 1L]] *
+        (mz_raw[[v_right]] - mz_raw[[v_left]])
+      k <- last[[g]] - length(segs) + j + 0:1
+      k <- k[ints[k] > 0]
+      ints[k] <- ints[k] + half
+    }
+  }
+  ints
+}
+
 #' Handle spectra where every point is its own singleton group
 #' @noRd
 .combine_singletons <- function(
@@ -759,6 +791,15 @@
   }
   if (did_split && !deconvolve && identical(intensity_method, "func")) {
     ints <- .adjust_shared_valley_sums(peak_groups, ints, int_raw, intensityFun)
+  }
+  if (did_split && !deconvolve && identical(intensity_method, "trapezoid")) {
+    ints <- .adjust_tied_valley_areas(
+      split_by_grp,
+      ints,
+      mz_raw,
+      int_raw,
+      baseline_subtract
+    )
   }
   ## Fits after tail subtraction can place neighboring sub-peaks in swapped
   ## order, while the peaks of a spectrum must be sorted by m/z.

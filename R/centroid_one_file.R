@@ -112,7 +112,7 @@
 #' MS1 and MS2 spectra are processed separately with their own tolerances so
 #' the two levels can be tuned independently. Spectra of any other `msLevel`
 #' (such as MS3+) and spectra already flagged `centroided = TRUE` in the input
-#' are copied unchanged. The order of spectra is kept.
+#' keep their peaks unchanged. The order of spectra is kept.
 #'
 #' Within a spectrum, adjacent profile points are grouped by the tolerance
 #' model of `domain_scaling`. Each group is then split recursively at valleys
@@ -151,6 +151,10 @@
 #' with byte offsets and SHA-1 `<fileChecksum>` recomputed after the rename.
 #' When at least one spectrum was centroided, its `<dataProcessingList>` records
 #' peak picking (`MS:1000035`) as a processing method of the `Spectra` software.
+#' Chromatograms, the instrument configuration, and earlier data processing are
+#' not carried over, and mzR writes any activation with a collision energy as
+#' collision-induced dissociation (`MS:1000133`), whatever the input states
+#' (such as HCD).
 #'
 #' @references
 #' Caruana R. A., Searle R. B., Heller T., Shupack S. I. (1986). Fast algorithm

@@ -71,6 +71,8 @@ as_vendor_file <- function(path, content) {
   writeLines(x[!grepl("indexedmzML", x, fixed = TRUE)], path)
 }
 
+## The output names its input folder, so byte offsets depend on the length of the
+## folder name, which tempfile() does not keep constant.
 run_vendor <- function(
   centroided = FALSE,
   ms_level = c(1L, 2L, 2L),
@@ -78,6 +80,7 @@ run_vendor <- function(
   ...
 ) {
   d <- tempfile("vendor_")
+  d <- paste0(d, strrep("_", 40L - nchar(basename(d))))
   dir.create(d)
   on.exit(unlink(d, recursive = TRUE))
   infile <- write_test_mzml(

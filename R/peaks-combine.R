@@ -760,6 +760,12 @@
   if (did_split && !deconvolve && identical(intensity_method, "func")) {
     ints <- .adjust_shared_valley_sums(peak_groups, ints, int_raw, intensityFun)
   }
+  ## Fits after tail subtraction can place neighboring sub-peaks in swapped
+  ## order, while the peaks of a spectrum must be sorted by m/z.
+  ord <- order(mzs)
+  mzs <- mzs[ord]
+  ints <- ints[ord]
+  peak_groups <- peak_groups[ord]
   names(mzs) <- peak_names
   names(ints) <- peak_names
 

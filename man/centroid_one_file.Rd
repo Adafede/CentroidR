@@ -170,7 +170,7 @@ centroided MS1 and MS2 spectra to a new mzML file.
 MS1 and MS2 spectra are processed separately with their own tolerances so
 the two levels can be tuned independently. Spectra of any other \code{msLevel}
 (such as MS3+) and spectra already flagged \code{centroided = TRUE} in the input
-are copied unchanged. The order of spectra is kept.
+keep their peaks unchanged. The order of spectra is kept.
 
 Within a spectrum, adjacent profile points are grouped by the tolerance
 model of \code{domain_scaling}. Each group is then split recursively at valleys
@@ -211,6 +211,10 @@ The exported file is an indexedmzML whose \verb{<run id>} is the output file nam
 with byte offsets and SHA-1 \verb{<fileChecksum>} recomputed after the rename.
 When at least one spectrum was centroided, its \verb{<dataProcessingList>} records
 peak picking (\code{MS:1000035}) as a processing method of the \code{Spectra} software.
+Chromatograms, the instrument configuration, and earlier data processing are
+not carried over, and mzR writes any activation with a collision energy as
+collision-induced dissociation (\code{MS:1000133}), whatever the input states
+(such as HCD).
 }
 \section{EDAM Ontology}{
 

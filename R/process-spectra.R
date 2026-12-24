@@ -13,8 +13,11 @@
 #'
 #' Spectra writes a processing step that names "centroid" as the mzML
 #' `processingMethod` MS:1000035 (peak picking).
+#'
+#' @param copy logical(1). Copy the source files, instrument, software, and
+#'   earlier processing from the input mzML.
 #' @noRd
-.export_mzml <- function(sp, file, picked, serial_param) {
+.export_mzml <- function(sp, file, picked, serial_param, copy = FALSE) {
   if (picked) {
     sp@processing <- c(
       sp@processing,
@@ -28,7 +31,48 @@
     sp,
     file = file,
     backend = Spectra::MsBackendMzR(),
+    copy = copy,
     BPPARAM = serial_param
+  )
+}
+
+#' Whether the file-level metadata of the input can be copied
+#'
+#' Not from a file written by mzR: the export adds the software `mzR` and
+#' `Spectra` itself, and a second one would duplicate their XML ids.
+#' @noRd
+.can_copy_metadata <- function(input) {
+  if (length(input) != 1L || !file.exists(input)) {
+    return(FALSE)
+  }
+  con <- gzfile(input, open = "rb")
+  on.exit(close(con), add = TRUE)
+  head_lines <- readLines(con, n = 4096L, warn = FALSE)
+  any(grepl("<mzML", head_lines, fixed = TRUE, useBytes = TRUE)) &&
+    !any(grepl('<software id="mzR"', head_lines, fixed = TRUE, useBytes = TRUE))
+}
+
+#' Per-spectrum metadata to restore in the exported mzML
+#'
+#' Activation parameters and total ion current are those of the input:
+#' Spectra recomputes the latter from the reported peaks.
+#' @noRd
+.spectrum_edits <- function(spectra, input, area_method) {
+  n <- length(spectra)
+  profile <- .profile_levels(spectra) %in% 1:2
+  list(
+    activation = if (length(input) == 1L && file.exists(input)) {
+      .read_activations(input, n)
+    } else {
+      vector("list", n)
+    },
+    tic = if ("totIonCurrent" %in% Spectra::spectraVariables(spectra)) {
+      spectra$totIonCurrent
+    } else {
+      rep(NA_real_, n)
+    },
+    is_area = profile & area_method,
+    all_centroided = all(profile | Spectra::centroided(spectra) %in% TRUE)
   )
 }
 
@@ -117,7 +161,8 @@
   custom_int_fun_ms1,
   custom_int_fun_ms2,
   picked,
-  serial_param
+  serial_param,
+  copy
 ) {
   batch_starts <- seq(1L, length(spectra), by = cfg$batch_size)
   vapply(
@@ -144,7 +189,13 @@
         fileext = ".mzML",
         tmpdir = tmp_batch_dir
       )
-      .export_mzml(result, temp_file, picked, serial_param)
+      .export_mzml(
+        result,
+        temp_file,
+        picked,
+        serial_param,
+        copy = copy && length(batch_starts) == 1L
+      )
       temp_file
     },
     character(1)
@@ -159,7 +210,9 @@
   outf,
   tmp_batch_dir,
   picked,
-  serial_param
+  serial_param,
+  copy,
+  edits
 ) {
   ## Export/rename within `outd` keeps publish atomic; 1-batch runs move the
   ## already-exported batch file directly without re-reading and re-exporting.
@@ -175,20 +228,21 @@
     ## export resolves each `<precursor spectrumRef>` from them.
     sp_cen$acquisitionNum <- Spectra::acquisitionNum(spectra)
     sp_cen$precScanNum <- Spectra::precScanNum(spectra)
+    sp_cen$dataOrigin <- Spectra::dataOrigin(spectra)
     tmp_outf <- tempfile(
       pattern = "centroid_",
       tmpdir = tmp_batch_dir,
       fileext = ".mzML"
     )
     .log_trace(paste0("Exporting: ", basename(outf)))
-    .export_mzml(sp_cen, tmp_outf, picked, serial_param)
+    .export_mzml(sp_cen, tmp_outf, picked, serial_param, copy)
     rm(sp_cen)
   } else {
     .log_trace(paste0("Exporting: ", basename(outf)))
     tmp_outf <- temp_files[[1L]]
   }
   .log_trace(paste0("Making a few fixes inside mzML: ", basename(outf)))
-  .fix_xml(tmp_outf, run_id_name = basename(outf))
+  .fix_xml(tmp_outf, run_id_name = basename(outf), edits = edits)
   .log_trace(paste0("Made fixes inside mzML: ", basename(outf)))
   .replace_file(tmp_outf, outf)
   .log_trace(paste0("Exported: ", basename(outf)))
@@ -238,6 +292,13 @@
   on.exit(unlink(tmp_batch_dir, recursive = TRUE), add = TRUE)
   serial_param <- BiocParallel::SerialParam()
   picked <- any(.profile_levels(spectra) %in% 1:2)
+  input <- unique(Spectra::dataOrigin(spectra))
+  copy <- .can_copy_metadata(input)
+  edits <- .spectrum_edits(
+    spectra,
+    input,
+    area_method = cfg$intensity_method %in% c("gaussian_area", "trapezoid")
+  )
   temp_files <- .run_batch_exports(
     spectra = spectra,
     cfg = cfg,
@@ -245,7 +306,8 @@
     custom_int_fun_ms1 = custom_int_fun_ms1,
     custom_int_fun_ms2 = custom_int_fun_ms2,
     picked = picked,
-    serial_param = serial_param
+    serial_param = serial_param,
+    copy = copy
   )
   .finalize_mzml_export(
     spectra = spectra,
@@ -253,6 +315,8 @@
     outf = outf,
     tmp_batch_dir = tmp_batch_dir,
     picked = picked,
-    serial_param = serial_param
+    serial_param = serial_param,
+    copy = copy,
+    edits = edits
   )
 }

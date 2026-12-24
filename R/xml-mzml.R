@@ -124,28 +124,154 @@
   TRUE
 }
 
+#' Activation parameters of every spectrum of an mzML file
+#'
+#' mzR reads the collision energy but not the dissociation method, and writes
+#' collision-induced dissociation for any spectrum with a collision energy.
+#'
+#' @param path character(1). Input mzML file.
+#' @param n integer(1). Number of spectra read from `path` by mzR.
+#' @return list of length `n` with the `<cvParam>` and `<userParam>` elements of
+#'   the first `<activation>` of each spectrum. `NULL` where there is none, or
+#'   where it refers to parameter groups or vocabularies the output may lack.
+#' @noRd
+.read_activations <- function(path, n) {
+  lines <- character()
+  owner <- numeric()
+  seen <- 0
+  inside <- 0
+  con <- gzfile(path, open = "rb")
+  on.exit(close(con), add = TRUE)
+  repeat {
+    chunk <- readLines(con, n = 65536L, warn = FALSE)
+    if (length(chunk) == 0L) {
+      break
+    }
+    has <- function(tag) grepl(tag, chunk, fixed = TRUE, useBytes = TRUE)
+    spectrum <- seen + cumsum(has("<spectrum "))
+    opened <- inside + cumsum(has("<activation>"))
+    closed <- cumsum(has("</activation>"))
+    keep <- opened > closed | has("</activation>")
+    lines <- c(lines, chunk[keep])
+    owner <- c(owner, spectrum[keep])
+    seen <- spectrum[[length(spectrum)]]
+    inside <- opened[[length(opened)]] - closed[[length(closed)]]
+  }
+  res <- vector("list", n)
+  if (seen != n) {
+    return(res)
+  }
+  blocks <- split(lines, owner)
+  for (i in names(blocks)) {
+    first <- paste(blocks[[i]], collapse = " ")
+    first <- sub("</activation>.*$", "", first, useBytes = TRUE)
+    first <- sub("^.*<activation>", "", first, useBytes = TRUE)
+    params <- regmatches(
+      first,
+      gregexpr("<(cvParam|userParam) [^>]*/>", first, useBytes = TRUE)
+    )[[1L]]
+    rest <- gsub("<(cvParam|userParam) [^>]*/>", "", first, useBytes = TRUE)
+    known_cv <- !grepl("^<cvParam ", params) |
+      grepl(' cvRef="(MS|UO)"', params, useBytes = TRUE)
+    if (length(params) > 0L && !nzchar(trimws(rest)) && all(known_cv)) {
+      res[[as.numeric(i)]] <- params
+    }
+  }
+  res
+}
+
+#' Restore what the mzR export loses or misstates about each spectrum
+#'
+#' @param chunk character. Lines written by mzR, holding only complete
+#'   `<activation>` elements.
+#' @param seen numeric(1). Number of `<spectrum>` elements before `chunk`.
+#' @param edits list with one element per spectrum in `activation`, `tic`, and
+#'   `is_area`, and `all_centroided` (logical(1)). See `.spectrum_edits()`.
+#' @return list with the edited `chunk` and the updated `seen`.
+#' @noRd
+.apply_spectrum_edits <- function(chunk, seen, edits) {
+  has <- function(tag) grepl(tag, chunk, fixed = TRUE, useBytes = TRUE)
+  spectrum <- seen + cumsum(has("<spectrum "))
+
+  tic_lines <- which(has('accession="MS:1000285"') & spectrum > 0)
+  tic <- edits$tic[spectrum[tic_lines]]
+  known <- is.finite(tic) & tic > 0
+  chunk[tic_lines[known]] <- paste0(
+    sub('value=".*$', "", chunk[tic_lines[known]], useBytes = TRUE),
+    sprintf('value="%.15g"/>', tic[known])
+  )
+
+  ## The PSI-MS vocabulary has no unit for intensity times m/z.
+  int_lines <- which(
+    (has('accession="MS:1000515"') | has('accession="MS:1000505"')) &
+      spectrum > 0
+  )
+  int_lines <- int_lines[edits$is_area[spectrum[int_lines]]]
+  chunk[int_lines] <- sub(
+    ' unitCvRef="MS" unitAccession="MS:1000131" unitName="[^"]*"',
+    "",
+    chunk[int_lines],
+    useBytes = TRUE
+  )
+
+  drop <- rep(FALSE, length(chunk))
+  profile <- which(has('accession="MS:1000128"'))
+  if (edits$all_centroided && length(profile) > 0L) {
+    ## Only <fileContent>, copied from the input, can still say "profile".
+    content_end <- which(has("</fileContent>"))[[1L]]
+    if (any(which(has('accession="MS:1000127"')) < content_end)) {
+      drop[profile] <- TRUE
+    } else {
+      chunk[profile] <- sub(
+        'accession="MS:1000128" name="profile spectrum"',
+        'accession="MS:1000127" name="centroid spectrum"',
+        chunk[profile],
+        fixed = TRUE,
+        useBytes = TRUE
+      )
+    }
+  }
+
+  opened <- which(has("<activation>"))
+  closed <- which(has("</activation>"))
+  for (k in seq_along(opened)) {
+    params <- edits$activation[[spectrum[[opened[[k]]]]]]
+    if (!is.null(params)) {
+      drop[opened[[k]]:closed[[k]]] <- TRUE
+      drop[opened[[k]]] <- FALSE
+      chunk[[opened[[k]]]] <- paste0(
+        sub("<activation>.*$", "", chunk[[opened[[k]]]], useBytes = TRUE),
+        "<activation>",
+        paste(params, collapse = ""),
+        "</activation>"
+      )
+    }
+  }
+  list(chunk = chunk[!drop], seen = spectrum[[length(spectrum)]])
+}
+
 #' Stream-rewrite an mzML file written by mzR
 #'
 #' Normalizes non-`xs:double` ProteoWizard/mzR literals (`value="nan"`,
 #' `value="-nan"`, `value="inf"`, `value="-inf"`) to valid XML Schema literals
-#' (`NaN`, `INF`, `-INF`) and replaces the `<run id="Experiment_1"` placeholder
-#' with `run_attr`. The run element precedes every indexed element, so every
-#' indexedmzML byte offset moves by the byte length difference of the run id;
+#' (`NaN`, `INF`, `-INF`), replaces the `<run id="..."` written by mzR with
+#' `run_attr`, and applies `edits` (`.apply_spectrum_edits()`) unless `NULL`.
+#' The run element precedes every indexed element, so every indexedmzML byte
+#' offset moves by the byte length difference of the run id;
 #' `.shift_index_offsets()` applies it (with full index recomputation if
-#' length-changing `-nan` literals occurred). Streams in binary mode preserving
-#' input line endings so byte offsets and `<fileChecksum>` remain exact on both
-#' LF and CRLF files.
+#' `edits` or length-changing `-nan` literals occurred). Streams in binary mode
+#' preserving input line endings so byte offsets and `<fileChecksum>` remain
+#' exact on both LF and CRLF files.
 #'
 #' @return list with `has_var_shift` (logical(1)) and `eol` (character(1)),
 #'   invisibly.
 #' @noRd
-.rewrite_xml_stream <- function(in_path, out_path, run_attr) {
-  run_placeholder <- '<run id="Experiment_1"'
-  run_shift <- nchar(run_attr, type = "bytes") -
-    nchar(run_placeholder, type = "bytes")
+.rewrite_xml_stream <- function(in_path, out_path, run_attr, edits = NULL) {
+  run_re <- '<run id="[^"]*"'
   eol <- .detect_eol(in_path)
   shift <- 0
-  has_var_shift <- FALSE
+  has_var_shift <- !is.null(edits)
+  seen <- 0
   eq_literals <- list(
     c('value="nan"', 'value="NaN"'),
     c('value="inf"', 'value="INF"'),
@@ -159,6 +285,17 @@
     chunk <- readLines(con_in, n = 65536L, warn = FALSE)
     if (length(chunk) == 0L) {
       break
+    }
+    if (!is.null(edits)) {
+      count <- function(tag) {
+        sum(grepl(tag, chunk, fixed = TRUE, useBytes = TRUE))
+      }
+      while (count("<activation>") > count("</activation>")) {
+        chunk <- c(chunk, readLines(con_in, n = 1L, warn = FALSE))
+      }
+      edited <- .apply_spectrum_edits(chunk, seen, edits)
+      chunk <- edited$chunk
+      seen <- edited$seen
     }
     for (pair in eq_literals) {
       hit <- grep(pair[[1L]], chunk, fixed = TRUE, useBytes = TRUE)
@@ -183,16 +320,15 @@
       )
       has_var_shift <- TRUE
     }
-    run_hit <- grep(run_placeholder, chunk, fixed = TRUE, useBytes = TRUE)
+    run_hit <- grep(run_re, chunk, useBytes = TRUE)
     if (length(run_hit) > 0L) {
-      chunk[run_hit] <- gsub(
-        pattern = run_placeholder,
-        replacement = run_attr,
-        x = chunk[run_hit],
-        fixed = TRUE,
-        useBytes = TRUE
-      )
-      shift <- shift + length(run_hit) * run_shift
+      with_run_id <- sub(run_re, run_attr, chunk[run_hit], useBytes = TRUE)
+      shift <- shift +
+        sum(
+          nchar(with_run_id, type = "bytes") -
+            nchar(chunk[run_hit], type = "bytes")
+        )
+      chunk[run_hit] <- with_run_id
     }
     if (shift != 0 && !has_var_shift) {
       chunk <- .shift_index_offsets(chunk, shift)
@@ -213,10 +349,7 @@
 #' @noRd
 .scan_index_positions <- function(path, eol) {
   eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
-  offsets <- list(
-    spectrum = new.env(parent = emptyenv()),
-    chromatogram = new.env(parent = emptyenv())
-  )
+  offsets <- list(spectrum = numeric(), chromatogram = numeric())
   tag_specs <- list(
     list(kind = "spectrum", tag = "<spectrum "),
     list(kind = "chromatogram", tag = "<chromatogram ")
@@ -234,19 +367,11 @@
     line_starts <- pos + c(0, cumsum(line_bytes[-length(line_bytes)]))
     for (spec in tag_specs) {
       hits <- grep(spec$tag, chunk, fixed = TRUE, useBytes = TRUE)
-      for (i in hits) {
-        line <- chunk[[i]]
-        m <- regexpr('\\sid="([^"]+)"', line, perl = TRUE, useBytes = TRUE)
-        if (m > 0L) {
-          id_attr <- regmatches(line, m)
-          id_val <- sub('^\\sid="([^"]+)"$', "\\1", id_attr)
-          col <- as.numeric(
-            regexpr(spec$tag, line, fixed = TRUE, useBytes = TRUE)
-          ) -
-            1
-          offsets[[spec$kind]][[id_val]] <- line_starts[[i]] + col
-        }
-      }
+      col <- as.numeric(
+        regexpr(spec$tag, chunk[hits], fixed = TRUE, useBytes = TRUE)
+      ) -
+        1
+      offsets[[spec$kind]] <- c(offsets[[spec$kind]], line_starts[hits] + col)
     }
     il_hits <- grep("<indexList ", chunk, fixed = TRUE, useBytes = TRUE)
     if (length(il_hits) > 0L) {
@@ -270,7 +395,9 @@
   con_out <- file(tmp_out, open = "wb")
   on.exit(close(con_out), add = TRUE)
 
-  cur_index <- NULL
+  ## Entries of an index are in the order of the elements they point at.
+  n_used <- c(spectrum = 0L, chromatogram = 0L)
+  cur_index <- ""
   idx_open_re <- '<index\\s+name="([^"]+)"'
   idx_close_tag <- "</index>"
   off_id_re <- '\\bidRef="([^"]+)"'
@@ -303,32 +430,18 @@
         ) {
           stop("Malformed indexedmzML offset element: ", line)
         }
-        id_ref <- sub(
-          paste0("^.*", off_id_re, ".*$"),
-          "\\1",
-          line,
-          perl = TRUE,
-          useBytes = TRUE
-        )
-        bucket <- if (
-          !is.null(cur_index) && cur_index %in% names(pos_info$offsets)
-        ) {
-          pos_info$offsets[[cur_index]]
-        } else {
-          NULL
-        }
-        if (
-          !is.null(bucket) && exists(id_ref, envir = bucket, inherits = FALSE)
-        ) {
+        k <- n_used[cur_index] + 1L
+        if (isTRUE(k <= length(pos_info$offsets[[cur_index]]))) {
+          n_used[[cur_index]] <- k
           chunk[[i]] <- paste0(
             sub(.INDEX_OFFSET_RE, "\\1", line, perl = TRUE, useBytes = TRUE),
-            sprintf("%.0f", bucket[[id_ref]]),
+            sprintf("%.0f", pos_info$offsets[[cur_index]][[k]]),
             sub(.INDEX_OFFSET_RE, "\\3", line, perl = TRUE, useBytes = TRUE)
           )
         }
       }
       if (grepl(idx_close_tag, line, fixed = TRUE, useBytes = TRUE)) {
-        cur_index <- NULL
+        cur_index <- ""
       }
     }
     ilo_hits <- grep(
@@ -385,11 +498,15 @@
 }
 
 #' @noRd
-.fix_xml <- function(file_path, run_id_name = basename(file_path)) {
+.fix_xml <- function(
+  file_path,
+  run_id_name = basename(file_path),
+  edits = NULL
+) {
   temp_file <- tempfile(tmpdir = dirname(file_path))
   on.exit(unlink(temp_file), add = TRUE)
   run_attr <- sprintf('<run id="%s"', .run_id(run_id_name))
-  info <- .rewrite_xml_stream(file_path, temp_file, run_attr)
+  info <- .rewrite_xml_stream(file_path, temp_file, run_attr, edits)
   if (info$has_var_shift) {
     .recompute_index_offsets(temp_file, info$eol)
   }

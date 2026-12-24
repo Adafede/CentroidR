@@ -156,9 +156,22 @@ expect_true(fit_g$valid)
 expect_true(abs(fit_g$mz - true_mz) / true_mz * 1e6 < 1e-6)
 expect_true(abs(fit_g$apex - true_amp) / true_amp < 1e-6)
 expect_true(abs(fit_g$sigma - sigma) / sigma < 1e-6)
-expect_true(
-  abs(fit_g$area - (true_amp * sigma * sqrt(2 * pi))) / fit_g$area < 1e-6
+
+## The area extends past the last points, here cut 1.4 sigma left of the apex,
+## but not from points that hold less than 80% of it.
+area_of <- function(offsets) {
+  mz <- true_mz + offsets * 0.0042
+  .fit_gaussian_peak(
+    mz,
+    true_amp * exp(-0.5 * ((mz - true_mz) / sigma)^2)
+  )$area
+}
+expect_equal(
+  area_of((-2:3) + 0.6),
+  true_amp * sigma * sqrt(2 * pi),
+  tolerance = 1e-6
 )
+expect_equal(fit_g$area, .trapezoid_area(mz_pts, int_pts))
 
 ## Compare against power-weighted mean and discrete max(), which suffer from
 ## asymmetric truncation bias and picket-fence underestimation on the same data.

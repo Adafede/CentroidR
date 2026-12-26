@@ -47,7 +47,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-4f30b5cb68d65993f15a2f9c080fdc2d.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-4a6bee8f9ad5c68fe546d1c20e31a29a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -256,7 +256,7 @@ window.Quarto = {
 <ul>
 <li>New <code>valley_ratio</code>, <code>valley_hws</code>, and <code>baseline_subtract</code>.</li>
 <li>A valley is scored against the highest maxima on each side up to the next deeper valley, instead of its immediate neighbors, so a noise ripple inside a valley no longer prevents a split.</li>
-<li>A group is cut at all its zero-intensity valleys in one pass; spectra with thousands of zero-separated peaks no longer overflow the stack.</li>
+<li>A group is cut at all its zero-intensity valleys in one pass, and splitting uses an explicit iterative stack with linear valley scoring so continuous non-zero-floor profile spectra with thousands of peaks no longer overflow the stack.</li>
 <li>The split does not depend on the direction of the m/z axis: tied valley minima are cut at their center and plateau maxima are found from both ends.</li>
 </ul>
 </section>
@@ -269,7 +269,7 @@ window.Quarto = {
 <li><code>"gaussian_area"</code> implies <code>deconvolve = TRUE</code>; without tail subtraction the area of an equal doublet 3 sigma apart is 19% too high.</li>
 <li><code>"trapezoid"</code> with <code>deconvolve = TRUE</code> integrates each sub-peak over the whole split group.</li>
 <li><code>"gaussian_area"</code> reports the trapezoidal area when the points hold less than 80% of the fitted area. An unsplit doublet 4 sigma apart used to get 1.9 times its area, and flat noise typically more than twice.</li>
-<li><code>"trapezoid"</code> no longer loses the area between two tied valley minima.</li>
+<li><code>"trapezoid"</code> no longer loses or double-counts area across tied valley minima, including non-contiguous even-span tied valleys.</li>
 <li><code>"gaussian_area"</code> and <code>"trapezoid"</code> report zero area for a peak of a single point, which drops it.</li>
 <li><code>intensity_exponent</code> must be at least 0.</li>
 <li><code>min_datapoints_ms*</code> and the positive-intensity filter apply to single-point groups as to any other, for every estimator.</li>
@@ -282,6 +282,7 @@ window.Quarto = {
 <li>Peaks are always sorted by m/z. <code>centroid_method = "gaussian"</code> with <code>deconvolve = TRUE</code> could swap two noisy neighbors.</li>
 <li>The dissociation method and all other activation parameters are those of the input. Every spectrum with a collision energy used to be written as collision-induced dissociation, HCD included.</li>
 <li>Source files, instrument, software, start time, and earlier data processing are copied from the input, unless mzR wrote it.</li>
+<li><code>&lt;fileContent&gt;</code> edits are restricted strictly to <code>&lt;fileContent&gt;</code> (leaving <code>&lt;referenceableParamGroup&gt;</code> entries intact), and <code>MS:1000127</code> (<code>centroid spectrum</code>) is added when MS1/MS2 are centroided alongside MS3+ profile spectra.</li>
 <li>Total ion current is that of the input spectrum, instead of the sum of the reported intensities.</li>
 <li>Areas are no longer labeled as detector counts.</li>
 <li>Spectra already flagged <code>centroided = TRUE</code> are copied unchanged instead of being grouped again, as are MS3+ spectra and spectra without an MS level. The order of spectra is kept.</li>

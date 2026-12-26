@@ -257,7 +257,7 @@ window.Quarto = {
 <li>New <code>valley_ratio</code>, <code>valley_hws</code>, and <code>baseline_subtract</code>.</li>
 <li>A valley is scored against the highest maxima on each side up to the next deeper valley, instead of its immediate neighbors, so a noise ripple inside a valley no longer prevents a split.</li>
 <li>A group is cut at all its zero-intensity valleys in one pass, and splitting uses an explicit iterative stack with linear valley scoring so continuous non-zero-floor profile spectra with thousands of peaks no longer overflow the stack.</li>
-<li>The split does not depend on the direction of the m/z axis: tied valley minima are cut at their center and plateau maxima are found from both ends.</li>
+<li>The split does not depend on the direction of the m/z axis: tied valley minima are cut at their center and plateau maxima are found from both ends. Maxima separated by at most <code>valley_hws</code> profile points are never split, even when tied in intensity, matching <code>.split_spectrum_groups()</code>.</li>
 </ul>
 </section>
 <section id="estimation" class="level3">

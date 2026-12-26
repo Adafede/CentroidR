@@ -60,6 +60,7 @@
 .spectrum_edits <- function(spectra, input, area_method) {
   n <- length(spectra)
   profile <- .profile_levels(spectra) %in% 1:2
+  final_cen <- profile | Spectra::centroided(spectra) %in% TRUE
   list(
     activation = if (length(input) == 1L && file.exists(input)) {
       .read_activations(input, n)
@@ -72,7 +73,8 @@
       rep(NA_real_, n)
     },
     is_area = profile & area_method,
-    all_centroided = all(profile | Spectra::centroided(spectra) %in% TRUE)
+    all_centroided = all(final_cen),
+    any_centroided = any(final_cen)
   )
 }
 

@@ -87,7 +87,7 @@ ints_out <- .peak_group_intensities(
   intensityFun = base::max,
   mz_raw = seq_along(ints_raw)
 )
-meta_out <- do.call(rbind, .peak_group_metadata(grps_two, meta_df))
+meta_out <- .peak_group_metadata(grps_two, meta_df)
 expect_equal(as.numeric(ints_out), c(500, 800))
 expect_equal(meta_out$charge, c(1L, 2L))
 

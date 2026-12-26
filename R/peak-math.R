@@ -1,4 +1,115 @@
 #' @noRd
+.is_local_maximum <- function(ints, hws) {
+  ## localMaxima() flags only the first point of a plateau; flagging the last
+  ## one too keeps the maxima of a mirrored group mirrored.
+  backward <- rev(seq_along(ints))
+  MsCoreUtils::localMaxima(ints, hws = hws) |
+    MsCoreUtils::localMaxima(ints[backward], hws = hws)[backward]
+}
+
+#' @noRd
+.interval_maxima <- function(ints, a, b, hws, full_max) {
+  n <- length(ints)
+  if (a == 1L && b == n) {
+    return(list(maxima = full_max, full_lo = 1L, full_hi = length(full_max)))
+  }
+  len <- b - a + 1L
+  if (len <= 2L * hws) {
+    return(list(
+      maxima = a - 1L + which(.is_local_maximum(ints[a:b], hws)),
+      full_lo = NA_integer_,
+      full_hi = NA_integer_
+    ))
+  }
+  mid_lo <- a + hws
+  mid_hi <- b - hws
+  i_lo <- findInterval(mid_lo - 1L, full_max) + 1L
+  i_hi <- findInterval(mid_hi, full_max)
+  mid_max <- if (i_hi >= i_lo) full_max[i_lo:i_hi] else integer(0L)
+  lb <- min(b, a + 2L * hws - 1L)
+  l_loc <- which(.is_local_maximum(ints[a:lb], hws))
+  left_max <- a - 1L + l_loc[l_loc <= hws]
+  ra <- max(a, b - 2L * hws + 1L)
+  r_loc <- which(.is_local_maximum(ints[ra:b], hws))
+  right_max <- ra - 1L + r_loc[r_loc > b - ra + 1L - hws]
+  if (length(left_max) == 0L && length(right_max) == 0L && i_hi >= i_lo) {
+    return(list(maxima = mid_max, full_lo = i_lo, full_hi = i_hi))
+  }
+  list(
+    maxima = c(left_max, mid_max, right_max),
+    full_lo = NA_integer_,
+    full_hi = NA_integer_
+  )
+}
+
+#' @noRd
+.valley_spans <- function(ints, maxima) {
+  n_valleys <- length(maxima) - 1L
+  v_left <- integer(n_valleys)
+  v_right <- integer(n_valleys)
+  v_vals <- numeric(n_valleys)
+  for (j in seq_len(n_valleys)) {
+    lo <- maxima[[j]]
+    hi <- maxima[[j + 1L]]
+    seg <- ints[lo:hi]
+    pos <- which(seg == min(seg))
+    s1 <- lo - 1L + pos[[1L]]
+    s2 <- lo - 1L + pos[[length(pos)]]
+    v_left[[j]] <- (s1 + s2) %/% 2L
+    v_right[[j]] <- (s1 + s2 + 1L) %/% 2L
+    v_vals[[j]] <- ints[[s1]]
+  }
+  list(left = v_left, right = v_right, vals = v_vals)
+}
+
+#' @noRd
+.valley_scores <- function(v_vals, max_ints) {
+  n_valleys <- length(v_vals)
+  left_max <- numeric(n_valleys)
+  right_max <- numeric(n_valleys)
+  st_idx <- integer(n_valleys)
+  st_max <- numeric(n_valleys)
+
+  sp <- 0L
+  for (j in seq_len(n_valleys)) {
+    m_acc <- max_ints[[j]]
+    v_val <- v_vals[[j]]
+    while (sp > 0L && v_vals[[st_idx[[sp]]]] >= v_val) {
+      if (st_max[[sp]] > m_acc) {
+        m_acc <- st_max[[sp]]
+      }
+      sp <- sp - 1L
+    }
+    left_max[[j]] <- m_acc
+    sp <- sp + 1L
+    st_idx[[sp]] <- j
+    st_max[[sp]] <- m_acc
+  }
+
+  sp <- 0L
+  for (j in seq.int(n_valleys, 1L, by = -1L)) {
+    m_acc <- max_ints[[j + 1L]]
+    v_val <- v_vals[[j]]
+    while (sp > 0L && v_vals[[st_idx[[sp]]]] >= v_val) {
+      if (st_max[[sp]] > m_acc) {
+        m_acc <- st_max[[sp]]
+      }
+      sp <- sp - 1L
+    }
+    right_max[[j]] <- m_acc
+    sp <- sp + 1L
+    st_idx[[sp]] <- j
+    st_max[[sp]] <- m_acc
+  }
+
+  peak_floor <- pmin(left_max, right_max)
+  scores <- rep(Inf, n_valleys)
+  ok <- peak_floor > 0 & v_vals < peak_floor
+  scores[ok] <- v_vals[ok] / peak_floor[ok]
+  scores
+}
+
+#' @noRd
 .split_peak_group <- function(
   idx,
   int_raw,
@@ -15,80 +126,115 @@
 
 #' @noRd
 .split_peak_group_rec <- function(idx, ints, valley_ratio, hws) {
-  if (length(idx) < 3L) {
+  n <- length(idx)
+  if (n < 3L) {
     return(list(idx))
   }
-  ## localMaxima() flags only the first point of a plateau; flagging the last
-  ## one too keeps the maxima of a mirrored group mirrored.
-  backward <- rev(seq_along(ints))
-  maxima <- which(
-    MsCoreUtils::localMaxima(ints, hws = hws) |
-      MsCoreUtils::localMaxima(ints[backward], hws = hws)[backward]
-  )
-  if (length(maxima) < 2L) {
-    return(list(idx))
-  }
-  n_valleys <- length(maxima) - 1L
-  ## A valley with tied minima is split at the center of their span, so a
-  ## mirrored group splits into mirrored segments: the left peak ends at
-  ## `v_left`, the right peak starts at `v_right`, and the two are the same
-  ## shared point unless the span has an even number of points.
-  v_span <- vapply(
-    seq_len(n_valleys),
-    function(j) {
-      seg <- ints[maxima[[j]]:maxima[[j + 1L]]]
-      maxima[[j]] - 1L + range(which(seg == min(seg)))
-    },
-    integer(2L)
-  )
-  v_left <- (v_span[1L, ] + v_span[2L, ]) %/% 2L
-  v_right <- (v_span[1L, ] + v_span[2L, ] + 1L) %/% 2L
-  v_vals <- ints[v_span[1L, ]]
-  cut_at <- function(valleys) {
-    starts <- c(1L, v_right[valleys])
-    ends <- c(v_left[valleys], length(idx))
-    unlist(
-      lapply(seq_along(starts), function(k) {
-        pos <- starts[[k]]:ends[[k]]
-        .split_peak_group_rec(idx[pos], ints[pos], valley_ratio, hws)
-      }),
-      recursive = FALSE
-    )
-  }
-  ## A zero valley has the lowest possible ratio, so every one of them is a
-  ## split point. Taking them all at once keeps zero-padded profile spectra
-  ## linear in the number of peaks instead of one recursion level per peak.
-  if (min(ints) >= 0 && any(v_vals == 0)) {
-    return(cut_at(which(v_vals == 0)))
-  }
-  max_ints <- ints[maxima]
-  scores <- rep(Inf, n_valleys)
-  for (j in seq_len(n_valleys)) {
-    v_val <- v_vals[[j]]
-    ## Score valley j against the highest maximum on each side up to the next
-    ## strictly deeper valley, so a noise ripple between two major peaks is
-    ## compared with those peaks and not with its own small maxima.
-    k_left <- j - 1L
-    while (k_left >= 1L && v_vals[[k_left]] >= v_val) {
-      k_left <- k_left - 1L
-    }
-    left_max <- max(max_ints[(k_left + 1L):j])
+  full_max <- which(.is_local_maximum(ints, hws))
+  full_v <- if (length(full_max) >= 2L) .valley_spans(ints, full_max)
+  nonneg_all <- min(ints) >= 0
 
-    k_right <- j + 1L
-    while (k_right <= n_valleys && v_vals[[k_right]] >= v_val) {
-      k_right <- k_right + 1L
-    }
-    right_max <- max(max_ints[(j + 1L):k_right])
+  st_cap <- 64L
+  st_a <- integer(st_cap)
+  st_b <- integer(st_cap)
+  st_a[[1L]] <- 1L
+  st_b[[1L]] <- n
+  sp <- 1L
 
-    peak_floor <- min(left_max, right_max)
-    if (peak_floor > 0 && v_val < peak_floor) {
-      scores[[j]] <- v_val / peak_floor
+  out_cap <- 64L
+  out <- vector("list", out_cap)
+  n_out <- 0L
+
+  while (sp > 0L) {
+    a <- st_a[[sp]]
+    b <- st_b[[sp]]
+    sp <- sp - 1L
+    len <- b - a + 1L
+    if (len < 3L) {
+      n_out <- n_out + 1L
+      if (n_out > out_cap) {
+        out_cap <- out_cap * 2L
+        length(out) <- out_cap
+      }
+      out[[n_out]] <- idx[a:b]
+      next
+    }
+    im <- .interval_maxima(ints, a, b, hws, full_max)
+    maxima <- im$maxima
+    if (length(maxima) < 2L) {
+      n_out <- n_out + 1L
+      if (n_out > out_cap) {
+        out_cap <- out_cap * 2L
+        length(out) <- out_cap
+      }
+      out[[n_out]] <- idx[a:b]
+      next
+    }
+    n_valleys <- length(maxima) - 1L
+    ## A valley with tied minima is split at the center of their span, so a
+    ## mirrored group splits into mirrored segments: the left peak ends at
+    ## `v_left`, the right peak starts at `v_right`, and the two are the same
+    ## shared point unless the span has an even number of points.
+    if (!is.na(im$full_lo)) {
+      v_rng <- im$full_lo:(im$full_hi - 1L)
+      v_left <- full_v$left[v_rng]
+      v_right <- full_v$right[v_rng]
+      v_vals <- full_v$vals[v_rng]
+    } else {
+      vs <- .valley_spans(ints, maxima)
+      v_left <- vs$left
+      v_right <- vs$right
+      v_vals <- vs$vals
+    }
+    max_ints <- ints[maxima]
+    peak_adj <- pmin(max_ints[-length(max_ints)], max_ints[-1L])
+    local_ok <- peak_adj > 0 &
+      v_vals < peak_adj &
+      v_vals / peak_adj <= valley_ratio
+
+    ## A zero valley has the lowest possible ratio, and any valley already at
+    ## or below `valley_ratio` against its adjacent maxima will stay eligible
+    ## after any other cut. Cutting them together whenever no other valley
+    ## passes `.valley_scores()` is identical to cutting one by one and keeps
+    ## continuous multi-peak spectra linear in the number of peaks.
+    valleys <- if (any(v_vals == 0) && (nonneg_all || min(ints[a:b]) >= 0)) {
+      which(v_vals == 0)
+    } else if (all(local_ok)) {
+      seq_len(n_valleys)
+    } else {
+      scores <- .valley_scores(v_vals, max_ints)
+      if (min(scores) > valley_ratio) {
+        n_out <- n_out + 1L
+        if (n_out > out_cap) {
+          out_cap <- out_cap * 2L
+          length(out) <- out_cap
+        }
+        out[[n_out]] <- idx[a:b]
+        next
+      }
+      split_ok <- scores <= valley_ratio
+      if (identical(split_ok, local_ok)) {
+        which(local_ok)
+      } else {
+        which.min(scores)
+      }
+    }
+
+    starts <- c(a, v_right[valleys])
+    ends <- c(v_left[valleys], b)
+    n_push <- length(starts)
+    if (sp + n_push > st_cap) {
+      st_cap <- max(st_cap * 2L, sp + n_push)
+      length(st_a) <- st_cap
+      length(st_b) <- st_cap
+    }
+    for (k in seq.int(n_push, 1L, by = -1L)) {
+      sp <- sp + 1L
+      st_a[[sp]] <- starts[[k]]
+      st_b[[sp]] <- ends[[k]]
     }
   }
-  if (min(scores) > valley_ratio) {
-    return(list(idx))
-  }
-  cut_at(which.min(scores))
+  out[seq_len(n_out)]
 }
 
 #' @noRd

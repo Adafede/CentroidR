@@ -159,6 +159,85 @@ mixed <- run_vendor(
 expect_equal(count(mixed, "MS:1000128"), 0L)
 expect_equal(count(mixed, "MS:1000127"), 4L)
 
+## MS1+MS2 centroided alongside MS3 profile adds MS:1000127 to <fileContent>
+## while keeping MS:1000128.
+ms3_mix <- run_vendor(
+  ms_level = c(1L, 2L, 3L),
+  content = cv("1000128", "profile spectrum")
+)
+fc_ms3 <- ms3_mix[
+  grep("<fileContent>", ms3_mix):grep("</fileContent>", ms3_mix)
+]
+expect_equal(count(fc_ms3, "MS:1000128"), 1L)
+expect_equal(count(fc_ms3, "MS:1000127"), 1L)
+
+## MS:1000128 inside <referenceableParamGroup> is never deleted or replaced.
+.apply_spectrum_edits <- getFromNamespace(".apply_spectrum_edits", "CentroidR")
+rpg_chunk <- c(
+  "<fileContent>",
+  cv("1000128", "profile spectrum"),
+  cv("1000127", "centroid spectrum"),
+  "</fileContent>",
+  '<referenceableParamGroup id="CommonMS1Params">',
+  cv("1000128", "profile spectrum"),
+  "</referenceableParamGroup>"
+)
+rpg_edits <- list(
+  activation = list(),
+  tic = numeric(0),
+  is_area = logical(0),
+  all_centroided = TRUE,
+  any_centroided = TRUE
+)
+rpg_out <- .apply_spectrum_edits(rpg_chunk, 0L, rpg_edits)$chunk
+expect_equal(count(rpg_out, "MS:1000128"), 1L)
+expect_equal(
+  count(
+    rpg_out[
+      grep("<referenceableParamGroup ", rpg_out):grep(
+        "</referenceableParamGroup>",
+        rpg_out
+      )
+    ],
+    "MS:1000128"
+  ),
+  1L
+)
+
+## MS:1000128 in a chunk after </fileContent> must not fail out of bounds.
+late_chunk <- c(
+  '<referenceableParamGroup id="LateParams">',
+  cv("1000128", "profile spectrum"),
+  "</referenceableParamGroup>"
+)
+late_out <- .apply_spectrum_edits(late_chunk, 0L, rpg_edits)$chunk
+expect_identical(late_out, late_chunk)
+
+## Single-line inline <fileContent> inserts MS:1000127 before </fileContent>.
+inline_fc <- paste0(
+  "<fileContent>",
+  cv("1000128", "profile spectrum"),
+  "</fileContent>"
+)
+inline_edits <- list(
+  activation = list(),
+  tic = numeric(0),
+  is_area = logical(0),
+  all_centroided = FALSE,
+  any_centroided = TRUE
+)
+inline_out <- .apply_spectrum_edits(inline_fc, 0L, inline_edits)$chunk
+expect_equal(length(inline_out), 1L)
+expect_equal(
+  inline_out,
+  paste0(
+    "<fileContent>",
+    cv("1000128", "profile spectrum"),
+    cv("1000127", "centroid spectrum"),
+    "</fileContent>"
+  )
+)
+
 ## Software written by mzR is not copied: its ids would occur twice.
 own <- centroid_temp_spectra(
   make_test_spectra(1L, list(100 + 0:4 * 0.001), list(c(1, 5, 9, 5, 1)))

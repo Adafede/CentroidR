@@ -24,8 +24,10 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
 - A valley is scored against the highest maxima on each side up to the next
   deeper valley, instead of its immediate neighbors, so a noise ripple inside
   a valley no longer prevents a split.
-- A group is cut at all its zero-intensity valleys in one pass; spectra with
-  thousands of zero-separated peaks no longer overflow the stack.
+- A group is cut at all its zero-intensity valleys in one pass, and splitting
+  uses an explicit iterative stack with linear valley scoring so continuous
+  non-zero-floor profile spectra with thousands of peaks no longer overflow the
+  stack.
 - The split does not depend on the direction of the m/z axis: tied valley
   minima are cut at their center and plateau maxima are found from both ends.
 
@@ -46,7 +48,8 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
 - `"gaussian_area"` reports the trapezoidal area when the points hold less than
   80% of the fitted area. An unsplit doublet 4 sigma apart used to get 1.9 times
   its area, and flat noise typically more than twice.
-- `"trapezoid"` no longer loses the area between two tied valley minima.
+- `"trapezoid"` no longer loses or double-counts area across tied valley
+  minima, including non-contiguous even-span tied valleys.
 - `"gaussian_area"` and `"trapezoid"` report zero area for a peak of a single
   point, which drops it.
 - `intensity_exponent` must be at least 0.
@@ -66,6 +69,10 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
   collision-induced dissociation, HCD included.
 - Source files, instrument, software, start time, and earlier data processing
   are copied from the input, unless mzR wrote it.
+- `<fileContent>` edits are restricted strictly to `<fileContent>` (leaving
+  `<referenceableParamGroup>` entries intact), and `MS:1000127` (`centroid
+  spectrum`) is added when MS1/MS2 are centroided alongside MS3+ profile
+  spectra.
 - Total ion current is that of the input spectrum, instead of the sum of the
   reported intensities.
 - Areas are no longer labeled as detector counts.

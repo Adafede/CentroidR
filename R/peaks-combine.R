@@ -221,13 +221,19 @@
 
 #' @noRd
 .peak_group_metadata <- function(peak_groups, meta) {
+  n_peaks <- length(peak_groups)
   cols <- as.list(as.data.frame(meta, stringsAsFactors = FALSE))
-  lapply(peak_groups, function(i) {
-    list2DF(lapply(cols, function(col) {
-      u <- unique(col[i])
-      if (length(u) == 1L) u else NA
-    }))
+  meta_cols <- lapply(cols, function(col) {
+    out <- col[rep.int(NA_integer_, n_peaks)]
+    for (k in seq_len(n_peaks)) {
+      u <- unique(col[peak_groups[[k]]])
+      if (length(u) == 1L) {
+        out[k] <- u
+      }
+    }
+    out
   })
+  list2DF(meta_cols)
 }
 
 #' Estimate m/z and intensity for split peak groups via Gauss-Seidel deconvolution
@@ -565,12 +571,15 @@
     segs <- split_by_grp[[g]]
     first_pt <- segs[[1L]][[1L]]
     span <- first_pt:max(segs[[length(segs)]])
-    int_grp <- .subtract_baseline(int_raw[span], baseline_subtract)$ints
+    int_grp <- .clamp_nonneg(
+      .subtract_baseline(int_raw[span], baseline_subtract)$ints
+    )
     for (j in seq_len(length(segs) - 1L)) {
       v_left <- max(segs[[j]])
       v_right <- min(segs[[j + 1L]])
-      half <- 0.5 *
-        int_grp[[v_left - first_pt + 1L]] *
+      half <- 0.25 *
+        (int_grp[[v_left - first_pt + 1L]] +
+          int_grp[[v_right - first_pt + 1L]]) *
         (mz_raw[[v_right]] - mz_raw[[v_left]])
       k <- last[[g]] - length(segs) + j + 0:1
       k <- k[ints[k] > 0]
@@ -812,18 +821,7 @@
 
   if (ncol(x) > 2L) {
     meta <- x[, !colnames(x) %in% c("mz", "intensity"), drop = FALSE]
-    cols <- as.list(as.data.frame(meta, stringsAsFactors = FALSE))
-    meta_cols <- lapply(cols, function(col) {
-      out <- col[rep.int(NA_integer_, n_peaks)]
-      for (k in seq_len(n_peaks)) {
-        u <- unique(col[peak_groups[[k]]])
-        if (length(u) == 1L) {
-          out[k] <- u
-        }
-      }
-      out
-    })
-    meta_final <- list2DF(meta_cols)
+    meta_final <- .peak_group_metadata(peak_groups, meta)
     rownames(meta_final) <- peak_names
     cbind(mz = mzs, intensity = ints, meta_final)
   } else {

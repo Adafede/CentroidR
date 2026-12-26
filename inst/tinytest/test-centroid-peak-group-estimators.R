@@ -78,9 +78,9 @@ meta <- data.frame(
   stringsAsFactors = FALSE
 )
 meta_out <- .peak_group_metadata(list(1:2, 3:4), meta)
-expect_equal(meta_out[[1]][, "charge"], 1)
-expect_true(is.na(meta_out[[1]][, "adduct"]))
-expect_equal(meta_out[[2]][, "charge"], 2)
-expect_equal(meta_out[[2]][, "adduct"], "K+")
+expect_equal(meta_out[1L, "charge"], 1)
+expect_true(is.na(meta_out[1L, "adduct"]))
+expect_equal(meta_out[2L, "charge"], 2)
+expect_equal(meta_out[2L, "adduct"], "K+")
 
 expect_silent(.onLoad(tempdir(), "CentroidR"))

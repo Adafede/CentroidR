@@ -215,20 +215,43 @@
   )
 
   drop <- rep(FALSE, length(chunk))
-  profile <- which(has('accession="MS:1000128"'))
-  if (edits$all_centroided && length(profile) > 0L) {
-    ## Only <fileContent>, copied from the input, can still say "profile".
-    content_end <- which(has("</fileContent>"))[[1L]]
-    if (any(which(has('accession="MS:1000127"')) < content_end)) {
-      drop[profile] <- TRUE
-    } else {
-      chunk[profile] <- sub(
-        'accession="MS:1000128" name="profile spectrum"',
-        'accession="MS:1000127" name="centroid spectrum"',
-        chunk[profile],
-        fixed = TRUE,
-        useBytes = TRUE
-      )
+  insert_after <- NULL
+  fc_start <- which(has("<fileContent>"))
+  fc_end <- which(has("</fileContent>"))
+  if (length(fc_start) > 0L && length(fc_end) > 0L) {
+    fc_range <- fc_start[[1L]]:fc_end[[1L]]
+    profile_fc <- fc_range[grepl(
+      'accession="MS:1000128"',
+      chunk[fc_range],
+      fixed = TRUE,
+      useBytes = TRUE
+    )]
+    has_cen_fc <- any(grepl(
+      'accession="MS:1000127"',
+      chunk[fc_range],
+      fixed = TRUE,
+      useBytes = TRUE
+    ))
+    if (edits$all_centroided && length(profile_fc) > 0L) {
+      if (has_cen_fc) {
+        drop[profile_fc] <- TRUE
+      } else {
+        first_p <- profile_fc[[1L]]
+        chunk[first_p] <- sub(
+          'accession="MS:1000128" name="profile spectrum"',
+          'accession="MS:1000127" name="centroid spectrum"',
+          chunk[first_p],
+          fixed = TRUE,
+          useBytes = TRUE
+        )
+        if (length(profile_fc) > 1L) {
+          drop[profile_fc[-1L]] <- TRUE
+        }
+      }
+    } else if (
+      isTRUE(edits$any_centroided) && length(profile_fc) > 0L && !has_cen_fc
+    ) {
+      insert_after <- profile_fc[[1L]]
     }
   }
 
@@ -245,6 +268,35 @@
         paste(params, collapse = ""),
         "</activation>"
       )
+    }
+  }
+  if (!is.null(insert_after)) {
+    cen_param <- paste0(
+      '<cvParam cvRef="MS" accession="MS:1000127" ',
+      'name="centroid spectrum" value=""/>'
+    )
+    if (
+      grepl(
+        "</fileContent>",
+        chunk[[insert_after]],
+        fixed = TRUE,
+        useBytes = TRUE
+      )
+    ) {
+      chunk[[insert_after]] <- sub(
+        "</fileContent>",
+        paste0(cen_param, "</fileContent>"),
+        chunk[[insert_after]],
+        fixed = TRUE,
+        useBytes = TRUE
+      )
+    } else {
+      cen_line <- paste0(
+        sub("<cvParam.*$", "", chunk[[insert_after]], useBytes = TRUE),
+        cen_param
+      )
+      chunk <- append(chunk, cen_line, after = insert_after)
+      drop <- append(drop, FALSE, after = insert_after)
     }
   }
   list(chunk = chunk[!drop], seen = spectrum[[length(spectrum)]])
@@ -290,7 +342,10 @@
       count <- function(tag) {
         sum(grepl(tag, chunk, fixed = TRUE, useBytes = TRUE))
       }
-      while (count("<activation>") > count("</activation>")) {
+      while (
+        count("<activation>") > count("</activation>") ||
+          count("<fileContent>") > count("</fileContent>")
+      ) {
         chunk <- c(chunk, readLines(con_in, n = 1L, warn = FALSE))
       }
       edited <- .apply_spectrum_edits(chunk, seen, edits)

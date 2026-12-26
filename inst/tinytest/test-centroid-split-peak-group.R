@@ -368,3 +368,80 @@ for (tied in list(
     .split_peak_group(seq_along(tied), tied, baseline_subtract = TRUE)
   )
 }
+
+## Non-zero decaying baseline with >1,100 peaks must not overflow the stack
+## and must run in well under a second.
+cont_n <- 50000L
+cont_mz <- numeric(cont_n)
+cont_mz[1L] <- 100
+for (i in 2:cont_n) {
+  cont_mz[i] <- cont_mz[i - 1L] + 0.0016 * sqrt(cont_mz[i - 1L] / 100)
+}
+cont_int <- 5 + 45 * exp(-(cont_mz - 100) / 40)
+for (p in seq(30L, cont_n - 30L, by = 40L)) {
+  cont_int[(p - 8L):(p + 8L)] <- cont_int[(p - 8L):(p + 8L)] +
+    1000 * exp(-0.5 * ((-8:8) / 2.5)^2)
+}
+old_expr2 <- options(expressions = 200L)
+t0 <- proc.time()[["elapsed"]]
+cont_segs <- .split_peak_group(seq_along(cont_int), cont_int)
+t_cont <- proc.time()[["elapsed"]] - t0
+options(old_expr2)
+expect_equal(length(cont_segs), 1249L)
+expect_true(t_cont < 2)
+
+## Mixed continuous spectrum (resolved peaks + an unresolved doublet) takes the
+## fallback .valley_scores() path and still splits cleanly without overflowing.
+mix_n <- 200L * 40L
+mix_mz <- 100 + seq_len(mix_n) * 0.0016
+mix_int <- 5 + 45 * exp(-(mix_mz - 100) / 40)
+for (p in seq(30L, mix_n - 30L, by = 40L)) {
+  mix_int[(p - 8L):(p + 8L)] <- mix_int[(p - 8L):(p + 8L)] +
+    1000 * exp(-0.5 * ((-8:8) / 2.5)^2)
+}
+mix_int[108:116] <- mix_int[108:116] + 1000 * exp(-0.5 * ((-4:4) / 2.5)^2)
+mix_int[112] <- mix_int[112] + 500
+mix_segs <- .split_peak_group(seq_along(mix_int), mix_int)
+expect_equal(length(mix_segs), 199L)
+
+## Even-span non-contiguous tied valley conserves exact trapezoid area and
+## stays mirror-symmetric when the m/z axis is reversed.
+even_tie_mz <- 200 + (0:11) * 0.001
+even_tie_int <- c(0, 50, 100, 30, 0, 1, 29, 0, 30, 100, 50, 0)
+even_fwd <- .peaks_combine(
+  cbind(mz = even_tie_mz, intensity = even_tie_int),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.2,
+  valley_hws = 2L
+)
+even_rev <- .peaks_combine(
+  cbind(mz = even_tie_mz, intensity = rev(even_tie_int)),
+  tolerance = 0.05,
+  ppm = 0,
+  intensityFun = base::max,
+  spectrumMsLevel = 1L,
+  intensity_method = "trapezoid",
+  deconvolve = FALSE,
+  valley_ratio = 0.2,
+  valley_hws = 2L
+)
+expect_equal(
+  sum(even_fwd[, "intensity"]),
+  .trapezoid_area(even_tie_mz, even_tie_int),
+  tolerance = 1e-12
+)
+expect_equal(
+  sum(even_rev[, "intensity"]),
+  .trapezoid_area(even_tie_mz, even_tie_int),
+  tolerance = 1e-12
+)
+expect_equal(
+  rev(as.numeric(even_rev[, "intensity"])),
+  as.numeric(even_fwd[, "intensity"]),
+  tolerance = 1e-12
+)

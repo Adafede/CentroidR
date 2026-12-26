@@ -75,7 +75,8 @@
 #'   valley. Default: 0.2.
 #' @param valley_hws integer(1). Half-window size of the local maxima search
 #'   (`MsCoreUtils::localMaxima()`) used for valley splitting. Must be
-#'   at least 1. Default: 2L.
+#'   at least 1. Maxima separated by at most `valley_hws` profile points are
+#'   never split, even when tied in intensity. Default: 2L.
 #' @param baseline_subtract logical(1). If `TRUE`, the smaller of the two edge
 #'   intensities of a parent group (if positive and below the group maximum)
 #'   is subtracted once before valley splitting and estimation. Reported

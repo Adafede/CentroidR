@@ -124,7 +124,8 @@ valley. Default: 0.2.}
 
 \item{valley_hws}{integer(1). Half-window size of the local maxima search
 (\code{MsCoreUtils::localMaxima()}) used for valley splitting. Must be
-at least 1. Default: 2L.}
+at least 1. Maxima separated by at most \code{valley_hws} profile points are
+never split, even when tied in intensity. Default: 2L.}
 
 \item{baseline_subtract}{logical(1). If \code{TRUE}, the smaller of the two edge
 intensities of a parent group (if positive and below the group maximum)

@@ -550,7 +550,8 @@ swapped <- .peaks_combine(
   centroid_method = "gaussian",
   intensity_method = "gaussian_apex",
   deconvolve = TRUE,
-  valley_ratio = 0.5
+  valley_ratio = 0.5,
+  valley_hws = 1L
 )
 expect_false(is.unsorted(swapped[, "mz"]))
 expect_equal(

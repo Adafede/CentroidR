@@ -30,6 +30,8 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
   stack.
 - The split does not depend on the direction of the m/z axis: tied valley
   minima are cut at their center and plateau maxima are found from both ends.
+  Maxima separated by at most `valley_hws` profile points are never split,
+  even when tied in intensity, matching `.split_spectrum_groups()`.
 
 ### Estimation
 

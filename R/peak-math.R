@@ -43,7 +43,7 @@
 }
 
 #' @noRd
-.valley_spans <- function(ints, maxima) {
+.valley_spans <- function(ints, maxima, hws = 1L) {
   n_valleys <- length(maxima) - 1L
   v_left <- integer(n_valleys)
   v_right <- integer(n_valleys)
@@ -51,6 +51,12 @@
   for (j in seq_len(n_valleys)) {
     lo <- maxima[[j]]
     hi <- maxima[[j + 1L]]
+    if (hi - lo <= hws) {
+      v_left[[j]] <- (lo + hi) %/% 2L
+      v_right[[j]] <- (lo + hi + 1L) %/% 2L
+      v_vals[[j]] <- min(ints[[lo]], ints[[hi]])
+      next
+    }
     seg <- ints[lo:hi]
     pos <- which(seg == min(seg))
     s1 <- lo - 1L + pos[[1L]]
@@ -117,7 +123,8 @@
   hws = 2L,
   baseline_subtract = FALSE
 ) {
-  if (length(idx) < 3L) {
+  min_len <- max(3L, as.integer(hws) + 2L)
+  if (length(idx) < min_len) {
     return(list(idx))
   }
   ints <- .subtract_baseline(int_raw[idx], baseline_subtract)$ints
@@ -127,11 +134,12 @@
 #' @noRd
 .split_peak_group_rec <- function(idx, ints, valley_ratio, hws) {
   n <- length(idx)
-  if (n < 3L) {
+  min_len <- max(3L, as.integer(hws) + 2L)
+  if (n < min_len) {
     return(list(idx))
   }
   full_max <- which(.is_local_maximum(ints, hws))
-  full_v <- if (length(full_max) >= 2L) .valley_spans(ints, full_max)
+  full_v <- if (length(full_max) >= 2L) .valley_spans(ints, full_max, hws)
   nonneg_all <- min(ints) >= 0
 
   st_cap <- 64L
@@ -150,7 +158,7 @@
     b <- st_b[[sp]]
     sp <- sp - 1L
     len <- b - a + 1L
-    if (len < 3L) {
+    if (len < min_len) {
       n_out <- n_out + 1L
       if (n_out > out_cap) {
         out_cap <- out_cap * 2L
@@ -181,7 +189,7 @@
       v_right <- full_v$right[v_rng]
       v_vals <- full_v$vals[v_rng]
     } else {
-      vs <- .valley_spans(ints, maxima)
+      vs <- .valley_spans(ints, maxima, hws)
       v_left <- vs$left
       v_right <- vs$right
       v_vals <- vs$vals
@@ -197,8 +205,10 @@
     ## after any other cut. Cutting them together whenever no other valley
     ## passes `.valley_scores()` is identical to cutting one by one and keeps
     ## continuous multi-peak spectra linear in the number of peaks.
-    valleys <- if (any(v_vals == 0) && (nonneg_all || min(ints[a:b]) >= 0)) {
-      which(v_vals == 0)
+    valleys <- if (
+      any(v_vals == 0 & peak_adj > 0) && (nonneg_all || min(ints[a:b]) >= 0)
+    ) {
+      which(v_vals == 0 & peak_adj > 0)
     } else if (all(local_ok)) {
       seq_len(n_valleys)
     } else {

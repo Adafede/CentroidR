@@ -167,6 +167,39 @@ expect_equal(
   tolerance = 1e-12
 )
 
+## 3-point, 5-point, and twin-notch groups with maxima separated by <= hws
+## must not split even on bit-exact tied intensities.
+expect_equal(
+  .split_peak_group(1:3, c(10, 0, 10), valley_ratio = 0.2, hws = 2L),
+  list(1:3)
+)
+expect_equal(
+  .split_peak_group(1:5, c(1, 10, 0, 10, 1), valley_ratio = 1, hws = 2L),
+  list(1:5)
+)
+expect_equal(
+  .split_peak_group(
+    1:5,
+    c(1, 10, 0, 10 + 1e-12, 1),
+    valley_ratio = 1,
+    hws = 2L
+  ),
+  list(1:5)
+)
+expect_equal(
+  .split_peak_group(1:6, c(1, 10, 0, 0, 10, 1), valley_ratio = 0.2, hws = 2L),
+  list(1:3, 4:6)
+)
+expect_equal(
+  .split_peak_group(
+    1:11,
+    c(1, 3, 0, 3, 1, 0, 1, 3, 0, 3, 1),
+    valley_ratio = 0.2,
+    hws = 2L
+  ),
+  list(1:6, 6:11)
+)
+
 ## hws controls how wide a local maximum must be
 
 expect_equal(

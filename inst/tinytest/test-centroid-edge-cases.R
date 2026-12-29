@@ -343,6 +343,13 @@ base_idx_xml <- function(
   path
 }
 
+for (tag in c("<activation>", "<fileContent>")) {
+  truncated <- file.path(xml_dir, "truncated.mzML")
+  writeLines(tag, truncated)
+  expect_error(.fix_xml(truncated, edits = list()), pattern = "Unexpected end")
+  expect_identical(readLines(truncated), tag)
+}
+
 bad_checksums <- c(
   "",
   "deadbeef",

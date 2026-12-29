@@ -310,6 +310,10 @@ centroid_one_file_cli <- function(file, opt) {
 }
 
 run_directory_cli <- function(files, opt) {
+  outputs <- sub(opt$pattern, opt$replacement, files)
+  if (anyDuplicated(outputs) > 0L) {
+    stop("Multiple inputs map to the same output file.", call. = FALSE)
+  }
   workers <- opt$workers %||% 1L
   if (workers > 1L && length(files) > 1L) {
     log_dir <- tempfile("centroidr_logs_")
@@ -317,10 +321,9 @@ run_directory_cli <- function(files, opt) {
     on.exit(unlink(log_dir, recursive = TRUE), add = TRUE)
     tasks <- lapply(seq_along(files), function(idx) {
       f <- files[[idx]]
-      outf <- sub(opt$pattern, opt$replacement, f)
       list(
         args = cli_call_args(f, opt),
-        out_log = file.path(dirname(outf), "centroiding.log"),
+        out_log = file.path(dirname(outputs[[idx]]), "centroiding.log"),
         worker_log = file.path(log_dir, sprintf("worker_%06d.log", idx))
       )
     })

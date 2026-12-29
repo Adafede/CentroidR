@@ -80,7 +80,11 @@ for (i in seq_len(n)) {
 }
 
 ## A batch size larger than the input still processes everything.
-single <- run_batches(make_spectra(3), batch_size = 100L, tag = "big")
+single <- run_batches(
+  make_spectra(3),
+  batch_size = .Machine$integer.max,
+  tag = "big"
+)
 expect_equal(length(single$peaks), 3L)
 expect_equal(single$rtime, c(1, 2, 3))
 

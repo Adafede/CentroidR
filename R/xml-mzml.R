@@ -136,8 +136,8 @@
 #'   where it refers to parameter groups or vocabularies the output may lack.
 #' @noRd
 .read_activations <- function(path, n) {
-  lines <- character()
-  owner <- numeric()
+  lines <- list()
+  owner <- list()
   seen <- 0
   inside <- 0
   con <- gzfile(path, open = "rb")
@@ -152,16 +152,18 @@
     opened <- inside + cumsum(has("<activation>"))
     closed <- cumsum(has("</activation>"))
     keep <- opened > closed | has("</activation>")
-    lines <- c(lines, chunk[keep])
-    owner <- c(owner, spectrum[keep])
+    if (any(keep)) {
+      lines[[length(lines) + 1L]] <- chunk[keep]
+      owner[[length(owner) + 1L]] <- spectrum[keep]
+    }
     seen <- spectrum[[length(spectrum)]]
     inside <- opened[[length(opened)]] - closed[[length(closed)]]
   }
   res <- vector("list", n)
-  if (seen != n) {
+  if (seen != n || !length(lines)) {
     return(res)
   }
-  blocks <- split(lines, owner)
+  blocks <- split(unlist(lines), unlist(owner))
   for (i in names(blocks)) {
     first <- paste(blocks[[i]], collapse = " ")
     first <- sub("</activation>.*$", "", first, useBytes = TRUE)
@@ -346,7 +348,11 @@
         count("<activation>") > count("</activation>") ||
           count("<fileContent>") > count("</fileContent>")
       ) {
-        chunk <- c(chunk, readLines(con_in, n = 1L, warn = FALSE))
+        next_line <- readLines(con_in, n = 1L, warn = FALSE)
+        if (!length(next_line)) {
+          stop("Unexpected end of mzML inside activation or fileContent")
+        }
+        chunk <- c(chunk, next_line)
       }
       edited <- .apply_spectrum_edits(chunk, seen, edits)
       chunk <- edited$chunk

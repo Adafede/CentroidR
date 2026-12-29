@@ -172,7 +172,7 @@
     function(i) {
       start_idx <- batch_starts[[i]]
       idx <- start_idx:min(
-        start_idx + cfg$batch_size - 1L,
+        start_idx + (cfg$batch_size - 1),
         length(spectra)
       )
       sp_batch <- spectra[idx] |>

@@ -5,6 +5,10 @@
 Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
 "legacy"` reproduces the earlier grouping.
 
+- Directory runs reject duplicate output paths before processing any files.
+- Truncated activation or file content blocks now stop export instead of
+  hanging. Large valid `batch_size` and `valley_hws` values no longer overflow.
+
 ### Grouping
 
 - New `domain_scaling` (`"tof"`, `"orbitrap"`, `"fticr"`, `"linear"`,

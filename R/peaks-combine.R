@@ -498,7 +498,7 @@
   attr(grp_f, "levels") <- as.character(seq_len(n_g))
   class(grp_f) <- "factor"
   grp_idx <- unname(split.default(seq_along(grps), grp_f))
-  min_split_len <- max(3L, as.integer(valley_hws) + 2L)
+  min_split_len <- valley_hws + 2
   big <- which(lengths(grp_idx) >= min_split_len)
   if (length(big) > 0L) {
     big_splits <- lapply(

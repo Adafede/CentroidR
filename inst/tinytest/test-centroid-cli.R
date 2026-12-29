@@ -178,6 +178,21 @@ par_dir <- file.path(cli_dir, "parallel")
 dir.create(par_dir)
 file.copy(in1, file.path(par_dir, "profile_a.mzML"))
 file.copy(in1, file.path(par_dir, "profile_b.mzML"))
+for (workers in 1:2) {
+  collision <- capture_cli(c(
+    "-d",
+    par_dir,
+    "-p",
+    "profile_[ab]",
+    "-r",
+    "combined",
+    paste0("--workers=", workers)
+  ))
+  expect_identical(collision$status, 1L)
+  expect_true(any(grepl("same output", collision$messages)))
+  expect_false(file.exists(file.path(par_dir, "combined.mzML")))
+}
+
 expect_identical(
   cli_env$run_cli(c(
     "-d",

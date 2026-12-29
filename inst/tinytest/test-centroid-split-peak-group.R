@@ -36,6 +36,11 @@ expect_equal(
   list(1:9)
 )
 
+expect_identical(
+  .split_peak_group(1:3, c(10, 0, 10), hws = .Machine$integer.max),
+  list(1:3)
+)
+
 ## A flat trace has no local maxima at all.
 expect_equal(.split_peak_group(1:5, rep(7, 5)), list(1:5))
 

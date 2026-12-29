@@ -123,7 +123,7 @@
   hws = 2L,
   baseline_subtract = FALSE
 ) {
-  min_len <- max(3L, as.integer(hws) + 2L)
+  min_len <- hws + 2
   if (length(idx) < min_len) {
     return(list(idx))
   }
@@ -134,7 +134,7 @@
 #' @noRd
 .split_peak_group_rec <- function(idx, ints, valley_ratio, hws) {
   n <- length(idx)
-  min_len <- max(3L, as.integer(hws) + 2L)
+  min_len <- hws + 2
   if (n < min_len) {
     return(list(idx))
   }

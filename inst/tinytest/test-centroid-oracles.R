@@ -444,4 +444,23 @@ for (method in c("gaussian_area", "trapezoid")) {
     valley_hws = 1L
   )
   expect_equal(unname(fallback[, "intensity"]), c(0.06, 0.06))
+
+  ## A valid fit elsewhere in the group cannot reclaim the shared strip.
+  mixed <- .peaks_combine(
+    cbind(
+      mz = 100 + 0:8 * 0.001,
+      intensity = c(100, 10, 10, 100, 0, 1, 100, 1, 0)
+    ),
+    tolerance = 0.01,
+    ppm = 0,
+    intensityFun = base::max,
+    spectrumMsLevel = 1L,
+    intensity_method = method,
+    deconvolve = TRUE,
+    valley_hws = 1L
+  )[, "intensity"]
+  expect_equal(unname(mixed[1:2]), c(0.06, 0.11))
+  if (method == "trapezoid") {
+    expect_equal(sum(mixed), 0.272)
+  }
 }

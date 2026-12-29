@@ -39,8 +39,9 @@ Results differ from 0.0.0.9004 with default arguments. `domain_scaling =
 
 ### Estimation
 
-- When no sub-peak has a valid Gaussian fit, both area estimators now
-  share the strip between tied minima equally even with deconvolution enabled.
+- When two neighboring sub-peaks lack valid Gaussian fits, both area
+  estimators now share the strip between tied minima equally even with
+  deconvolution enabled.
 - New `centroid_method` (`"weighted"`, `"gaussian"`, `"func"`): `"gaussian"`
   is a log-quadratic fit weighted by $I^2$ (Caruana 1986, Guo 2011) that falls
   back to the weighted mean without a valid fit.

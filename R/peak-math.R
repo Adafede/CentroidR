@@ -586,8 +586,15 @@
       break
     }
   }
-  if (need_trapezoid || (need_area && !any(has_tail))) {
-    areas <- .deconvolved_areas(fits, has_tail, segs_local, mz_grp, int_grp)
+  if (need_trapezoid || (need_area && !all(has_tail))) {
+    areas <- .deconvolved_areas(
+      fits,
+      has_tail,
+      segs_local,
+      mz_grp,
+      int_grp,
+      need_trapezoid
+    )
     field <- if (need_trapezoid) "trapezoid" else "area"
     for (k in seq_along(fits)) {
       fits[[k]][[field]] <- areas[[k]]
@@ -597,7 +604,7 @@
 }
 
 #' @noRd
-.deconvolved_areas <- function(fits, has_tail, segs, mz, ints) {
+.deconvolved_areas <- function(fits, has_tail, segs, mz, ints, need_trapezoid) {
   ## With no fitted tails, both area estimators reduce to a hard split.
   if (!any(has_tail)) {
     areas <- vapply(
@@ -606,6 +613,20 @@
       numeric(1)
     )
     return(.adjust_tied_valley_areas(list(segs), areas, mz, ints, FALSE))
+  }
+
+  ## A strip between two unfitted neighbors belongs only to that pair.
+  n <- length(segs)
+  pairs <- which(!has_tail[-n] & !has_tail[-1L])
+  left <- vapply(segs[pairs], max, numeric(1))
+  right <- vapply(segs[pairs + 1L], min, numeric(1))
+  pairs <- pairs[left < right]
+  gap <- left[left < right]
+  if (!need_trapezoid) {
+    areas <- vapply(fits, `[[`, numeric(1), "area")
+    if (!length(gap)) {
+      return(areas)
+    }
   }
 
   ## Each peak retains its own tail. Sum the fitted profiles once instead of
@@ -618,23 +639,33 @@
   for (k in which(has_tail)) {
     total <- total + tail_at(k)
   }
-  ## Segments without a fit still contain their own signal.
-  owner <- integer(length(mz) - 1L)
-  for (k in which(!has_tail)) {
-    idx <- segs[[k]]
-    owner[idx[-length(idx)]] <- k
-  }
   widths <- diff(mz)
-  vapply(
-    seq_along(fits),
-    function(k) {
-      others <- if (has_tail[k]) total - tail_at(k) else total
-      resid <- .clamp_nonneg(ints - others)
-      strips <- 0.5 * (resid[-length(mz)] + resid[-1L]) * widths
-      sum(strips[owner == 0L | owner == k])
-    },
-    numeric(1)
-  )
+  if (need_trapezoid) {
+    ## Segments without a fit still contain their own signal.
+    owner <- integer(length(widths))
+    for (k in which(!has_tail)) {
+      idx <- segs[[k]]
+      owner[idx[-length(idx)]] <- k
+    }
+    owner[gap] <- -1L
+    areas <- vapply(
+      seq_along(fits),
+      function(k) {
+        others <- if (has_tail[k]) total - tail_at(k) else total
+        resid <- .clamp_nonneg(ints - others)
+        strips <- 0.5 * (resid[-length(mz)] + resid[-1L]) * widths
+        sum(strips[owner == 0L | owner == k])
+      },
+      numeric(1)
+    )
+  }
+  if (length(gap)) {
+    resid <- .clamp_nonneg(ints - total)
+    half <- 0.25 * (resid[gap] + resid[gap + 1L]) * widths[gap]
+    areas[pairs] <- areas[pairs] + half
+    areas[pairs + 1L] <- areas[pairs + 1L] + half
+  }
+  areas
 }
 
 #' @noRd

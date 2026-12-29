@@ -116,6 +116,70 @@
 }
 
 #' @noRd
+.valley_cuts <- function(
+  ints,
+  a,
+  b,
+  hws,
+  full_max,
+  full_v,
+  nonneg_all,
+  valley_ratio
+) {
+  im <- .interval_maxima(ints, a, b, hws, full_max)
+  maxima <- im$maxima
+  if (length(maxima) < 2L) {
+    return(NULL)
+  }
+  n_valleys <- length(maxima) - 1L
+  ## A valley with tied minima is split at the center of their span, so a
+  ## mirrored group splits into mirrored segments: the left peak ends at
+  ## `v_left`, the right peak starts at `v_right`, and the two are the same
+  ## shared point unless the span has an even number of points.
+  if (!is.na(im$full_lo)) {
+    v_rng <- im$full_lo:(im$full_hi - 1L)
+    v_left <- full_v$left[v_rng]
+    v_right <- full_v$right[v_rng]
+    v_vals <- full_v$vals[v_rng]
+  } else {
+    vs <- .valley_spans(ints, maxima, hws)
+    v_left <- vs$left
+    v_right <- vs$right
+    v_vals <- vs$vals
+  }
+  max_ints <- ints[maxima]
+  peak_adj <- pmin(max_ints[-length(max_ints)], max_ints[-1L])
+  local_ok <- peak_adj > 0 &
+    v_vals < peak_adj &
+    v_vals / peak_adj <= valley_ratio
+
+  ## A zero valley has the lowest possible ratio, and any valley already at
+  ## or below `valley_ratio` against its adjacent maxima will stay eligible
+  ## after any other cut. Cutting them together whenever no other valley
+  ## passes `.valley_scores()` is identical to cutting one by one and keeps
+  ## continuous multi-peak spectra linear in the number of peaks.
+  valleys <- if (
+    any(v_vals == 0 & peak_adj > 0) && (nonneg_all || min(ints[a:b]) >= 0)
+  ) {
+    which(v_vals == 0 & peak_adj > 0)
+  } else if (all(local_ok)) {
+    seq_len(n_valleys)
+  } else {
+    scores <- .valley_scores(v_vals, max_ints)
+    if (min(scores) > valley_ratio) {
+      return(NULL)
+    }
+    split_ok <- scores <= valley_ratio
+    if (identical(split_ok, local_ok)) {
+      which(local_ok)
+    } else {
+      which.min(scores)
+    }
+  }
+  list(left = v_left[valleys], right = v_right[valleys])
+}
+
+#' @noRd
 .split_peak_group <- function(
   idx,
   int_raw,
@@ -128,16 +192,7 @@
     return(list(idx))
   }
   ints <- .subtract_baseline(int_raw[idx], baseline_subtract)$ints
-  .split_peak_group_rec(idx, ints, valley_ratio, hws)
-}
-
-#' @noRd
-.split_peak_group_rec <- function(idx, ints, valley_ratio, hws) {
   n <- length(idx)
-  min_len <- hws + 2
-  if (n < min_len) {
-    return(list(idx))
-  }
   full_max <- which(.is_local_maximum(ints, hws))
   full_v <- if (length(full_max) >= 2L) .valley_spans(ints, full_max, hws)
   nonneg_all <- min(ints) >= 0
@@ -158,7 +213,10 @@
     b <- st_b[[sp]]
     sp <- sp - 1L
     len <- b - a + 1L
-    if (len < min_len) {
+    cuts <- if (len >= min_len) {
+      .valley_cuts(ints, a, b, hws, full_max, full_v, nonneg_all, valley_ratio)
+    }
+    if (is.null(cuts)) {
       n_out <- n_out + 1L
       if (n_out > out_cap) {
         out_cap <- out_cap * 2L
@@ -167,71 +225,8 @@
       out[[n_out]] <- idx[a:b]
       next
     }
-    im <- .interval_maxima(ints, a, b, hws, full_max)
-    maxima <- im$maxima
-    if (length(maxima) < 2L) {
-      n_out <- n_out + 1L
-      if (n_out > out_cap) {
-        out_cap <- out_cap * 2L
-        length(out) <- out_cap
-      }
-      out[[n_out]] <- idx[a:b]
-      next
-    }
-    n_valleys <- length(maxima) - 1L
-    ## A valley with tied minima is split at the center of their span, so a
-    ## mirrored group splits into mirrored segments: the left peak ends at
-    ## `v_left`, the right peak starts at `v_right`, and the two are the same
-    ## shared point unless the span has an even number of points.
-    if (!is.na(im$full_lo)) {
-      v_rng <- im$full_lo:(im$full_hi - 1L)
-      v_left <- full_v$left[v_rng]
-      v_right <- full_v$right[v_rng]
-      v_vals <- full_v$vals[v_rng]
-    } else {
-      vs <- .valley_spans(ints, maxima, hws)
-      v_left <- vs$left
-      v_right <- vs$right
-      v_vals <- vs$vals
-    }
-    max_ints <- ints[maxima]
-    peak_adj <- pmin(max_ints[-length(max_ints)], max_ints[-1L])
-    local_ok <- peak_adj > 0 &
-      v_vals < peak_adj &
-      v_vals / peak_adj <= valley_ratio
-
-    ## A zero valley has the lowest possible ratio, and any valley already at
-    ## or below `valley_ratio` against its adjacent maxima will stay eligible
-    ## after any other cut. Cutting them together whenever no other valley
-    ## passes `.valley_scores()` is identical to cutting one by one and keeps
-    ## continuous multi-peak spectra linear in the number of peaks.
-    valleys <- if (
-      any(v_vals == 0 & peak_adj > 0) && (nonneg_all || min(ints[a:b]) >= 0)
-    ) {
-      which(v_vals == 0 & peak_adj > 0)
-    } else if (all(local_ok)) {
-      seq_len(n_valleys)
-    } else {
-      scores <- .valley_scores(v_vals, max_ints)
-      if (min(scores) > valley_ratio) {
-        n_out <- n_out + 1L
-        if (n_out > out_cap) {
-          out_cap <- out_cap * 2L
-          length(out) <- out_cap
-        }
-        out[[n_out]] <- idx[a:b]
-        next
-      }
-      split_ok <- scores <= valley_ratio
-      if (identical(split_ok, local_ok)) {
-        which(local_ok)
-      } else {
-        which.min(scores)
-      }
-    }
-
-    starts <- c(a, v_right[valleys])
-    ends <- c(v_left[valleys], b)
+    starts <- c(a, cuts$right)
+    ends <- c(cuts$left, b)
     n_push <- length(starts)
     if (sp + n_push > st_cap) {
       st_cap <- max(st_cap * 2L, sp + n_push)
@@ -364,8 +359,7 @@
 
 #' Largest ratio of a Gaussian area to the trapezoidal area of its points
 #'
-#' A sampled Gaussian peak stays below it even when cut one standard deviation
-#' from its apex. Several peaks fitted as one, and flat noise, exceed it.
+#' Truncation, unresolved peaks and flat noise can all inflate this ratio.
 #' @noRd
 .MAX_AREA_EXTRAPOLATION <- 1.25
 

@@ -148,9 +148,10 @@ not suit every instrument. Three choices matter most; the guide on the
   | Constant m/z spacing | `"linear"`       | unused   |
 
   `"legacy"` reproduces the grouping of version 0.0.0.9004.
-- **Tolerance**: set `mz_tol_da_ms1` and `mz_tol_da_ms2` to about 1.5 times the
-  profile point spacing at `mz_ref`. At one spacing or less every point forms
-  its own group; at two or more a missing point no longer separates two peaks.
+- **Tolerance**: aim for a total tolerance (absolute plus ppm) of about
+  1.5 times the profile point spacing at `mz_ref` so a missing point
+  separates two peaks.
+
 - **Estimators**: the defaults report the intensity-weighted mean m/z and the
   maximum intensity. For overlapping peaks, Gaussian estimates with tail and
   baseline subtraction are more accurate:

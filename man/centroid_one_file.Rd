@@ -89,9 +89,11 @@ Default: 3.}
 \item{centroid_method}{character(1). m/z estimator when \code{mz_weighted = TRUE}: \code{"weighted"} (power-weighted mean \eqn{\sum w_i m_i / \sum w_i}),
 \code{"gaussian"} (least-squares fit of \eqn{\ln I = c_0 + c_1 x + c_2 x^2}
 with weights \eqn{I^2} to the points with at least 5\% of the
-apex intensity, Caruana et al. 1986, Guo 2011; falls back to \code{"weighted"}
-when fewer than 3 such points exist, \eqn{c_2 \ge 0}, or the vertex lies
-outside the fitted points), or \code{"func"} (\verb{mz_fun_ms*}). Default:
+apex intensity, Caruana et al. 1986, Guo 2011). With fewer than three
+such points, the fit uses the apex and its two immediate neighbors if
+all three are positive. It falls back to \code{"weighted"} when fewer than
+three points remain, \eqn{c_2 \ge 0}, or the vertex lies
+outside the fitted points. The third option, \code{"func"}, uses \verb{mz_fun_ms*}. Default:
 \code{"weighted"}.}
 
 \item{intensity_method}{character(1). Peak abundance estimator: \code{"func"}
@@ -182,9 +184,9 @@ is reduced to one m/z (\code{mz_weighted}, \code{centroid_method}) and one inten
 (\code{intensity_method}), optionally after tail subtraction (\code{deconvolve}).
 
 Adjacent points are grouped while their distance stays below the tolerance.
-\verb{mz_tol_da_*} must therefore exceed the profile point spacing at \code{mz_ref},
-or every point ends up in its own group, and stay below twice that spacing,
-so that one missing point separates two peaks: about 1.5 times the spacing.
+The comparison includes a rounding allowance of \code{sqrt(.Machine$double.eps)}.
+To separate peaks across one missing point, aim for a total tolerance
+(absolute plus ppm) of about 1.5 times the point spacing at \code{mz_ref}.
 Recommended analyzer presets for \code{domain_scaling} and \code{mz_ref}:
 \itemize{
 \item \strong{TOF} (default): \code{domain_scaling = "tof"}, \code{mz_ref = 100}

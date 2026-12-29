@@ -44,9 +44,11 @@
 #'   TRUE`: `"weighted"` (power-weighted mean \eqn{\sum w_i m_i / \sum w_i}),
 #'   `"gaussian"` (least-squares fit of \eqn{\ln I = c_0 + c_1 x + c_2 x^2}
 #'   with weights \eqn{I^2} to the points with at least 5% of the
-#'   apex intensity, Caruana et al. 1986, Guo 2011; falls back to `"weighted"`
-#'   when fewer than 3 such points exist, \eqn{c_2 \ge 0}, or the vertex lies
-#'   outside the fitted points), or `"func"` (`mz_fun_ms*`). Default:
+#'   apex intensity, Caruana et al. 1986, Guo 2011). With fewer than three
+#'   such points, the fit uses the apex and its two immediate neighbors if
+#'   all three are positive. It falls back to `"weighted"` when fewer than
+#'   three points remain, \eqn{c_2 \ge 0}, or the vertex lies
+#'   outside the fitted points. The third option, `"func"`, uses `mz_fun_ms*`. Default:
 #'   `"weighted"`.
 #' @param intensity_method character(1). Peak abundance estimator: `"func"`
 #'   (`int_fun_ms*`, default), `"gaussian_apex"` (fitted apex height
@@ -124,9 +126,9 @@
 #' (`intensity_method`), optionally after tail subtraction (`deconvolve`).
 #'
 #' Adjacent points are grouped while their distance stays below the tolerance.
-#' `mz_tol_da_*` must therefore exceed the profile point spacing at `mz_ref`,
-#' or every point ends up in its own group, and stay below twice that spacing,
-#' so that one missing point separates two peaks: about 1.5 times the spacing.
+#' The comparison includes a rounding allowance of `sqrt(.Machine$double.eps)`.
+#' To separate peaks across one missing point, aim for a total tolerance
+#' (absolute plus ppm) of about 1.5 times the point spacing at `mz_ref`.
 #' Recommended analyzer presets for `domain_scaling` and `mz_ref`:
 #' - **TOF** (default): `domain_scaling = "tof"`, `mz_ref = 100`
 #' - **Orbitrap**: `domain_scaling = "orbitrap"`, `mz_ref = 200`

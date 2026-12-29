@@ -429,3 +429,19 @@ for (base in c(FALSE, TRUE)) {
     }
   }
 }
+
+## Neither two-point peak defines a Gaussian. The strip joining the minima
+## contributes once to the total, even when tail subtraction was requested.
+for (method in c("gaussian_area", "trapezoid")) {
+  fallback <- .peaks_combine(
+    cbind(mz = 100 + 0:3 * 0.001, intensity = c(100, 10, 10, 100)),
+    tolerance = 0.01,
+    ppm = 0,
+    intensityFun = base::max,
+    spectrumMsLevel = 1L,
+    intensity_method = method,
+    deconvolve = TRUE,
+    valley_hws = 1L
+  )
+  expect_equal(unname(fallback[, "intensity"]), c(0.06, 0.06))
+}

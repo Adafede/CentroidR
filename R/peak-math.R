@@ -499,9 +499,8 @@
   need_trapezoid = FALSE
 ) {
   k_n <- length(segs)
-  all_grp <- unlist(segs, use.names = FALSE)
-  grp_min <- min(all_grp)
-  grp_max <- max(all_grp)
+  grp_min <- segs[[1L]][[1L]]
+  grp_max <- max(segs[[k_n]])
   grp_span <- grp_min:grp_max
   mz_grp <- mz_raw[grp_span]
   bs <- .subtract_baseline(int_raw[grp_span], baseline_subtract)
@@ -543,7 +542,7 @@
         integer(0L)
       }
       eidx <- if (length(left_ext) > 0L || length(right_ext) > 0L) {
-        sort(unique(c(left_ext, idx, right_ext)))
+        c(left_ext, idx, right_ext)
       } else {
         idx
       }
@@ -593,31 +592,55 @@
       break
     }
   }
-  if (need_trapezoid) {
-    ## A sub-peak's profile is what remains of the multiplet once the other
-    ## tails are gone. It is integrated over the whole multiplet, except over
-    ## the segments of other sub-peaks without a valid fit, which still hold
-    ## their own signal.
-    tails <- vapply(
-      seq_len(k_n),
-      function(j) {
-        if (has_tail[j]) {
-          amp0[j] * exp(-0.5 * ((mz_grp - mu0[j]) / sigmas[j])^2)
-        } else {
-          numeric(n_grp)
-        }
-      },
-      numeric(n_grp)
-    )
-    for (k in seq_len(k_n)) {
-      resid <- .clamp_nonneg(int_grp - rowSums(tails[, -k, drop = FALSE]))
-      strips <- 0.5 * (resid[-n_grp] + resid[-1L]) * diff(mz_grp)
-      left_out <- segs_local[!has_tail & seq_len(k_n) != k]
-      strips[unlist(lapply(left_out, function(i) i[-length(i)]))] <- 0
-      fits[[k]]$trapezoid <- sum(strips)
+  if (need_trapezoid || (need_area && !any(has_tail))) {
+    areas <- .deconvolved_areas(fits, has_tail, segs_local, mz_grp, int_grp)
+    field <- if (need_trapezoid) "trapezoid" else "area"
+    for (k in seq_along(fits)) {
+      fits[[k]][[field]] <- areas[[k]]
     }
   }
   fits
+}
+
+#' @noRd
+.deconvolved_areas <- function(fits, has_tail, segs, mz, ints) {
+  ## With no fitted tails, both area estimators reduce to a hard split.
+  if (!any(has_tail)) {
+    areas <- vapply(
+      segs,
+      function(i) .trapezoid_area(mz[i], ints[i]),
+      numeric(1)
+    )
+    return(.adjust_tied_valley_areas(list(segs), areas, mz, ints, FALSE))
+  }
+
+  ## Each peak retains its own tail. Sum the fitted profiles once instead of
+  ## building a matrix of all the other tails for every peak.
+  tail_at <- function(k) {
+    f <- fits[[k]]
+    f$amp * exp(-0.5 * ((mz - f$mz) / f$sigma)^2)
+  }
+  total <- numeric(length(mz))
+  for (k in which(has_tail)) {
+    total <- total + tail_at(k)
+  }
+  ## Segments without a fit still contain their own signal.
+  owner <- integer(length(mz) - 1L)
+  for (k in which(!has_tail)) {
+    idx <- segs[[k]]
+    owner[idx[-length(idx)]] <- k
+  }
+  widths <- diff(mz)
+  vapply(
+    seq_along(fits),
+    function(k) {
+      others <- if (has_tail[k]) total - tail_at(k) else total
+      resid <- .clamp_nonneg(ints - others)
+      strips <- 0.5 * (resid[-length(mz)] + resid[-1L]) * widths
+      sum(strips[owner == 0L | owner == k])
+    },
+    numeric(1)
+  )
 }
 
 #' @noRd

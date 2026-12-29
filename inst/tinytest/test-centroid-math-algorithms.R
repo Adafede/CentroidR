@@ -499,17 +499,6 @@ expect_equal(
 ## Identical m/z values span no width
 expect_equal(.trapezoid_area(c(100, 100, 100), c(10, 40, 20)), 0)
 
-## 8d. .deconvolve_subpeaks edge cases
-## Single segment (k_n < 2L) returns initial fit directly
-single_dec <- .deconvolve_subpeaks(
-  list(seq_along(mz_pts)),
-  mz_pts,
-  int_pts,
-  exponent = 3
-)
-expect_equal(length(single_dec), 1L)
-expect_equal(single_dec[[1]]$mz, fit_g$mz)
-
 ## Two-segment split where segment 1 has only 2 points (!fits[[1]]$valid)
 mz_short_seg <- c(100.000, 100.002, 100.004, 100.006, 100.008, 100.010)
 int_short_seg <- c(20, 100, 80, 70, 200, 50)
@@ -1393,7 +1382,6 @@ expect_equal(
   dec_withbg[[1L]]$grp_base,
   min(int_dbl[c(1L, length(int_dbl))]) + 500
 )
-expect_equal(single_dec[[1L]]$grp_base, 0)
 
 ## 11k. Default hot-path with dp_gate and negative intensities, non-func
 ## singleton fast path, and column-wise metadata aggregation

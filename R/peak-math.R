@@ -499,22 +499,6 @@
   need_trapezoid = FALSE
 ) {
   k_n <- length(segs)
-  if (k_n < 2L) {
-    fits <- lapply(segs, function(idx) {
-      f <- .fit_gaussian_peak(
-        mz_raw[idx],
-        int_raw[idx],
-        exponent = exponent,
-        baseline_subtract = baseline_subtract,
-        mzFun = mzFun,
-        need_area = need_area
-      )
-      f$ints_corr <- int_raw[idx]
-      f$grp_base <- 0
-      f
-    })
-    return(fits)
-  }
   all_grp <- unlist(segs, use.names = FALSE)
   grp_min <- min(all_grp)
   grp_max <- max(all_grp)

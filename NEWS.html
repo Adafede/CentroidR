@@ -243,6 +243,10 @@ window.Quarto = {
 <section id="centroidr-0.0.0.9005" class="level2">
 <h2 class="anchored" data-anchor-id="centroidr-0.0.0.9005">CentroidR 0.0.0.9005</h2>
 <p>Results differ from 0.0.0.9004 with default arguments. <code>domain_scaling = "legacy"</code> reproduces the earlier grouping.</p>
+<ul>
+<li>Directory runs reject duplicate output paths before processing any files.</li>
+<li>Truncated activation or file content blocks now stop export instead of hanging. Large valid <code>batch_size</code> and <code>valley_hws</code> values no longer overflow.</li>
+</ul>
 <section id="grouping" class="level3">
 <h3 class="anchored" data-anchor-id="grouping">Grouping</h3>
 <ul>
@@ -263,6 +267,7 @@ window.Quarto = {
 <section id="estimation" class="level3">
 <h3 class="anchored" data-anchor-id="estimation">Estimation</h3>
 <ul>
+<li>When two neighboring sub-peaks lack valid Gaussian fits, both area estimators now share the strip between tied minima equally even with deconvolution enabled.</li>
 <li>New <code>centroid_method</code> (<code>"weighted"</code>, <code>"gaussian"</code>, <code>"func"</code>): <code>"gaussian"</code> is a log-quadratic fit weighted by <span class="math inline">\(I^2\)</span> (Caruana 1986, Guo 2011) that falls back to the weighted mean without a valid fit.</li>
 <li>New <code>intensity_method</code> (<code>"func"</code>, <code>"gaussian_apex"</code>, <code>"gaussian_area"</code>, <code>"trapezoid"</code>).</li>
 <li>New <code>deconvolve</code>: sub-peaks of a split group are refitted after subtracting the Gaussian tails of the others, until m/z and amplitudes are stable. Only sub-peaks with a valid fit are subtracted.</li>

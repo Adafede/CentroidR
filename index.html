@@ -383,7 +383,7 @@ div.csl-indent {
 </tbody>
 </table>
 <p><code>"legacy"</code> reproduces the grouping of version 0.0.0.9004.</p></li>
-<li><p><strong>Tolerance</strong>: set <code>mz_tol_da_ms1</code> and <code>mz_tol_da_ms2</code> to about 1.5 times the profile point spacing at <code>mz_ref</code>. At one spacing or less every point forms its own group; at two or more a missing point no longer separates two peaks.</p></li>
+<li><p><strong>Tolerance</strong>: aim for a total tolerance (absolute plus ppm) of about 1.5 times the profile point spacing at <code>mz_ref</code> so a missing point separates two peaks.</p></li>
 <li><p><strong>Estimators</strong>: the defaults report the intensity-weighted mean m/z and the maximum intensity. For overlapping peaks, Gaussian estimates with tail and baseline subtraction are more accurate:</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>CentroidR<span class="sc">::</span><span class="fu">centroid_one_file</span>(</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">file =</span> <span class="st">"path_to_your/profile/spectra.mzML"</span>,</span>

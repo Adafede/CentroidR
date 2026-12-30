@@ -302,7 +302,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Set <code>mz_tol_da_ms*</code> to about 1.5 times the profile point spacing at <code>mz_ref</code>. At one spacing or less every point forms its own group; at two or more a missing point no longer separates two peaks.</p>
+<p>Aim for a total tolerance of about 1.5 times the profile point spacing at <code>mz_ref</code>, including the ppm term. The comparison adds <code>sqrt(.Machine$double.eps)</code> to the nominal tolerance to allow for rounding.</p>
 <p>The tolerance <code>delta(m)</code> for <code>t = 0.0025</code> and <code>p = 5</code>:</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>mz_grid <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">100</span>, <span class="dv">200</span>, <span class="dv">400</span>, <span class="dv">800</span>)</span>
@@ -444,7 +444,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <section id="areas" class="level3">
 <h3 class="anchored" data-anchor-id="areas">Areas</h3>
-<p><code>intensity_method = "gaussian_area"</code> and <code>"trapezoid"</code> report an area, in intensity times m/z, instead of a height. <code>"gaussian_area"</code> always subtracts tails (<code>deconvolve = TRUE</code>), and falls back to the trapezoidal area when the points hold less than 80% of the fitted area: the fit then describes several unsplit peaks or flat noise, not one peak. A peak made of a single point has no width, so its area is zero and it is dropped whatever <code>min_datapoints_ms*</code> is.</p>
+<p><code>intensity_method = "gaussian_area"</code> and <code>"trapezoid"</code> report an area, in intensity times m/z, instead of a height. <code>"gaussian_area"</code> always subtracts tails (<code>deconvolve = TRUE</code>), and falls back to the trapezoidal area when the points hold less than 80% of the fitted area: this can happen with a truncated peak, several unsplit peaks, or flat noise. A peak made of a single point has no width, so its area is zero and it is dropped whatever <code>min_datapoints_ms*</code> is.</p>
 </section>
 </section>
 <section id="large-files-and-many-files" class="level2">

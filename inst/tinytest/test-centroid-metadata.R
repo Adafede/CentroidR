@@ -204,6 +204,24 @@ expect_equal(
   1L
 )
 
+## A split fileContent block must yield just one centroid declaration.
+local({
+  rewrite <- getFromNamespace(".rewrite_xml_stream", "CentroidR")
+  src <- tempfile()
+  dest <- tempfile()
+  on.exit(unlink(c(src, dest)))
+  profile <- cv("1000128", "profile spectrum")
+  writeLines(
+    c(rep("", 65534L), "<fileContent>", profile, profile, "</fileContent>"),
+    src
+  )
+  rewrite(src, dest, '<run id="test"', rpg_edits)
+  expect_identical(
+    tail(readLines(dest), 3L),
+    c("<fileContent>", cv("1000127", "centroid spectrum"), "</fileContent>")
+  )
+})
+
 ## MS:1000128 in a chunk after </fileContent> must not fail out of bounds.
 late_chunk <- c(
   '<referenceableParamGroup id="LateParams">',

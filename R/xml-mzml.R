@@ -12,6 +12,7 @@
   if (grepl("^[A-Za-z_]", x)) x else paste0("_", x)
 }
 
+#' Atomically replace `to` with `from` on the same filesystem
 #' @noRd
 .replace_file <- function(from, to) {
   if (dir.exists(to) || !file.exists(from) || !file.rename(from, to)) {
@@ -24,6 +25,9 @@
 .INDEX_LIST_OFFSET_TAG <- "<indexListOffset>"
 .INDEX_LIST_OFFSET_RE <-
   "^(\\s*<indexListOffset>)([0-9]+)(</indexListOffset>.*)$"
+.INDEX_OPEN_RE <- '<index\\s+name="([^"]+)"'
+.INDEX_CLOSE_TAG <- "</index>"
+.OFFSET_IDREF_RE <- '\\bidRef="([^"]+)"'
 
 #' Add a byte shift to indexedmzML `<offset>` and `<indexListOffset>` values
 #'
@@ -85,9 +89,9 @@
 #' Write a chunk of lines, hashing up to `<fileChecksum>` inline when present
 #'
 #' Flushes immediately after writing the `<fileChecksum>` open tag and calls
-#' `digest::digest(out_path, algo = "sha1", file = TRUE)` with `length = Inf`
-#' so files exceeding 2 GiB (`.Machine$integer.max`) are hashed accurately in
-#' streaming C chunks without an extra seek/readback pass.
+#' `digest::digest(out_path, algo = "sha1", file = TRUE)` so files exceeding
+#' 2 GiB (`.Machine$integer.max`) are hashed in streaming C chunks without an
+#' extra seek or readback pass.
 #'
 #' @return logical(1). `TRUE` if `<fileChecksum>` was written inline.
 #' @noRd
@@ -128,6 +132,8 @@
 #'
 #' mzR reads the collision energy but not the dissociation method, and writes
 #' collision-induced dissociation for any spectrum with a collision energy.
+#' Groups captured lines by integer run boundaries (`which(diff)`) instead of
+#' `split()` factor/string conversion. Complexity: \eqn{O(L)} in file lines.
 #'
 #' @param path character(1). Input mzML file.
 #' @param n integer(1). Number of spectra read from `path` by mzR.
@@ -163,9 +169,18 @@
   if (seen != n || !length(lines)) {
     return(res)
   }
-  blocks <- split(unlist(lines), unlist(owner))
-  for (i in names(blocks)) {
-    first <- paste(blocks[[i]], collapse = " ")
+  all_lines <- unlist(lines, use.names = FALSE)
+  all_owner <- unlist(owner, use.names = FALSE)
+  n_all <- length(all_owner)
+  chg <- which(all_owner[-1L] != all_owner[-n_all])
+  starts <- c(1L, chg + 1L)
+  ends <- c(chg, n_all)
+  for (b in seq_along(starts)) {
+    s_i <- all_owner[[starts[[b]]]]
+    if (s_i <= 0L || s_i > n) {
+      next
+    }
+    first <- paste(all_lines[starts[[b]]:ends[[b]]], collapse = " ")
     first <- sub("</activation>.*$", "", first, useBytes = TRUE)
     first <- sub("^.*<activation>", "", first, useBytes = TRUE)
     params <- regmatches(
@@ -176,7 +191,7 @@
     known_cv <- !grepl("^<cvParam ", params) |
       grepl(' cvRef="(MS|UO)"', params, useBytes = TRUE)
     if (length(params) > 0L && !nzchar(trimws(rest)) && all(known_cv)) {
-      res[[as.numeric(i)]] <- params
+      res[[s_i]] <- params
     }
   }
   res
@@ -185,7 +200,7 @@
 #' Restore what the mzR export loses or misstates about each spectrum
 #'
 #' @param chunk character. Lines written by mzR, holding only complete
-#'   `<activation>` elements.
+#'   `<activation>` and `<fileContent>` elements.
 #' @param seen numeric(1). Number of `<spectrum>` elements before `chunk`.
 #' @param edits list with one element per spectrum in `activation`, `tic`, and
 #'   `is_area`, and `all_centroided` (logical(1)). See `.spectrum_edits()`.
@@ -304,25 +319,218 @@
   list(chunk = chunk[!drop], seen = spectrum[[length(spectrum)]])
 }
 
-#' Stream-rewrite an mzML file written by mzR
+#' Vectorized rewrite of `<offset>` and `<indexListOffset>` inside one chunk
+#'
+#' Partitions the chunk by `<index name="...">` / `</index>` boundaries and
+#' replaces all `<offset>` entries per index block using vectorized regex/paste
+#' calls rather than a 6-regex-per-line scalar loop.
+#' @noRd
+.rewrite_index_offsets_chunk <- function(
+  chunk,
+  offsets,
+  index_list_pos,
+  cur_index,
+  n_used
+) {
+  off_hits <- grep(.INDEX_OFFSET_TAG, chunk, fixed = TRUE, useBytes = TRUE)
+  open_hits <- grep("<index ", chunk, fixed = TRUE, useBytes = TRUE)
+  close_hits <- grep(.INDEX_CLOSE_TAG, chunk, fixed = TRUE, useBytes = TRUE)
+
+  if (
+    length(off_hits) > 0L || length(open_hits) > 0L || length(close_hits) > 0L
+  ) {
+    ## Assign each offset line its enclosing index name across chunk spans.
+    ev_pos <- c(open_hits, close_hits)
+    if (length(ev_pos) == 0L) {
+      off_idx_names <- rep.int(cur_index, length(off_hits))
+    } else {
+      ord <- order(ev_pos)
+      ev_pos <- ev_pos[ord]
+      ev_is_open <- c(
+        rep.int(TRUE, length(open_hits)),
+        rep.int(FALSE, length(close_hits))
+      )[ord]
+      ## Build boundary segments (line_start, line_end, name) across chunk.
+      n_ev <- length(ev_pos)
+      off_idx_names <- character(length(off_hits))
+      seg_start <- 1L
+      for (e in seq_len(n_ev)) {
+        pos_e <- ev_pos[[e]]
+        if (pos_e > seg_start) {
+          in_seg <- which(off_hits >= seg_start & off_hits < pos_e)
+          if (length(in_seg) > 0L) {
+            off_idx_names[in_seg] <- cur_index
+          }
+        }
+        line_e <- chunk[[pos_e]]
+        if (ev_is_open[[e]]) {
+          if (grepl(.INDEX_OPEN_RE, line_e, perl = TRUE, useBytes = TRUE)) {
+            cur_index <- sub(
+              paste0("^.*", .INDEX_OPEN_RE, ".*$"),
+              "\\1",
+              line_e,
+              perl = TRUE,
+              useBytes = TRUE
+            )
+          }
+          if (grepl(.INDEX_CLOSE_TAG, line_e, fixed = TRUE, useBytes = TRUE)) {
+            cur_index <- ""
+          }
+        } else {
+          cur_index <- ""
+        }
+        seg_start <- pos_e + 1L
+      }
+      if (seg_start <= length(chunk)) {
+        in_tail <- which(off_hits >= seg_start)
+        if (length(in_tail) > 0L) {
+          off_idx_names[in_tail] <- cur_index
+        }
+      }
+    }
+
+    if (length(off_hits) > 0L) {
+      sub_lines <- chunk[off_hits]
+      ok_re <- grepl(.INDEX_OFFSET_RE, sub_lines, perl = TRUE, useBytes = TRUE)
+      ok_id <- grepl(.OFFSET_IDREF_RE, sub_lines, perl = TRUE, useBytes = TRUE)
+      ok <- ok_re & ok_id
+      if (!all(ok)) {
+        stop("Malformed indexedmzML offset element: ", sub_lines[!ok][[1L]])
+      }
+      for (kind in unique(off_idx_names)) {
+        pos_mask <- which(off_idx_names == kind)
+        n_avail <- length(offsets[[kind]])
+        used_k <- if (kind %in% names(n_used)) n_used[[kind]] else 0L
+        if (n_avail == 0L || used_k >= n_avail) {
+          next
+        }
+        n_take <- min(length(pos_mask), n_avail - used_k)
+        take_idx <- pos_mask[seq_len(n_take)]
+        target_lines <- sub_lines[take_idx]
+        new_vals <- offsets[[kind]][(used_k + 1L):(used_k + n_take)]
+        chunk[off_hits[take_idx]] <- paste0(
+          sub(
+            .INDEX_OFFSET_RE,
+            "\\1",
+            target_lines,
+            perl = TRUE,
+            useBytes = TRUE
+          ),
+          sprintf("%.0f", new_vals),
+          sub(
+            .INDEX_OFFSET_RE,
+            "\\3",
+            target_lines,
+            perl = TRUE,
+            useBytes = TRUE
+          )
+        )
+        n_used[[kind]] <- used_k + n_take
+      }
+    }
+  }
+
+  ilo_hits <- grep(
+    .INDEX_LIST_OFFSET_TAG,
+    chunk,
+    fixed = TRUE,
+    useBytes = TRUE
+  )
+  if (length(ilo_hits) > 0L) {
+    if (is.na(index_list_pos)) {
+      stop(
+        "Malformed indexedmzML offset element: missing <indexList> for ",
+        "<indexListOffset>"
+      )
+    }
+    ilo_lines <- chunk[ilo_hits]
+    ok <- grepl(.INDEX_LIST_OFFSET_RE, ilo_lines, perl = TRUE, useBytes = TRUE)
+    if (!all(ok)) {
+      stop("Malformed indexedmzML offset element: ", ilo_lines[!ok][[1L]])
+    }
+    chunk[ilo_hits] <- paste0(
+      sub(
+        .INDEX_LIST_OFFSET_RE,
+        "\\1",
+        ilo_lines,
+        perl = TRUE,
+        useBytes = TRUE
+      ),
+      sprintf("%.0f", index_list_pos),
+      sub(
+        .INDEX_LIST_OFFSET_RE,
+        "\\3",
+        ilo_lines,
+        perl = TRUE,
+        useBytes = TRUE
+      )
+    )
+  }
+
+  list(chunk = chunk, cur_index = cur_index, n_used = n_used)
+}
+
+#' Extend a chunk until `<activation>` and `<fileContent>` tag balances close
+#'
+#' Maintains scalar running balances in \eqn{O(1)} per appended line and
+#' buffers extra lines in a list concatenated once, avoiding \eqn{O(B^2)}
+#' repeated vector copies across large multi-line XML elements.
+#' @noRd
+.close_split_xml_tags <- function(chunk, con_in) {
+  open_act <- sum(grepl("<activation>", chunk, fixed = TRUE, useBytes = TRUE)) -
+    sum(grepl("</activation>", chunk, fixed = TRUE, useBytes = TRUE))
+  open_fc <- sum(grepl("<fileContent>", chunk, fixed = TRUE, useBytes = TRUE)) -
+    sum(grepl("</fileContent>", chunk, fixed = TRUE, useBytes = TRUE))
+  if (open_act <= 0L && open_fc <= 0L) {
+    return(chunk)
+  }
+  buf <- list(chunk)
+  n_buf <- 1L
+  while (open_act > 0L || open_fc > 0L) {
+    next_line <- readLines(con_in, n = 1L, warn = FALSE)
+    if (!length(next_line)) {
+      stop("Unexpected end of mzML inside activation or fileContent")
+    }
+    n_buf <- n_buf + 1L
+    buf[[n_buf]] <- next_line
+    if (grepl("<activation>", next_line, fixed = TRUE, useBytes = TRUE)) {
+      open_act <- open_act + 1L
+    }
+    if (grepl("</activation>", next_line, fixed = TRUE, useBytes = TRUE)) {
+      open_act <- open_act - 1L
+    }
+    if (grepl("<fileContent>", next_line, fixed = TRUE, useBytes = TRUE)) {
+      open_fc <- open_fc + 1L
+    }
+    if (grepl("</fileContent>", next_line, fixed = TRUE, useBytes = TRUE)) {
+      open_fc <- open_fc - 1L
+    }
+  }
+  unlist(buf, use.names = FALSE)
+}
+
+#' Stream-rewrite an mzML file written by mzR in a single pass
 #'
 #' Normalizes non-`xs:double` ProteoWizard/mzR literals (`value="nan"`,
-#' `value="-nan"`, `value="inf"`, `value="-inf"`) to valid XML Schema literals
-#' (`NaN`, `INF`, `-INF`), replaces the `<run id="..."` written by mzR with
-#' `run_attr`, and applies `edits` (`.apply_spectrum_edits()`) unless `NULL`.
-#' The run element precedes every indexed element, so every indexedmzML byte
-#' offset moves by the byte length difference of the run id;
-#' `.shift_index_offsets()` applies it (with full index recomputation if
-#' `edits` or length-changing `-nan` literals occurred). Streams in binary mode
-#' preserving input line endings so byte offsets and `<fileChecksum>` remain
-#' exact on both LF and CRLF files.
+#' `value="-nan"`, `value="inf"`, `value="-inf"`), replaces `<run id="..."`,
+#' applies `edits` (`.apply_spectrum_edits()`) when non-`NULL`, tracks exact
+#' output byte positions inline when `recompute_offsets = TRUE`, rewrites
+#' `<offset>` / `<indexListOffset>` vectorized, and emits the SHA-1
+#' `<fileChecksum>` inline without a second pass over the file.
 #'
 #' @return list with `has_var_shift` (logical(1)) and `eol` (character(1)),
 #'   invisibly.
 #' @noRd
-.rewrite_xml_stream <- function(in_path, out_path, run_attr, edits = NULL) {
+.rewrite_xml_stream <- function(
+  in_path,
+  out_path,
+  run_attr,
+  edits = NULL,
+  recompute_offsets = FALSE
+) {
   run_re <- '<run id="[^"]*"'
   eol <- .detect_eol(in_path)
+  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
   shift <- 0
   has_var_shift <- !is.null(edits)
   seen <- 0
@@ -331,6 +539,16 @@
     c('value="inf"', 'value="INF"'),
     c('value="-inf"', 'value="-INF"')
   )
+  ## Inline byte-offset tracking state used when recompute_offsets = TRUE.
+  out_pos <- 0
+  spec_chunks <- list()
+  chrom_chunks <- list()
+  index_list_pos <- NA_real_
+  offsets_ready <- FALSE
+  offsets <- list(spectrum = numeric(), chromatogram = numeric())
+  cur_index <- ""
+  n_used <- c(spectrum = 0L, chromatogram = 0L)
+
   con_in <- file(in_path, open = "rb")
   on.exit(close(con_in), add = TRUE)
   con_out <- file(out_path, open = "wb")
@@ -341,19 +559,7 @@
       break
     }
     if (!is.null(edits)) {
-      count <- function(tag) {
-        sum(grepl(tag, chunk, fixed = TRUE, useBytes = TRUE))
-      }
-      while (
-        count("<activation>") > count("</activation>") ||
-          count("<fileContent>") > count("</fileContent>")
-      ) {
-        next_line <- readLines(con_in, n = 1L, warn = FALSE)
-        if (!length(next_line)) {
-          stop("Unexpected end of mzML inside activation or fileContent")
-        }
-        chunk <- c(chunk, next_line)
-      }
+      chunk <- .close_split_xml_tags(chunk, con_in)
       edited <- .apply_spectrum_edits(chunk, seen, edits)
       chunk <- edited$chunk
       seen <- edited$seen
@@ -391,13 +597,82 @@
         )
       chunk[run_hit] <- with_run_id
     }
-    if (shift != 0 && !has_var_shift) {
-      chunk <- .shift_index_offsets(chunk, shift)
-    }
-    if (has_var_shift) {
-      writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
-    } else {
+    if (recompute_offsets) {
+      line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
+      line_starts <- out_pos + c(0, cumsum(line_bytes[-length(line_bytes)]))
+      sp_hits <- grep("<spectrum ", chunk, fixed = TRUE, useBytes = TRUE)
+      if (length(sp_hits) > 0L) {
+        col <- as.numeric(
+          regexpr("<spectrum ", chunk[sp_hits], fixed = TRUE, useBytes = TRUE)
+        ) -
+          1
+        spec_chunks[[length(spec_chunks) + 1L]] <- line_starts[sp_hits] + col
+      }
+      ch_hits <- grep("<chromatogram ", chunk, fixed = TRUE, useBytes = TRUE)
+      if (length(ch_hits) > 0L) {
+        col <- as.numeric(
+          regexpr(
+            "<chromatogram ",
+            chunk[ch_hits],
+            fixed = TRUE,
+            useBytes = TRUE
+          )
+        ) -
+          1
+        chrom_chunks[[length(chrom_chunks) + 1L]] <- line_starts[ch_hits] + col
+      }
+      il_hits <- grep("<indexList ", chunk, fixed = TRUE, useBytes = TRUE)
+      if (length(il_hits) > 0L) {
+        i <- il_hits[[1L]]
+        col <- as.numeric(
+          regexpr("<indexList ", chunk[[i]], fixed = TRUE, useBytes = TRUE)
+        ) -
+          1
+        index_list_pos <- line_starts[[i]] + col
+      }
+      has_idx_tag <- !offsets_ready &&
+        (length(il_hits) > 0L ||
+          any(grepl(.INDEX_OFFSET_TAG, chunk, fixed = TRUE, useBytes = TRUE)) ||
+          any(grepl(
+            .INDEX_LIST_OFFSET_TAG,
+            chunk,
+            fixed = TRUE,
+            useBytes = TRUE
+          )))
+      if (has_idx_tag) {
+        offsets <- list(
+          spectrum = unlist(spec_chunks, use.names = FALSE) %||% numeric(),
+          chromatogram = unlist(chrom_chunks, use.names = FALSE) %||% numeric()
+        )
+        offsets_ready <- TRUE
+      }
+      if (offsets_ready) {
+        if (shift != 0 && !has_var_shift) {
+          chunk <- .shift_index_offsets(chunk, shift)
+        } else {
+          rw <- .rewrite_index_offsets_chunk(
+            chunk = chunk,
+            offsets = offsets,
+            index_list_pos = index_list_pos,
+            cur_index = cur_index,
+            n_used = n_used
+          )
+          chunk <- rw$chunk
+          cur_index <- rw$cur_index
+          n_used <- rw$n_used
+        }
+      }
+      out_pos <- out_pos + sum(line_bytes)
       .emit_chunk_with_checksum(chunk, con_out, out_path, eol)
+    } else {
+      if (shift != 0 && !has_var_shift) {
+        chunk <- .shift_index_offsets(chunk, shift)
+      }
+      if (has_var_shift) {
+        writeLines(chunk, con_out, sep = eol, useBytes = TRUE)
+      } else {
+        .emit_chunk_with_checksum(chunk, con_out, out_path, eol)
+      }
     }
   }
   invisible(list(
@@ -406,158 +681,7 @@
   ))
 }
 
-#' Scan exact byte positions of `<spectrum>`, `<chromatogram>`, and `<indexList>`
-#' @noRd
-.scan_index_positions <- function(path, eol) {
-  eol_bytes <- as.numeric(nchar(eol, type = "bytes"))
-  offsets <- list(spectrum = numeric(), chromatogram = numeric())
-  tag_specs <- list(
-    list(kind = "spectrum", tag = "<spectrum "),
-    list(kind = "chromatogram", tag = "<chromatogram ")
-  )
-  index_list_pos <- NA_real_
-  pos <- 0
-  con <- file(path, open = "rb")
-  on.exit(close(con), add = TRUE)
-  repeat {
-    chunk <- readLines(con, n = 65536L, warn = FALSE)
-    if (length(chunk) == 0L) {
-      break
-    }
-    line_bytes <- nchar(chunk, type = "bytes") + eol_bytes
-    line_starts <- pos + c(0, cumsum(line_bytes[-length(line_bytes)]))
-    for (spec in tag_specs) {
-      hits <- grep(spec$tag, chunk, fixed = TRUE, useBytes = TRUE)
-      col <- as.numeric(
-        regexpr(spec$tag, chunk[hits], fixed = TRUE, useBytes = TRUE)
-      ) -
-        1
-      offsets[[spec$kind]] <- c(offsets[[spec$kind]], line_starts[hits] + col)
-    }
-    il_hits <- grep("<indexList ", chunk, fixed = TRUE, useBytes = TRUE)
-    if (length(il_hits) > 0L) {
-      i <- il_hits[[1L]]
-      col <- as.numeric(
-        regexpr("<indexList ", chunk[[i]], fixed = TRUE, useBytes = TRUE)
-      ) -
-        1
-      index_list_pos <- line_starts[[i]] + col
-    }
-    pos <- pos + sum(line_bytes)
-  }
-  list(offsets = offsets, index_list_pos = index_list_pos)
-}
-
-#' Stream-rewrite `<offset>` and `<indexListOffset>` with exact byte positions
-#' @noRd
-.rewrite_index_offsets <- function(path, tmp_out, pos_info, eol) {
-  con_in <- file(path, open = "rb")
-  on.exit(close(con_in), add = TRUE)
-  con_out <- file(tmp_out, open = "wb")
-  on.exit(close(con_out), add = TRUE)
-
-  ## Entries of an index are in the order of the elements they point at.
-  n_used <- c(spectrum = 0L, chromatogram = 0L)
-  cur_index <- ""
-  idx_open_re <- '<index\\s+name="([^"]+)"'
-  idx_close_tag <- "</index>"
-  off_id_re <- '\\bidRef="([^"]+)"'
-
-  repeat {
-    chunk <- readLines(con_in, n = 65536L, warn = FALSE)
-    if (length(chunk) == 0L) {
-      break
-    }
-    idx_lines <- sort(unique(c(
-      grep("<index ", chunk, fixed = TRUE, useBytes = TRUE),
-      grep(idx_close_tag, chunk, fixed = TRUE, useBytes = TRUE),
-      grep(.INDEX_OFFSET_TAG, chunk, fixed = TRUE, useBytes = TRUE)
-    )))
-    for (i in idx_lines) {
-      line <- chunk[[i]]
-      if (grepl(idx_open_re, line, perl = TRUE, useBytes = TRUE)) {
-        cur_index <- sub(
-          paste0("^.*", idx_open_re, ".*$"),
-          "\\1",
-          line,
-          perl = TRUE,
-          useBytes = TRUE
-        )
-      }
-      if (grepl(.INDEX_OFFSET_TAG, line, fixed = TRUE, useBytes = TRUE)) {
-        if (
-          !grepl(.INDEX_OFFSET_RE, line, perl = TRUE, useBytes = TRUE) ||
-            !grepl(off_id_re, line, perl = TRUE, useBytes = TRUE)
-        ) {
-          stop("Malformed indexedmzML offset element: ", line)
-        }
-        k <- n_used[cur_index] + 1L
-        if (isTRUE(k <= length(pos_info$offsets[[cur_index]]))) {
-          n_used[[cur_index]] <- k
-          chunk[[i]] <- paste0(
-            sub(.INDEX_OFFSET_RE, "\\1", line, perl = TRUE, useBytes = TRUE),
-            sprintf("%.0f", pos_info$offsets[[cur_index]][[k]]),
-            sub(.INDEX_OFFSET_RE, "\\3", line, perl = TRUE, useBytes = TRUE)
-          )
-        }
-      }
-      if (grepl(idx_close_tag, line, fixed = TRUE, useBytes = TRUE)) {
-        cur_index <- ""
-      }
-    }
-    ilo_hits <- grep(
-      .INDEX_LIST_OFFSET_TAG,
-      chunk,
-      fixed = TRUE,
-      useBytes = TRUE
-    )
-    if (length(ilo_hits) > 0L) {
-      if (is.na(pos_info$index_list_pos)) {
-        stop(
-          "Malformed indexedmzML offset element: missing <indexList> for ",
-          "<indexListOffset>"
-        )
-      }
-      for (i in ilo_hits) {
-        line <- chunk[[i]]
-        if (!grepl(.INDEX_LIST_OFFSET_RE, line, perl = TRUE, useBytes = TRUE)) {
-          stop("Malformed indexedmzML offset element: ", line)
-        }
-        chunk[[i]] <- paste0(
-          sub(
-            .INDEX_LIST_OFFSET_RE,
-            "\\1",
-            line,
-            perl = TRUE,
-            useBytes = TRUE
-          ),
-          sprintf("%.0f", pos_info$index_list_pos),
-          sub(
-            .INDEX_LIST_OFFSET_RE,
-            "\\3",
-            line,
-            perl = TRUE,
-            useBytes = TRUE
-          )
-        )
-      }
-    }
-    .emit_chunk_with_checksum(chunk, con_out, tmp_out, eol)
-  }
-  invisible(NULL)
-}
-
-#' Recompute exact indexedmzML byte offsets after variable-length XML edits
-#' @noRd
-.recompute_index_offsets <- function(path, eol) {
-  pos_info <- .scan_index_positions(path, eol)
-  tmp2 <- tempfile(tmpdir = dirname(path))
-  on.exit(unlink(tmp2), add = TRUE)
-  .rewrite_index_offsets(path, tmp2, pos_info, eol)
-  .replace_file(tmp2, path)
-  invisible(NULL)
-}
-
+#' Repair exported mzML in one streaming pass with exact offsets and SHA-1
 #' @noRd
 .fix_xml <- function(
   file_path,
@@ -567,9 +691,12 @@
   temp_file <- tempfile(tmpdir = dirname(file_path))
   on.exit(unlink(temp_file), add = TRUE)
   run_attr <- sprintf('<run id="%s"', .run_id(run_id_name))
-  info <- .rewrite_xml_stream(file_path, temp_file, run_attr, edits)
-  if (info$has_var_shift) {
-    .recompute_index_offsets(temp_file, info$eol)
-  }
+  .rewrite_xml_stream(
+    in_path = file_path,
+    out_path = temp_file,
+    run_attr = run_attr,
+    edits = edits,
+    recompute_offsets = TRUE
+  )
   .replace_file(temp_file, file_path)
 }

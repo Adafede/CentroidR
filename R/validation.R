@@ -1,8 +1,10 @@
+#' Check whether `x` is a non-missing scalar character string
 #' @noRd
 .is_scalar_chr <- function(x) {
   is.character(x) && length(x) == 1L && !is.na(x)
 }
 
+#' Check whether `x` is a finite whole number in `[1, .Machine$integer.max]`
 #' @noRd
 .is_pos_int <- function(x) {
   ## A count of data points: whole and >= 1. NA and Inf fail (Inf %% 1 is NaN).
@@ -11,14 +13,108 @@
     isTRUE(x >= 1 && x <= .Machine$integer.max && x %% 1 == 0)
 }
 
+#' Check whether `x` is a finite non-negative numeric scalar
 #' @noRd
 .is_nonneg_num <- function(x) {
   is.numeric(x) && length(x) == 1L && is.finite(x) && x >= 0
 }
 
+#' Check whether `x` is a non-missing scalar logical flag
 #' @noRd
 .is_flag <- function(x) {
   is.logical(x) && length(x) == 1L && !is.na(x)
+}
+
+#' Check whether `f` is one of the standard identity-on-singleton m/z functions
+#' @noRd
+.is_std_mz_fun <- function(f) {
+  identical(f, base::mean) ||
+    identical(f, stats::median) ||
+    identical(f, base::max) ||
+    identical(f, base::min)
+}
+
+#' Construct a precomputed S3 kernel configuration from a validated config list
+#'
+#' Separates validation-time metadata from the hot per-spectrum centroiding
+#' loop by precomputing the domain-scaling exponent \eqn{\alpha}, estimator
+#' dispatch flags, and per-MS-level structs (`ms1`, `ms2`). Keeps
+#' `.default_centroid_cfg()` itself as a plain unclassed list.
+#'
+#' @param cfg list. Validated or default configuration list.
+#' @param custom_int_fun_ms1 function or NULL. Optional wrapped MS1 intensity
+#'   gate function overriding `cfg$int_fun_ms1`.
+#' @param custom_int_fun_ms2 function or NULL. Optional wrapped MS2 intensity
+#'   gate function overriding `cfg$int_fun_ms2`.
+#' @return S3 object of class `"centroidr_kernel_cfg"`.
+#' @noRd
+new_centroidr_kernel_cfg <- function(
+  cfg,
+  custom_int_fun_ms1 = NULL,
+  custom_int_fun_ms2 = NULL
+) {
+  alpha <- switch(
+    cfg$domain_scaling,
+    linear = 0,
+    tof = 0.5,
+    orbitrap = 1.5,
+    fticr = 2.0,
+    legacy = NA_real_
+  )
+  int_ms1 <- custom_int_fun_ms1 %||% cfg$int_fun_ms1
+  int_ms2 <- custom_int_fun_ms2 %||% cfg$int_fun_ms2
+  base_ms1 <- attr(int_ms1, "centroidr_base_fun") %||% int_ms1
+  base_ms2 <- attr(int_ms2, "centroidr_base_fun") %||% int_ms2
+  is_weighted <- isTRUE(cfg$mz_weighted)
+  structure(
+    list(
+      domain_scaling = cfg$domain_scaling,
+      alpha = alpha,
+      mz_ref = cfg$mz_ref,
+      time_domain = cfg$time_domain,
+      mz_weighted = is_weighted,
+      intensity_exponent = cfg$intensity_exponent,
+      centroid_method = cfg$centroid_method,
+      intensity_method = cfg$intensity_method,
+      deconvolve = isTRUE(cfg$deconvolve),
+      valley_ratio = cfg$valley_ratio,
+      valley_hws = as.integer(cfg$valley_hws),
+      baseline_subtract = isTRUE(cfg$baseline_subtract),
+      batch_size = as.integer(cfg$batch_size),
+      is_gaussian_mz = is_weighted &&
+        identical(cfg$centroid_method, "gaussian"),
+      is_weighted_mz = is_weighted &&
+        identical(cfg$centroid_method, "weighted"),
+      need_area = identical(cfg$intensity_method, "gaussian_area"),
+      need_trapezoid = identical(cfg$intensity_method, "trapezoid"),
+      is_func_int = identical(cfg$intensity_method, "func"),
+      is_area_method = cfg$intensity_method %in%
+        c("gaussian_area", "trapezoid"),
+      ms1 = list(
+        lvl = 1L,
+        min_datapoints = as.integer(cfg$min_datapoints_ms1),
+        tol_da = cfg$mz_tol_da_ms1,
+        tol_ppm = cfg$mz_tol_ppm_ms1,
+        mz_fun = cfg$mz_fun_ms1,
+        int_fun = int_ms1,
+        is_std_max = identical(base_ms1, base::max),
+        is_std_sum = identical(base_ms1, base::sum),
+        is_std_mz = .is_std_mz_fun(cfg$mz_fun_ms1)
+      ),
+      ms2 = list(
+        lvl = 2L,
+        min_datapoints = as.integer(cfg$min_datapoints_ms2),
+        tol_da = cfg$mz_tol_da_ms2,
+        tol_ppm = cfg$mz_tol_ppm_ms2,
+        mz_fun = cfg$mz_fun_ms2,
+        int_fun = int_ms2,
+        is_std_max = identical(base_ms2, base::max),
+        is_std_sum = identical(base_ms2, base::sum),
+        is_std_mz = .is_std_mz_fun(cfg$mz_fun_ms2)
+      )
+    ),
+    class = "centroidr_kernel_cfg"
+  )
 }
 
 #' Construct a default internal configuration list for centroiding

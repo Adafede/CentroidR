@@ -55,14 +55,19 @@
 #' Per-spectrum metadata to restore in the exported mzML
 #'
 #' Activation parameters and total ion current are those of the input:
-#' Spectra recomputes the latter from the reported peaks.
+#' Spectra recomputes the latter from the reported peaks. Skips reading
+#' activations completely when no spectrum has `msLevel > 1L` (MS1-only files).
 #' @noRd
 .spectrum_edits <- function(spectra, input, area_method) {
   n <- length(spectra)
+  ms_levels_all <- Spectra::msLevel(spectra)
+  has_ms2_plus <- any(!is.na(ms_levels_all) & ms_levels_all > 1L)
   profile <- .profile_levels(spectra) %in% 1:2
   final_cen <- profile | Spectra::centroided(spectra) %in% TRUE
   list(
-    activation = if (length(input) == 1L && file.exists(input)) {
+    activation = if (
+      has_ms2_plus && length(input) == 1L && file.exists(input)
+    ) {
       .read_activations(input, n)
     } else {
       vector("list", n)
@@ -78,32 +83,36 @@
   )
 }
 
+#' Apply centroiding per MS level while preserving spectrum order
+#'
+#' Processes MS1 and MS2 profile spectra separately using their precomputed
+#' kernel configuration structs, passes centroided and MS3+ spectra through
+#' unchanged, and passes `name_peaks = FALSE` to skip redundant peak name
+#' allocations inside `.peaks_combine()`.
 #' @noRd
 .process_spectra <- function(
   spectra,
   cfg = .default_centroid_cfg(),
   custom_int_fun_ms1 = base::max,
-  custom_int_fun_ms2 = base::max
+  custom_int_fun_ms2 = base::max,
+  kernel_cfg = NULL
 ) {
-  ## Record input indices per level so every spectrum, including untouched
-  ## ones (e.g. MS3), keeps its original position.
+  if (is.null(kernel_cfg)) {
+    kernel_cfg <- new_centroidr_kernel_cfg(
+      cfg,
+      custom_int_fun_ms1 = custom_int_fun_ms1,
+      custom_int_fun_ms2 = custom_int_fun_ms2
+    )
+  }
   ms_levels <- .profile_levels(spectra)
   level_specs <- list(
-    list(
-      idx = which(!is.na(ms_levels) & ms_levels == 1L),
-      lvl = 1L,
-      tol_da = cfg$mz_tol_da_ms1,
-      tol_ppm = cfg$mz_tol_ppm_ms1,
-      int_fun = custom_int_fun_ms1,
-      mz_fun = cfg$mz_fun_ms1
+    c(
+      list(idx = which(!is.na(ms_levels) & ms_levels == 1L)),
+      kernel_cfg$ms1
     ),
-    list(
-      idx = which(!is.na(ms_levels) & ms_levels == 2L),
-      lvl = 2L,
-      tol_da = cfg$mz_tol_da_ms2,
-      tol_ppm = cfg$mz_tol_ppm_ms2,
-      int_fun = custom_int_fun_ms2,
-      mz_fun = cfg$mz_fun_ms2
+    c(
+      list(idx = which(!is.na(ms_levels) & ms_levels == 2L)),
+      kernel_cfg$ms2
     )
   )
   active_specs <- Filter(function(s) length(s$idx) > 0L, level_specs)
@@ -121,17 +130,18 @@
         ppm = s$tol_ppm,
         intensityFun = s$int_fun,
         mzFun = s$mz_fun,
-        weighted = cfg$mz_weighted,
-        timeDomain = cfg$time_domain,
-        intensity_exponent = cfg$intensity_exponent,
-        centroid_method = cfg$centroid_method,
-        intensity_method = cfg$intensity_method,
-        deconvolve = cfg$deconvolve,
-        valley_ratio = cfg$valley_ratio,
-        valley_hws = cfg$valley_hws,
-        baseline_subtract = cfg$baseline_subtract,
-        domain_scaling = cfg$domain_scaling,
-        mz_ref = cfg$mz_ref,
+        weighted = kernel_cfg$mz_weighted,
+        timeDomain = kernel_cfg$time_domain,
+        intensity_exponent = kernel_cfg$intensity_exponent,
+        centroid_method = kernel_cfg$centroid_method,
+        intensity_method = kernel_cfg$intensity_method,
+        deconvolve = kernel_cfg$deconvolve,
+        valley_ratio = kernel_cfg$valley_ratio,
+        valley_hws = kernel_cfg$valley_hws,
+        baseline_subtract = kernel_cfg$baseline_subtract,
+        domain_scaling = kernel_cfg$domain_scaling,
+        mz_ref = kernel_cfg$mz_ref,
+        name_peaks = FALSE,
         msLevel. = s$lvl
       ) |>
       Spectra::filterIntensity(intensity = c(.Machine$double.eps, Inf)) |>
@@ -159,20 +169,19 @@
 .run_batch_exports <- function(
   spectra,
   cfg,
+  kernel_cfg,
   tmp_batch_dir,
-  custom_int_fun_ms1,
-  custom_int_fun_ms2,
   picked,
   serial_param,
   copy
 ) {
-  batch_starts <- seq(1L, length(spectra), by = cfg$batch_size)
+  batch_starts <- seq(1L, length(spectra), by = kernel_cfg$batch_size)
   vapply(
     seq_along(batch_starts),
     function(i) {
       start_idx <- batch_starts[[i]]
       idx <- start_idx:min(
-        start_idx + (cfg$batch_size - 1),
+        start_idx + (kernel_cfg$batch_size - 1L),
         length(spectra)
       )
       sp_batch <- spectra[idx] |>
@@ -183,8 +192,7 @@
       result <- .process_spectra(
         spectra = sp_batch,
         cfg = cfg,
-        custom_int_fun_ms1 = custom_int_fun_ms1,
-        custom_int_fun_ms2 = custom_int_fun_ms2
+        kernel_cfg = kernel_cfg
       )
       temp_file <- tempfile(
         pattern = "centroid_",
@@ -252,6 +260,7 @@
   TRUE
 }
 
+#' Orchestrate batched centroiding, temp export, XML repair, and atomic rename
 #' @noRd
 .process_spectra_batches <- function(
   spectra,
@@ -283,9 +292,11 @@
     cfg$int_fun_ms2,
     cfg$min_datapoints_ms2
   )
-  ## seq() below is only well defined for a non-empty input, and there is no
-  ## work to do for an empty file anyway. Fail with a readable reason rather
-  ## than letting seq() report an unrelated "wrong sign in 'by' argument".
+  kernel_cfg <- new_centroidr_kernel_cfg(
+    cfg,
+    custom_int_fun_ms1 = custom_int_fun_ms1,
+    custom_int_fun_ms2 = custom_int_fun_ms2
+  )
   if (length(spectra) == 0L) {
     stop("Input contains no spectra to centroid.")
   }
@@ -299,14 +310,13 @@
   edits <- .spectrum_edits(
     spectra,
     input,
-    area_method = cfg$intensity_method %in% c("gaussian_area", "trapezoid")
+    area_method = kernel_cfg$is_area_method
   )
   temp_files <- .run_batch_exports(
     spectra = spectra,
     cfg = cfg,
+    kernel_cfg = kernel_cfg,
     tmp_batch_dir = tmp_batch_dir,
-    custom_int_fun_ms1 = custom_int_fun_ms1,
-    custom_int_fun_ms2 = custom_int_fun_ms2,
     picked = picked,
     serial_param = serial_param,
     copy = copy

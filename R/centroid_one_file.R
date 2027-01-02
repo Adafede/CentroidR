@@ -277,18 +277,31 @@ centroid_one_file <- function(
   )
   outd <- dirname(outf)
 
+  # Start the provenance log before .check_io_paths() when using the default
+  # logger and an existing output directory, so path errors/skips reach the
+  # log file without clobbering a caller-installed logger.
+  old_log <- NULL
+  log_ready <- FALSE
+  if (
+    .is_default_logger() &&
+      nzchar(outf) &&
+      !dir.exists(outf) &&
+      dir.exists(outd)
+  ) {
+    old_log <- setup_logger(dir = outd)
+    ## Restore the prior logger on exit (after any error handler logs).
+    on.exit(restore_logger(old_log), add = TRUE)
+    log_ready <- TRUE
+  }
   path_status <- .check_io_paths(cfg$file, outf)
   if (!path_status$ok || path_status$skip) {
     return(path_status$ok)
   }
   .ensure_dir(outd)
-  # Start the provenance log before anything is logged, so that the entries
-  # below reach the log file and not only the console.
-  old_log <- setup_logger(dir = outd)
-  ## Restore the prior logger when the run is over. The log file is complete by
-  ## then and stays on disk; what must not survive is a process-wide appender
-  ## pointing at this run's output directory.
-  on.exit(restore_logger(old_log), add = TRUE)
+  if (!log_ready) {
+    old_log <- setup_logger(dir = outd)
+    on.exit(restore_logger(old_log), add = TRUE)
+  }
   .log_run_config(cfg)
 
   tryCatch(
